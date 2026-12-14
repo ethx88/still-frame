@@ -24,3 +24,13 @@ for i, (expected, events) in enumerate(cases, 1):
     if seeks != json.loads(expected):
         raise AssertionError(f"Scrub {i}: expected {expected}, got {seeks}")
 print("PASS: 14 NSH slider gestures, including exact Source/Draft release and media swaps.")
+
+holds = re.findall(r"HOLD-BEGIN (\[[^\]]*\])(.*?)HOLD-UP (\[[^\]]*\])(.*?)HOLD-END", trace, re.S)
+if len(holds) != 14:
+    raise AssertionError(f"Expected 14 held scrub traces, got {len(holds)}")
+for i, (held, before, released, after) in enumerate(holds, 1):
+    for phase, expected, events in [("held",held,before), ("released",released,after)]:
+        seeks = [float(t) for t in re.findall(r"command: Seek\(([^)]+)\)", events)]
+        if seeks != json.loads(expected):
+            raise AssertionError(f"Gesture {i} {phase}: expected {expected}, got {seeks}")
+print("PASS: 14 coalesced gestures with exact commands before and after release or cancellation.")
