@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.40 preview.**
+**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.41 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -252,3 +252,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH Web/Linux, thiết bị mô phỏng: hai lần bấm đổi chiều dịch núm 15 px và trở về đúng vị trí ban đầu, không tự gửi lệnh ghi. Với 96 đoạn, số yêu cầu bản nháp đã thu hồi giảm từ 2 xuống 0; giữ đúng 576 khung xuất và không đổi tệp dự án. Chưa kiểm trên Mac.
 
 **Tiếp theo:** Kiểm tiếp thao tác bàn phím với các công tắc tùy biến và tính ổn định khi tua, phát trên Mac. Không đổi phần che hoặc engine ở bản này.
+
+**14/12 · Phase 4, 0.5.41 preview:** Khi dùng bàn phím để Split, Cut, Undo hoặc Redo và nút đó vừa tự khóa, chuyển focus về vùng phát để có thể tiếp tục hoàn tác/làm lại mà không cần bấm chuột. Chỉ bắt phím Undo/Redo trong vùng phát khi lệnh tương ứng thực sự dùng được; các ô nhập giữ phím sửa văn bản riêng.
+
+**Đã kiểm:** NSH Web/Linux với 96 đoạn: Split thành 97, Undo về 96 đúng các mốc, mỗi thao tác lưu đúng một lần. Kiểm thêm mười thao tác liên tiếp, chuột, focus trong ô timecode, phím Ctrl/Meta và trường hợp hết lịch sử. Không đổi JSON format, bộ dựng, quay hoặc mask. Chưa kiểm phím trên Mac thật.
+
+**Tiếp theo:** Kiểm hành vi phím kiểu Mac qua AppKit và đo độ trễ khi chỉnh timeline dài trên thiết bị thật.
