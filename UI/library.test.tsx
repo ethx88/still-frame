@@ -58,6 +58,7 @@ test("Title or visible short ID searches all projects locally; only Open enters 
   expect(app.count("Open")).toBe(24);
   await app.type("project-search","Recording 000000c6");
   expect(app.shows("open-"+rows[198].id)).toBe(true);
+  expect(app.accessibility("id:open-"+rows[198].id)?.name).toBe("Open Recording 000000c6");
   await app.press("clear-search"); await app.type("project-search","000000C7");
   expect(app.shows("1 match")).toBe(true);
   expect(app.shows("open-"+last.id)).toBe(true);
@@ -89,4 +90,28 @@ test("Empty library and a final partial page are distinct from an empty search",
   await app.type("project-search","fieldnotes");
   expect(app.layout("open-"+rows[0].id)?.clipped).toBe(false);
   expect(app.count("Open")).toBe(24);
+});
+
+test("Open buttons identify duplicate projects by visible short ID across paging, search and refresh",async()=>{
+  const target=rows[199];
+  let data=[{...rows[0],title:target.title},{...rows[1],title:""},{...rows[2],title:"   "},...rows.slice(3,24),target];
+  const app=await library(()=>data);
+  const name=(i:number)=>app.accessibility("id:open-"+data[i].id)?.name;
+  expect(name(0)).toBe("Open Đồ án cuối kỳ · 00000000");
+  expect(name(1)).toBe("Open Recording 00000001");
+  expect(name(2)).toBe("Open Recording 00000002");
+  await app.scroll("project-list",3000); await app.press("more-projects");
+  expect(name(24)).toBe("Open Đồ án cuối kỳ · 000000c7");
+  await app.type("project-search","do an");
+  expect(app.count("Open")).toBe(2);
+  expect(name(0)).toBe("Open Đồ án cuối kỳ · 00000000");
+  expect(name(24)).toBe("Open Đồ án cuối kỳ · 000000c7");
+  data=[{...data[0],title:"Đồ án mới"},...data.slice(1)];
+  await app.press("Refresh"); await app.waitFor("Đồ án mới");
+  expect(name(0)).toBe("Open Đồ án mới · 00000000");
+  expect(name(24)).toBe("Open Đồ án cuối kỳ · 000000c7");
+  expect(app.requests().length).toBe(3);
+  await app.press("role:button[Open Đồ án cuối kỳ · 000000c7]"); await app.waitFor("editor");
+  expect(app.value("project-title")).toBe(target.title);
+  expect(app.requests().filter(r=>r.method==="POST").map(r=>[r.url,JSON.parse(r.body!)])).toEqual([[api+"open",{id:target.id}]]);
 });

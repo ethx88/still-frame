@@ -340,3 +340,10 @@ Run `python3 -B tests/check-range-updates.py` with NSH on PATH alongside
 the baseline suite. Compare the same Range movements at 96 and 512 clips,
 including moves that leave selection unchanged and real selection changes.
 Report UI operation counts separately from latency, rendering and FPS.
+
+## Accessible project opening (0.5.51)
+
+Check Open button accessibility names for duplicate titles and blank titles,
+including unaccented search, pagination and refresh after a rename. Confirm
+button activation opens the correct project. NSH Web DOM evidence alone
+does not verify native VoiceOver announcements or focus.

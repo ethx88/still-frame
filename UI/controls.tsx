@@ -10,10 +10,10 @@ export const panel = {
 
 export function Action(p: {
   label: string; run: () => void; disabled?: boolean; strong?: boolean;
-  testID?: string; large?: boolean; selected?: boolean; hint?: string
+  testID?: string; large?: boolean; selected?: boolean; hint?: string; accessibilityLabel?: string
 }) {
   return (
-    <Button testID={p.testID} accessibilityLabel={p.label} accessibilityHint={p.hint}
+    <Button testID={p.testID} accessibilityLabel={p.accessibilityLabel ?? p.label} accessibilityHint={p.hint}
       disabled={!!p.disabled} selected={!!p.selected} onPress={() => p.run()}
       hoverStyle={{ backgroundColor: p.strong ? "#ff9279" : "#40434e" }}
       activeStyle={{ opacity: 0.75 }} disabledStyle={{ opacity: 0.45 }} focusVisibleStyle={focus}
