@@ -302,3 +302,11 @@ These seeks must keep the unsaved caption text, including an intentionally
 empty value, without saving the project or recording an undo step. Selecting
 a different cue must load its own text; explicit Update/Add must still save.
 Native text editing and interactions remain on the macOS QA checklist.
+
+## Dense video lane visibility (0.5.46)
+
+Use a synthetic project with short retained clips and actual removed gaps.
+Compare the Video lane before and after resizing, including widths below and
+above three layout points per clip. Verify both clip fill and blank gaps;
+do not enforce a minimum width or modify hit tests for appearance. Check the
+existing cut/seek behavior separately from the visual comparison.
