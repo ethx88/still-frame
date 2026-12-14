@@ -32,14 +32,41 @@ function clock(seconds) {
 }
 
 export function formatEditedSrt(project) {
-  const out=[];
-  let offset=0;
-  for (const {start,end,rate} of project.segments || [{start:0,end:project.duration,rate:1}]) {
-    for (const cap of project.captions || []) {
-      const a=Math.max(cap.start,start), b=Math.min(cap.end,end);
-      if (b>a) out.push({start:offset+(a-start)/rate,end:offset+(b-start)/rate,text:cap.text});
+  const segments = project.segments || [{start:0,end:project.duration,rate:1}];
+  const captions = project.captions || [];
+  let offset = 0;
+  const out = [];
+  const append = (rows, {start,end,rate}, cap, offset) => {
+    const a=Math.max(cap.start,start), b=Math.min(cap.end,end);
+    if (b>a) rows.push({start:offset+(a-start)/rate,end:offset+(b-start)/rate,text:cap.text});
+  };
+  if (segments.length >= 64 && captions.length >= 64 &&
+      segments.every((s,i)=>s.start<s.end && (!i || segments[i-1].end<=s.start))) {
+    const offsets = segments.map(({start,end,rate})=>{
+      const at=offset; offset+=(end-start)/rate; return at;
+    });
+    const buckets = Array.from({length:segments.length},()=>[]);
+    for (const cap of captions) {
+      // Find the first cut with end > cue start, then visit only intersections.
+      let lo=0,hi=segments.length;
+      while (lo<hi) {
+        const mid=(lo+hi)>>>1;
+        if (segments[mid].end<=cap.start) lo=mid+1;
+        else hi=mid;
+      }
+      for (let i=lo;i<segments.length && segments[i].start<cap.end;i++)
+        append(buckets[i],segments[i],cap,offsets[i]);
     }
-    offset += (end-start)/rate;
+    // Restore the old segment/cue ordering before the stable timestamp sort.
+    for (const rows of buckets) for (const row of rows) out.push(row);
+  } else {
+    for (const {start,end,rate} of segments) {
+      for (const cap of captions) {
+        const a=Math.max(cap.start,start), b=Math.min(cap.end,end);
+        if (b>a) out.push({start:offset+(a-start)/rate,end:offset+(b-start)/rate,text:cap.text});
+      }
+      offset+=(end-start)/rate;
+    }
   }
   return out.sort((a,b)=>a.start-b.start || a.end-b.end).map((x,i)=>
     (i+1)+'\n'+clock(x.start)+' --> '+clock(x.end)+'\n'+x.text.replace(/\r?\n\r?\n/g,'\n')+'\n').join('\n');

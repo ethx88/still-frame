@@ -1,4 +1,5 @@
-import { signal, Text, View, type JSX, type GestureResponderEvent } from "nsh";
+import {captionLaneRuns} from "./caption-lane.mjs";
+import { computed, signal, Text, View, type JSX, type GestureResponderEvent } from "nsh";
 import { Slider, Input } from "nsh/base";
 
 export const C = {
@@ -41,6 +42,7 @@ export function Action(props: {
   return (
     <View testID={props.id} role="button" accessibilityLabel={props.hint || props.label}
       disabled={!!props.disabled}
+      accessibilityState={props.selected === undefined ? undefined : { selected: props.selected }}
       onPress={() => { if (!props.disabled) props.run(); }}
       hoverStyle={{ opacity: 0.82 }} activeStyle={{ opacity: 0.6 }}
       focusVisibleStyle={ring}
@@ -134,8 +136,9 @@ export function Rule() {
 }
 
 type Clip = { start: number; end: number; rate?: number; scale?: number; text?: string; kind?: string };
+type LaneBlock = Clip & { index?: number; cluster?: boolean };
 export function Lane(props: {
-  id: string; clips: Clip[]; tint: string; length: number; selected: number;
+  id: string; clips: Clip[]; tint: string; length: number; selected: number; compactOverlaps?: boolean;
   seek: (time: number, index: number) => void;
 }) {
   const width = signal(1);
@@ -146,24 +149,38 @@ export function Lane(props: {
   };
   const label = (clip: Clip) => clip.rate ? clip.rate + "×" :
     clip.scale ? clip.scale.toFixed(2) + "×" : (clip.text || clip.kind || "").replace(/\s+/g, " ").slice(0, 36);
+  // Before onLayout, use a conservative wide estimate for sub-pixel grouping.
+  const compact = computed(() => props.compactOverlaps
+    ? captionLaneRuns(props.clips, props.length, width() <= 1 ? 4096 : width()) : null);
+  const blocks = computed<LaneBlock[]>(() => compact() ?? props.clips);
+  const chosen = computed(() => compact()?.some(run => run.cluster && run.index <= props.selected &&
+    props.selected <= run.lastIndex) ? props.clips[props.selected] : undefined);
+  const selected = (clip: LaneBlock, i: number) => compact()
+    ? !clip.cluster && clip.index === props.selected : i === props.selected;
   return (
     <View testID={props.id} onLayout={(e) => width.set(Math.max(1, e.bounds.size.width))}
       style={{ height: 24, backgroundColor: C.field, borderRadius: 4, cursor: "crosshair", overflow: "hidden" }}
       onPress={(e) => seek(e.position.x)}>
-      <Each of={props.clips} key="index">{(clip, i) => (
+      <Each of={blocks()} key="index">{(clip, i) => (
         <View style={{
           pointerEvents: "none", position: "absolute", top: 0, bottom: 0, justifyContent: "center",
           left: pct(clip().start / props.length), width: pct((clip().end - clip().start) / props.length),
-          borderRadius: 4, borderWidth: 1, borderColor: i() === props.selected ? props.tint : C.field,
-          backgroundColor: props.tint + (i() === props.selected ? "52" : "2b"), overflow: "hidden",
+          borderRadius: 4, borderWidth: 1, borderColor: selected(clip(), i()) ? props.tint : C.field,
+          backgroundColor: props.tint + (selected(clip(), i()) ? "52" : "2b"), overflow: "hidden",
         }}>
-          <If when={(clip().end - clip().start) / props.length * width() > 46}>
+          <If when={!clip().cluster && (clip().end - clip().start) / props.length * width() > 46}>
             <Text style={{ fontSize: 11, paddingHorizontal: 7, color: props.tint, fontWeight: "600", numberOfLines: 1 }}>
-              {label(clip())}
+              {label(clip().index === undefined ? clip() : (props.clips[clip().index!] ?? clip()))}
             </Text>
           </If>
         </View>
       )}</Each>
+      <If when={chosen()}>{(clip) => <View testID={props.id+"-selected-cue"} style={{
+        pointerEvents: "none", position: "absolute", top: 0, bottom: 0,
+        left: pct(clip().start / props.length), width: pct((clip().end - clip().start) / props.length),
+        borderRadius: 4, borderColor: props.tint, borderWidth: 1,
+        backgroundColor: props.tint+"52"
+      }} />}</If>
     </View>
   );
 }
