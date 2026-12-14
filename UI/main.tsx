@@ -69,6 +69,7 @@ function App() {
   const projects=signal<ProjectItem[]>([]), project=signal<any>(null), id=signal("");
   const pending=signal(""), message=signal(""), failure=signal(""), offline=signal(false);
   const file=signal(""), dirty=signal(false), contentDirty=signal(false), previewURL=signal(""), sourceURL=signal("");
+  const captionNotice=signal("");
   const startingPreview=signal(false);
   const delay=signal(0), elapsed=signal(0), summary=signal(""), hotkey=signal(false);
   // Output preferences belong to the session, never to the immutable source.
@@ -416,6 +417,10 @@ function App() {
     if(s?.preview?.state==="running") return progress("Rendering preview",s.preview);
     if(s?.tracking?.state==="running") return s.tracking.backend==="vision" ? "Following mask with Apple Vision…" : s.tracking.backend==="swift" ? "Following mask with Swift…" : "Following mask target locally…";
     if(s?.transcription?.state==="running") return "Transcribing microphone audio locally…";
+    if(page()==="edit" && captionNotice()) {
+      const status=message() || (dirty() ? "Unsaved changes" : "");
+      return captionNotice()+(status ? "   "+status : "");
+    }
     if(message()) return message();
     if(dirty()) return "Unsaved changes";
     if(page()==="edit") return "All changes saved";
@@ -533,7 +538,7 @@ function App() {
         </If>
         <If when={page()==="edit" && !!project()}>
           <Each of={id()?[id()]:[]}>{()=>
-            <Editor project={project} report={report} update={update} busy={busy}
+            <Editor project={project} report={report} update={update} busy={busy} captionNotice={captionNotice.set}
               videoURL={sourceURL} previewURL={previewURL} previewMedia={()=>editorAction("preview")}
               previewPending={()=>startingPreview() || state()?.preview?.state==="running"}
               exportMedia={exportMedia}

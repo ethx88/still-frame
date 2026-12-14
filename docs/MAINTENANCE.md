@@ -310,3 +310,10 @@ Compare the Video lane before and after resizing, including widths below and
 above three layout points per clip. Verify both clip fill and blank gaps;
 do not enforce a minimum width or modify hit tests for appearance. Check the
 existing cut/seek behavior separately from the visual comparison.
+
+## Unapplied caption status (0.5.47)
+
+An unapplied caption draft must not show “All changes saved” when otherwise
+idle. Test text edits, a blank existing cue, an empty/new cue, a range
+without retained video, and real status messages taking priority. Typing
+must not save, and explicit Add/Update/Delete must not change behavior.

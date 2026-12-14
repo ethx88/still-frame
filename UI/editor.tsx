@@ -1,4 +1,4 @@
-import { batch, computed, effect, Scroll, signal, Text, untracked, Video, View, type VideoRef, type ViewRef } from "nsh";
+import { batch, cleanup, computed, effect, Scroll, signal, Text, untracked, Video, View, type VideoRef, type ViewRef } from "nsh";
 import { Slider, Input } from "nsh/base";
 import { buildCaptionPreview } from "./caption-preview.mjs";
 import { buildRangeSelection, canSplitAt, keepsMediaOutside } from "./range-selection.mjs";
@@ -113,6 +113,18 @@ export function Editor(props: any) {
   const rangeIndex = computed(() => buildRangeSelection(segments()));
   const rangeState = computed(() => rangeIndex()(start(), end()));
   const hasSelectedMedia = () => rangeState().hasMedia;
+  // This is local input, not a project revision. Only send the shell
+  // a short hint, never the text or a request to save it.
+  if (props.captionNotice) {
+    effect(() => {
+      const current = caption(), text = captionInput().trim();
+      const action = current ? "Update cue" : "Add cue";
+      props.captionNotice(text === (current?.text.trim() ?? "") ? "" :
+        !text ? "Clearing text doesn’t remove the cue. Use Text → Delete." :
+        "Caption not applied. " + (hasSelectedMedia() ? "Use" : "Select a video range, then use") + " Text → " + action + ".");
+    });
+    cleanup(() => props.captionNotice(""));
+  }
   const picked = () => rangeState().picked;
   const actualRate = () => rangeState().rate;
   const history = createHistory(first, 60);
