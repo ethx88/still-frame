@@ -2,8 +2,8 @@
   "name": "Stillframe",
   "id": "com.stillframe.studio",
   "entry": "main.tsx",
-  "version": "0.5.69",
-  "build": 41,
+  "version": "0.5.70",
+  "build": 42,
   "nsh": ">=0.9.0, <0.10.0",
   "appearance": "dark",
   "application": {

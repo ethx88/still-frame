@@ -130,6 +130,36 @@ def start_time(stream, duration):
     return fmt(max(0, min(delay, duration)))
 
 
+def first_camera_frame(path, stream, cuts, fps, frames):
+    """Hide the first-frame clones from fps without discarding real black frames."""
+    # A late camera may begin with an empty edit. Only use
+    # consistent H.264 MOV/MP4 stream clocks, never format duration or color.
+    if path.suffix.lower() not in (".mov", ".mp4") or stream.get("codec_name") != "h264":
+        return 0
+    try:
+        ticks = stream["start_pts"]
+        if type(ticks) is not int or ticks <= 0:
+            return 0
+        scale = Fraction(stream["time_base"])
+        stamp = Fraction(stream["start_time"])
+        first = ticks * scale
+        if not 0 < scale <= 1 or stamp <= 0 or abs(first - stamp) > Fraction(1, 2_000_000):
+            return 0
+    except (KeyError, TypeError, ValueError, ZeroDivisionError, OverflowError):
+        return 0
+
+    # Map the first usable sample into the first overlapping kept slice.
+    # A gap uses the next slice's offset; a screen-only seek does not enter
+    # this clock. Avoid a spurious extra frame at decimal cut boundaries.
+    for cut in cuts:
+        if first < Fraction(str(cut.end)):
+            delta = max(0, first - Fraction(str(cut.start)))
+            elapsed = Fraction(str(cut.offset)) + delta / Fraction(str(cut.rate))
+            return min(frames, math.ceil((elapsed * fps).limit_denominator(10**12)))
+    return frames  # Every kept frame precedes the camera.
+
+
+
 def asset(base, filename):
     if not isinstance(filename, str) or not filename or Path(filename).is_absolute():
         raise ValueError("Media must be a relative project path.")
@@ -405,8 +435,9 @@ class Graph:
         art.mask(self.tmp/name, w, h, corner)
         self.add(f"[{src}]{self.graphic(name)}alphamerge[{dest}]")
 
-    def overlay(self, base, src, dest, x, y):
-        self.add(f"[{base}]{src}overlay=x='{x}':y='{y}':eval=frame[{dest}]")
+    def overlay(self, base, src, dest, x, y, *, first_frame=0):
+        gate = f":enable='gte(n,{first_frame})'" if first_frame else ""
+        self.add(f"[{base}]{src}overlay=x='{x}':y='{y}':eval=frame{gate}[{dest}]")
 
     def pointer(self, style, records, motion, w, h, edge):
         visible = style.get("showCursor", True)
@@ -517,7 +548,8 @@ class Graph:
             flip = ",hflip" if style.get("mirrorCamera", True) else ""
             self.add(f"[cam]scale={side}:{side}:force_original_aspect_ratio=increase,"
                      f"crop={side}:{side},setsar=1{flip}[camSquare]")
-            base = av_enhance.composite_camera(self, base, style, rec, motion, w, h, sw, sh, side)
+            first = first_camera_frame(assets["camera"], streams["camera"]["video"], self.cuts, self.fps, self.frames)
+            base = av_enhance.composite_camera(self, base, style, rec, motion, w, h, sw, sh, side, first)
         if subtitles and art.captions(self.tmp/"text.ass", subtitles, self.cuts, w, h):
             self.add(f"[{base}]ass=filename=text.ass[captioned]")
             base = "captioned"

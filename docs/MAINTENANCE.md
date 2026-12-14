@@ -499,3 +499,13 @@ during the request, a keyboard pass, and an explicit Save retry following an
 I/O error. Preserve the value and error after a failed write. Do not enqueue
 another edit or focus a switch automatically. Other switches, save timing,
 audio DSP and mask rules are unchanged. Native macOS remains unverified.
+
+## Delayed webcam start in Draft and export (0.5.70)
+
+For a MOV/MP4 H.264 camera with a positive consistent stream origin, map
+the first usable camera frame into retained source cuts and gate the final
+camera composite, including its border. Test empty edits, dropped gaps,
+fractional times, timing after a draft seek, real encoded black and zero or
+unknown origins. Preserve later frames, audio PCM, frame count, masks and
+the existing decoder path. Mac capture writer behavior on a device remains
+to be tested.

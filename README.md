@@ -1,8 +1,10 @@
-# Stillframe 0.5.69 source preview for macOS
+# Stillframe 0.5.70 source preview for macOS
 
 A local-first screen recorder and video editor built with [Native Shell 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0) and Apple's ScreenCaptureKit. It is an independent project inspired by Screen Studio's workflow, not a copy of its code or branding.
 
 Xem [tiến độ theo từng phase và việc cần làm tiếp](docs/PHASES.md).
+
+In 0.5.70, Draft and export keep the webcam and its border hidden before the first camera frame when the supported camera track reports a consistent positive start. Earlier screen content remains visible, and actual encoded black frames are not removed.
 
 In 0.5.69, the Mix switches for microphone noise reduction and audio normalization reflect when editing is temporarily unavailable. They remain interactive before an autosave starts and become available again when the current job finishes.
 
