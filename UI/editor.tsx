@@ -470,8 +470,10 @@ export function Editor(props: any) {
   function focusCaption(index: number, time?: number) {
     const c = captions()[index];
     tab.set("Text");
+    // A second click in the same cue (or empty lane while composing a
+    // new cue) seeks, but must not reload the text over a local edit.
+    if (time == null || index !== selectedCaption()) captionInput.set(c?.text || "");
     selectedCaption.set(c ? index : -1);
-    captionInput.set(c?.text || "");
     if (c) setRange(c.start, c.end);
     if (time != null || c) seek(time ?? c.start);
   }
