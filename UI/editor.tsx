@@ -170,6 +170,12 @@ export function Editor(props: any) {
   // dragging, then issue one precise seek at release. This never writes edits.
   let lastSeek = -Infinity;
   function scrub(t: number) {
+    // A gap has no draft time. Keep the last playable position until the
+    // thumb leaves the gap; only releasing there should switch to Source.
+    if (rendered() && toOutput(t) === null) {
+      paused.set(true);
+      return;
+    }
     const now = Date.now();
     if (now - lastSeek >= 65 || now < lastSeek) {
       lastSeek = now;

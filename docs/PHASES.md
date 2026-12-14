@@ -218,6 +218,8 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 
 **14/12 · Phase 4, 0.5.34 preview:** Chỉ tạo chuỗi mô tả lỗi khi kiểm phụ đề phát hiện lỗi, không bỏ qua kiểm tra hay dùng cache. 772 trường hợp đối chiếu giữ nguyên giá trị hoặc loại/thông báo lỗi, kể cả thứ tự lỗi đầu tiên và dữ liệu có thể thay đổi. Trên fixture NSH headless Linux 512 đoạn/3.000 câu (120 cặp trong cùng phiên, đổi thứ tự), trung vị kiểm tra giảm 12,43 → 8,29 ms. Độ trễ bấm tổng thể nhiễu và phép thử dự án nhỏ không cải thiện rõ, không suy ra hiệu năng phát hoặc macOS. Không đổi mask, dựng hay ghi hình.
 
+**14/12 · Phase 4, 0.5.35 preview:** Khi kéo đầu phát qua đoạn đã cắt ở chế độ Draft, vẫn giữ bản nháp và mốc phát hợp lệ cuối cùng. Nhả ở đoạn giữ lại thì tua đúng mốc trên bản nháp; nhả trong khoảng đã cắt vẫn chuyển sang Source để xem nguồn. Không đổi cách dựng, dữ liệu dự án, âm thanh hay phần che. Kiểm NSH trên Linux ở hai chiều, kéo nhanh/chậm, khe rất nhỏ và cuối timeline; kiểm thêm qua bridge và FFmpeg thật với 96 đoạn và bản nháp 24 giây. Chưa thử phát hoặc kéo trên macOS.
+
 | Thứ tự | Việc cần làm | Điều kiện để chốt |
 | --- | --- | --- |
 | 1 | Khi có máy phát native, đo riêng lúc tua tới khi khung đúng xuất hiện. Trên cloud, giữ bài hồi quy mép cắt và vùng mỏng. | Kiểm cả kéo tới/lùi và nhả ở ranh giới cắt. Không dùng phản hồi headless hay thời gian dựng thay cho độ trễ hiển thị. |
