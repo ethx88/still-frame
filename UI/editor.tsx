@@ -629,6 +629,7 @@ export function Editor(props: any) {
     focusCaption(list.indexOf(entry));
   }
   function useColor() {
+    if (busy()) return;
     const color = hexInput().trim();
     if (/^#[a-f\d]{6}$/i.test(color)) {
       appearance({ background: color.toUpperCase() });
@@ -883,7 +884,7 @@ export function Editor(props: any) {
                 <Each of={aspects}>{(ratio) => (
                   <View style={{ width: 81 }}>
                     <Action id={"aspect-" + ratio()} label={ratio() === "source" ? "Original" : ratio()}
-                      selected={style().aspect === ratio()} run={() => appearance({ aspect: ratio() })} />
+                      disabled={busy()} selected={style().aspect === ratio()} run={() => appearance({ aspect: ratio() })} />
                   </View>
                 )}</Each>
               </View>
@@ -893,10 +894,12 @@ export function Editor(props: any) {
               <View style={{ ...row, justifyContent: "space-between" }}>
                 <Each of={swatches}>{(color) => (
                   <View role="button" testID={"swatch-" + color().slice(1)} accessibilityLabel={"Use " + color()}
-                    focusVisibleStyle={ring} hoverStyle={{ opacity: 0.78 }} onPress={() => {
+                    disabled={busy()} focusVisibleStyle={ring} hoverStyle={{ opacity: 0.78 }} onPress={() => {
+                      if (busy()) return;
                       appearance({ background: color() }); hexInput.set("");
                     }} style={{
-                      cursor: "pointer", width: 36, height: 32, borderRadius: 8, backgroundColor: color(),
+                      cursor: busy() ? "default" : "pointer", opacity: busy() ? 0.4 : undefined,
+                      width: 36, height: 32, borderRadius: 8, backgroundColor: color(),
                       borderColor: style().background.toUpperCase() === color() ? C.label : C.mid,
                       borderWidth: style().background.toUpperCase() === color() ? 2 : 1,
                     }} />
@@ -906,11 +909,11 @@ export function Editor(props: any) {
                 <Input testID="hex" style={{ ...field, flex: 1 }} placeholder={style().background}
                   autoCorrect={false} autoCapitalize="none" maxLength={7} value={hexInput()}
                   onChange={({ value }) => hexInput.set(value)} onSubmit={useColor} />
-                <Action label="Apply" id="set-hex" run={useColor} disabled={!hexInput().trim()} />
+                <Action label="Apply" id="set-hex" run={useColor} disabled={busy() || !hexInput().trim()} />
               </View>
-              <Adjust label="Padding" id="padding" value={style().padding} min={0} max={0.35} step={0.01}
+              <Adjust label="Padding" id="padding" disabled={busy()} value={style().padding} min={0} max={0.35} step={0.01}
                 format="pct" change={(padding) => appearance({ padding })} />
-              <Adjust label="Corners" id="corners" value={style().cornerRadius} min={0} max={96} step={2}
+              <Adjust label="Corners" id="corners" disabled={busy()} value={style().cornerRadius} min={0} max={96} step={2}
                 format="px" change={(cornerRadius) => appearance({ cornerRadius })} />
             </Section>
             <Rule />
@@ -919,13 +922,13 @@ export function Editor(props: any) {
               <Toggle id="gradient" disabled={busy()} label="Two-color gradient" on={!!style().backgroundGradient}
                 change={(on) => appearance({backgroundGradient:on ? "#6357A9" : null})} />
               <If when={!!style().backgroundGradient}>
-                <ColorField id="gradient-color" label="Second color" value={style().backgroundGradient || "#6357A9"}
+                <ColorField id="gradient-color" applyDisabled={busy()} label="Second color" value={style().backgroundGradient || "#6357A9"}
                   apply={(backgroundGradient) => appearance({backgroundGradient})} />
               </If>
-              <Adjust id="frame-border" label="Border" value={style().borderWidth} min={0} max={64} step={1}
+              <Adjust id="frame-border" disabled={busy()} label="Border" value={style().borderWidth} min={0} max={64} step={1}
                 format="px" change={(borderWidth) => appearance({borderWidth})} />
               <If when={style().borderWidth > 0}>
-                <ColorField id="border-color" label="Border color" value={style().borderColor} apply={(borderColor) => appearance({borderColor})} />
+                <ColorField id="border-color" applyDisabled={busy()} label="Border color" value={style().borderColor} apply={(borderColor) => appearance({borderColor})} />
               </If>
               <View style={row}>
                 <Each of={filters}>{(f) =>
@@ -941,11 +944,11 @@ export function Editor(props: any) {
                 <Toggle id="cursor" disabled={busy()} label="Show cursor" on={style().showCursor} change={(showCursor) => appearance({ showCursor })} />
                 <Toggle id="clicks" disabled={busy()} label="Click highlights" on={style().showClicks} change={(showClicks) => appearance({ showClicks })} />
                 <If when={style().showClicks}>
-                  <ColorField id="click-color" label="Click accent" value={style().clickColor} apply={(clickColor) => appearance({clickColor})} />
+                  <ColorField id="click-color" applyDisabled={busy()} label="Click accent" value={style().clickColor} apply={(clickColor) => appearance({clickColor})} />
                 </If>
-                <Adjust label="Cursor size" id="cursor-size" value={style().cursorScale} min={0.25} max={4} step={0.25}
+                <Adjust label="Cursor size" id="cursor-size" disabled={busy()} value={style().cursorScale} min={0.25} max={4} step={0.25}
                   change={(cursorScale) => appearance({ cursorScale })} />
-                <Adjust label="Smoothing" id="smoothing" value={style().cursorSmoothing} min={0} max={1} step={0.05}
+                <Adjust label="Smoothing" id="smoothing" disabled={busy()} value={style().cursorSmoothing} min={0} max={1} step={0.05}
                   format="pct" change={(cursorSmoothing) => appearance({ cursorSmoothing })} />
               </If>
             </Section>
@@ -1121,12 +1124,12 @@ export function Editor(props: any) {
               <If when={!!project().camera} else={<Hint text="Enable a camera before recording to add a presenter here." />}>
                 <Toggle id="camera-visible" disabled={busy()} label="Show camera" on={style().showCamera} change={(showCamera) => appearance({ showCamera })} />
                 <Toggle id="mirror" disabled={busy()} label="Mirror camera" on={style().mirrorCamera} change={(mirrorCamera) => appearance({ mirrorCamera })} />
-                <Adjust label="Camera size" id="camera-size" value={style().cameraScale} min={0.05} max={1} step={0.01}
+                <Adjust label="Camera size" id="camera-size" disabled={busy()} value={style().cameraScale} min={0.05} max={1} step={0.01}
                   format="pct" change={(cameraScale) => appearance({ cameraScale })} />
                 <View style={{ ...row, flexWrap: "wrap" }}>
                   <Each of={corners}>{(corner) => (
                     <View style={{ width: 124 }}>
-                      <Action id={"cam-" + corner()} label={corner().replace("-", " ")} selected={style().cameraPosition === corner()}
+                      <Action id={"cam-" + corner()} label={corner().replace("-", " ")} disabled={busy()} selected={style().cameraPosition === corner()}
                         run={() => appearance({ cameraPosition: corner() })} />
                     </View>
                   )}</Each>
@@ -1157,13 +1160,13 @@ export function Editor(props: any) {
                 <View style={row}>
                   <Each of={shapes}>{(shape) =>
                     <Action id={"camera-" + shape()} label={shape() === "circle" ? "Circle" : shape() === "rounded" ? "Rounded" : "Square"}
-                      small grow selected={style().cameraShape === shape()} run={() => appearance({cameraShape:shape()})} />
+                      small grow disabled={busy()} selected={style().cameraShape === shape()} run={() => appearance({cameraShape:shape()})} />
                   }</Each>
                 </View>
-                <Adjust id="camera-border" label="Camera border" value={style().cameraBorderWidth} min={0} max={32} step={1}
+                <Adjust id="camera-border" disabled={busy()} label="Camera border" value={style().cameraBorderWidth} min={0} max={32} step={1}
                   format="px" change={(cameraBorderWidth) => appearance({cameraBorderWidth})} />
                 <If when={style().cameraBorderWidth > 0}>
-                  <ColorField id="camera-color" label="Border color" value={style().cameraBorderColor}
+                  <ColorField id="camera-color" applyDisabled={busy()} label="Border color" value={style().cameraBorderColor}
                     apply={(cameraBorderColor) => appearance({cameraBorderColor})} />
                 </If>
                 <If when={!!project().events}>

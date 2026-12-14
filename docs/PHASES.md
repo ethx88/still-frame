@@ -444,3 +444,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH Web/Linux 1000 × 660 với webcam và sự kiện tổng hợp, xem trước/xuất GIF/lưu mô phỏng. Khi bận, Tab bỏ qua công tắc khóa và không phát sinh ghi. Khi rảnh, cả bảy công tắc đổi bằng chuột hoặc bàn phím và ghi đúng lựa chọn. Sau lỗi lưu, chỉ thử lại khi người dùng bấm Save. Không đổi focus của ô thời gian khi tác vụ kết thúc.
 
 **Tiếp theo:** Đối chiếu cách hiển thị và thứ tự Tab với VoiceOver trên Mac. Không suy các kết quả Web là đã xác minh macOS.
+
+**15/12 · Phase 4, 0.5.73 preview:** Các nút ghi ngay trong Frame và Camera (tỉ lệ, vị trí, hình, ô chọn màu) và các thanh chỉnh liên quan khóa khi editor đang bận. Các ô nhập mã màu đang mở vẫn gõ được; Apply hoặc Enter bị chặn không làm mất chữ. Không tự áp dụng khi tác vụ xong.
+
+**Đã kiểm:** NSH Web/Linux 1000 × 660 với lưu/xem trước mô phỏng: thả hoặc hủy kéo Camera size/Padding xuyên qua lần lưu không ghi thêm, giá trị và tiêu điểm đúng sau tác vụ. Sau lỗi chỉ thử lại khi bấm Save. Đổi màu khi rảnh hoặc chủ động nhấn Apply sau khi mở khóa mới ghi đúng lựa chọn, không ghi thêm với cùng giá trị. Không đổi lưu, bộ dựng, mask, âm thanh hay trình phát.
+
+**Giới hạn và bước tiếp:** Chỉ giữ chữ trong ô còn mở, không đổi vòng đời khi chuyển tab. Núm đã giữ trước khóa có thể còn theo con trỏ cho tới khi thả/hủy trên Web, nhưng không ghi lại mức cũ. Kiểm Native macOS và VoiceOver khi có thiết bị.

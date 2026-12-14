@@ -4,9 +4,9 @@ import {bridgePort} from "./connection";
 const api="http://127.0.0.1:"+bridgePort+"/api/";
 const frame={shadow:true,gradient:false,cursor:true,clicks:true};
 const camera={"camera-visible":true,mirror:true,"camera-avoid":false};
-async function demo(saveFails=false) {
+async function demo(saveFails=false,style={}) {
   const project={title:"Demo",screen:"screen.mov",camera:"camera.mov",events:"events.json",duration:5,
-    segments:[{start:0,end:5,rate:1}],captions:[],zooms:[],style:{}};
+    segments:[{start:0,end:5,rate:1}],captions:[],zooms:[],style};
   const state={phase:"editing",projectId:"demo",project,preview:{state:"idle"},export:{state:"idle"}};
   const app=await open("./main.tsx",{platform:"linux",width:1000,height:660,clock:{},network:{
     [api+"status"]:()=>({body:state}),
@@ -37,7 +37,7 @@ for(const task of ["export","preview"]) test("Appearance switches reflect the "+
   switches(app,frame,false);
   await app.waitFor("render-progress");
   switches(app,frame,false);
-  expect(app.enabled("padding-plus")).toBe(true);
+  expect(app.enabled("padding-plus")).toBe(false);
   await app.press("tab-Mix");
   switches(app,camera,false);
   expect(await app.press("mirror").then(()=>"accepted",e=>e.code)).toBe("ERR_NSH_TEST_DISABLED");
@@ -70,3 +70,65 @@ for(const fail of [false,true]) test("Appearance edits accepted before autosave 
   expect(JSON.parse(posts(app)[0].body!).project.style).toMatchObject({showCamera:false,mirrorCamera:false,shadow:true});
 });
 
+test("Frame and camera controls lock without blocking color typing or navigation",async()=>{
+  const app=await demo(false,{borderWidth:2,cameraBorderWidth:2,backgroundGradient:"#6357A9"});
+  await app.press("render-preview");
+  await app.waitFor("render-progress");
+  const locked=(ids:string[],levels:string[])=>{
+    for(const id of ids) expect(app.enabled(id)).toBe(false);
+    for(const label of levels) expect(app.accessibility("role:adjustable["+label+"]")?.disabled).toBe(true);
+  };
+  locked(["id:aspect-4:5","swatch-57488D","corners-plus","padding-minus","frame-border-plus","cursor-size-plus","smoothing-minus"],
+    ["Padding","Corners","Border","Cursor size","Smoothing"]);
+  for(const id of ["gradient-color","border-color","click-color","camera-color"]){
+    if(id==="camera-color"){
+      await app.press("tab-Mix");
+      locked(["cam-top-left","camera-rounded","camera-size-plus","camera-border-minus"],["Camera size","Camera border"]);
+    }
+    await app.type(id,"#ad17c9");
+    await app.submit(id);
+    expect(app.value(id)).toBe("#ad17c9");
+    expect(app.enabled(id+"-apply")).toBe(false);
+  }
+  await app.wait(1400);
+  expect(posts(app).map(r=>r.url)).toEqual([api+"preview"]);
+  expect(app.enabled("camera-color-apply")).toBe(true);
+  expect(app.enabled("undo")).toBe(false);
+  await app.submit("camera-color");
+  await app.waitFor("Project saved.");
+  expect(JSON.parse(posts(app)[1].body!).project.style.cameraBorderColor).toBe("#AD17C9");
+});
+
+test("A background draft survives busy Return and rejected swatch; only explicit Apply writes it",async()=>{
+  const app=await demo();
+  await app.press("id:aspect-4:5");
+  await app.waitFor("Saving…");
+  await app.type("hex","#08edc7");
+  await app.submit("hex");
+  expect(app.value("hex")).toBe("#08edc7");
+  expect(app.enabled("set-hex")).toBe(false);
+  expect(await app.press("swatch-57488D").then(()=>"accepted",e=>e.code)).toBe("ERR_NSH_TEST_DISABLED");
+  await app.waitFor("Project saved.");
+  await app.wait(1300);
+  expect(app.value("hex")).toBe("#08edc7");
+  expect(posts(app).length).toBe(1);
+  await app.press("set-hex");
+  expect(app.value("hex")).toBe("");
+  await app.waitFor("Saving…"); await app.waitFor("Project saved.");
+  expect(posts(app).map(r=>JSON.parse(r.body!).project.style.background)).toEqual(["#19253D","#08EDC7"]);
+});
+
+for(const camera of [false,true]) test((camera?"Camera size":"Padding")+" drops the old drag across a save",async()=>{
+  const app=await demo();
+  if(camera) await app.press("tab-Mix");
+  await app.press(camera?"cam-top-left":"id:aspect-4:5");
+  const control=camera?"role:adjustable[Camera size]":"role:adjustable[Padding]";
+  await app.dragAndHold(control,{x:52});
+  await app.waitFor("Saving…");
+  expect(app.accessibility(control)?.disabled).toBe(true);
+  await app.waitFor("Project saved.");
+  await app.drop(); await app.wait(1300);
+  expect(app.accessibility(control)?.value).toBe(camera?"0.23":"0.08");
+  expect(posts(app).length).toBe(1);
+  expect(JSON.parse(posts(app)[0].body!).project.style).toMatchObject({cameraScale:0.23,padding:0.08});
+});

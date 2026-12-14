@@ -36,7 +36,7 @@ for(const job of ["export","preview"]) test("Mix levels lock while requesting an
   levels(app,false);
   expect(await app.press("system-plus").then(()=>"accepted",e=>e.code)).toBe("ERR_NSH_TEST_DISABLED");
   await app.press("tab-Frame");
-  expect(app.enabled("padding-plus")).toBe(true);
+  expect(app.enabled("padding-plus")).toBe(false);
   await app.press("tab-Mix");
   await app.wait(1200);
   levels(app,true);
