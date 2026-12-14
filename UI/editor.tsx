@@ -1135,10 +1135,10 @@ export function Editor(props: any) {
             </Section>
             <Rule />
             <Section title="Audio mix">
-              <Adjust id="system" label="System audio" value={style().systemVolume}
+              <Adjust id="system" disabled={busy()} label="System audio" value={style().systemVolume}
                 min={0} max={2} step={0.05} format="pct" change={(systemVolume) => appearance({ systemVolume })} />
               <If when={!!project().mic} else={<Hint text="No separate microphone track was recorded." />}>
-                <Adjust id="mic" label="Microphone" value={style().micVolume}
+                <Adjust id="mic" disabled={busy()} label="Microphone" value={style().micVolume}
                   min={0} max={2} step={0.05} format="pct" change={(micVolume) => appearance({ micVolume })} />
               </If>
               <If when={!!project().mic}>

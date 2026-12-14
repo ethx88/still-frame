@@ -1,6 +1,6 @@
 import {buildClusterSelection, buildLaneHitIndex} from "./caption-preview.mjs";
 import {captionLaneRuns} from "./caption-lane.mjs";
-import { computed, signal, Text, View, type JSX, type GestureResponderEvent } from "nsh";
+import { computed, effect, signal, Text, View, type JSX, type GestureResponderEvent } from "nsh";
 import { Slider, Input } from "nsh/base";
 
 export const C = {
@@ -97,16 +97,22 @@ export function Toggle(props: { id: string; label: string; on: boolean; disabled
 // Preview the slider's readout as it moves. Commit once on release so drag
 // gestures produce one history entry, not hundreds of individual edits.
 export function Adjust(props: {
-  id: string; label: string; value: number;
+  id: string; label: string; value: number; disabled?: boolean;
   min: number; max: number; step: number; format?: "pct" | "scale" | "px";
   change: (value: number) => void;
 }) {
   const dragging = signal<number | undefined>(undefined);
+  // Only levels bound to a busy state discard their local drag preview.
+  // A late release is not a new change after the lock clears.
+  if (props.disabled !== undefined) effect(() => {
+    if (props.disabled) dragging.set(undefined);
+  });
   const n = () => dragging() ?? props.value;
   const valueLabel = () => props.format === "pct" ? Math.round(n() * 100) + "%" :
     props.format === "px" ? Math.round(n()) + " px" : Number(n().toFixed(2)) + "×";
   const end = (v: number) => {
     dragging.set(undefined);
+    if (props.disabled) return;
     const next = clamp(Number(v.toFixed(4)), props.min, props.max);
     if (next !== props.value) props.change(next);
   };
@@ -118,13 +124,16 @@ export function Adjust(props: {
       </View>
       <View style={row}>
         <Action id={props.id + "-minus"} hint={"Decrease " + props.label} label="−" small
-          disabled={n() <= props.min} run={() => end(n() - props.step)} />
+          disabled={props.disabled || n() <= props.min} run={() => end(n() - props.step)} />
         <Slider {...track} testID={props.id} value={n()} min={props.min} max={props.max} step={props.step}
-          accessibilityLabel={props.label}
-          onChange={(e) => { if (typeof e.value === "number") dragging.set(e.value); }}
-          onChangeEnd={(e) => { if (typeof e.value === "number") end(e.value); }} />
+          accessibilityLabel={props.label} disabled={props.disabled}
+          trackStyle={props.disabled ? { ...track.trackStyle, cursor: "default", opacity: 0.4 } : track.trackStyle}
+          onChange={(e) => { if (!props.disabled && typeof e.value === "number") dragging.set(e.value); }}
+          onChangeEnd={(e) => {
+            if (typeof e.value === "number" && (props.disabled === undefined || dragging() !== undefined)) end(e.value);
+          }} />
         <Action id={props.id + "-plus"} hint={"Increase " + props.label} label="+" small
-          disabled={n() >= props.max} run={() => end(n() + props.step)} />
+          disabled={props.disabled || n() >= props.max} run={() => end(n() + props.step)} />
       </View>
     </View>
   );

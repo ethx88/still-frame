@@ -509,3 +509,12 @@ fractional times, timing after a draft seek, real encoded black and zero or
 unknown origins. Preserve later frames, audio PCM, frame count, masks and
 the existing decoder path. Mac capture writer behavior on a device remains
 to be tested.
+
+## Audio level controls across an editor lock (0.5.71)
+
+Check the two audio Adjust controls and their ± buttons under the existing
+busy predicate. A scrub that started before the lock cannot commit a stale
+value on a post-lock release. Check end, cancel, and a new input after unlock;
+preserve autosave and unrelated control focus. The Web thumb can still follow
+a pointer already held during the lock until release or cancellation; the
+readout and stored value must remain truthful. Native macOS is unverified.
