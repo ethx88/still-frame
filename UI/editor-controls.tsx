@@ -1,3 +1,4 @@
+import {buildClusterSelection, buildLaneHitIndex} from "./caption-preview.mjs";
 import {captionLaneRuns} from "./caption-lane.mjs";
 import { computed, signal, Text, View, type JSX, type GestureResponderEvent } from "nsh";
 import { Slider, Input } from "nsh/base";
@@ -142,10 +143,18 @@ export function Lane(props: {
   seek: (time: number, index: number) => void;
 }) {
   const width = signal(1);
+  // Build only on the first click. Selection and layout keep the same source
+  // list; edits and undo replace it. Keep just one snapshot per lane.
+  let hit: { clips: Clip[]; find: (time: number) => number } | undefined;
   const seek = (x: number) => {
     const time = clamp(x / width(), 0, 1) * props.length;
-    const index = props.clips.findIndex(item => item.start <= time && time < item.end);
-    props.seek(time, index);
+    const clips = props.clips;
+    if (props.id === "clips" || props.id === "captions") {
+      if (hit?.clips !== clips) hit = { clips, find: buildLaneHitIndex(clips) };
+      props.seek(time, hit.find(time));
+    } else {
+      props.seek(time, clips.findIndex(item => item.start <= time && time < item.end));
+    }
   };
   const label = (clip: Clip) => clip.rate ? clip.rate + "×" :
     clip.scale ? clip.scale.toFixed(2) + "×" : (clip.text || clip.kind || "").replace(/\s+/g, " ").slice(0, 36);
@@ -153,8 +162,14 @@ export function Lane(props: {
   const compact = computed(() => props.compactOverlaps
     ? captionLaneRuns(props.clips, props.length, width() <= 1 ? 4096 : width()) : null);
   const blocks = computed<LaneBlock[]>(() => compact() ?? props.clips);
-  const chosen = computed(() => compact()?.some(run => run.cluster && run.index <= props.selected &&
-    props.selected <= run.lastIndex) ? props.clips[props.selected] : undefined);
+  const clustered = computed(() => {
+    const runs = compact();
+    if (!runs) return null;
+    const count = props.clips.length;
+    let contains: ((index: number) => boolean) | undefined;
+    return (index: number) => index >= 0 && (contains ??= buildClusterSelection(runs, count))(index);
+  });
+  const chosen = computed(() => clustered()?.(props.selected) ? props.clips[props.selected] : undefined);
   const selected = (clip: LaneBlock, i: number) => compact()
     ? !clip.cluster && clip.index === props.selected : i === props.selected;
   return (

@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.28 preview.**
+**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.29 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -203,6 +203,10 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **16:33, 14/12 · Phase 4, 0.5.28 preview:** Khi tua, nút Split tìm đoạn liên quan thay vì quét qua các đoạn đã cắt. Nút Cut kiểm tra có phần giữ lại qua hai mép ngoài cùng. Cả hai vẫn dùng đúng luật cũ: sát mép hoặc trong khoảng đã bỏ thì không Split; chọn cả phần còn lại thì không Cut. Ca Linux 96 đoạn tua tiến/lùi qua nhiều mép, Split rồi Hoàn tác giữ đúng trạng thái. Phép đo riêng 125.000 cặp kiểm tra trên 512 đoạn giảm khoảng 242 → 24 ms; đây là tổng thời gian kiểm tra nút, không phải thời gian tua, xuất hay chạy native. Không đổi ảnh/âm thanh, mask hoặc logic lưu.
 
 **Chốt mã nguồn 0.5.28 preview:** Linux đạt 31/31 bài giao diện, MP4 thật từ editor 2,500 giây, dự án 96 đoạn (576 khung nháp, 288 khung xuất, không lọt hình đã cắt), 120/120 khung chuyển động gốc đúng nhịp 60 fps và các kiểm tra an toàn mask. Giữ nguyên phiên bản mask; chưa thử quay, phát hay bộ cài trên macOS.
+
+**17:22, 14/12 · Phase 4, 0.5.29 preview:** Khi bấm vào dải Clip hoặc Phụ đề có nhiều mục, Stillframe tra vị trí bằng chỉ mục thay vì quét từ đầu. Giữ nguyên câu được ưu tiên ở vùng chồng nhau; đúng mép kết thúc thì không chọn câu vừa hết. Nút chọn một câu trong cụm vẫn thuộc về chính câu đó, không gộp dữ liệu. Không thay đổi vùng Zoom/Mask, hành vi phát, luồng dựng, âm thanh hay ghi hình. Thử các đoạn trống, câu chồng, clip đầu/cuối, xóa/cắt và hoàn tác trong NSH headless. Mẫu 3.000 mục, 125.000 lượt chỉ tra vị trí trên Linux, giảm khoảng 844 → 22 ms trong lượt đo đầu; không phải độ trễ một lần bấm hay thời gian hiện khung trên Mac.
+
+**Chốt mã nguồn 0.5.29 preview:** Linux đạt 33/33 bài giao diện, editor → MP4 mẫu 2,500 giây, dự án 96 đoạn giữ đủ 576 khung nháp và 288 khung xuất đúng mốc, cùng 120/120 khung chuyển động ở 60 fps và sai số PTS bằng 0. Hồi quy phần che vẫn đạt, không đổi mã che. Chưa xác minh quay, phát, tua hoặc bộ cài trên macOS.
 
 | Thứ tự | Việc cần làm | Điều kiện để chốt |
 | --- | --- | --- |
