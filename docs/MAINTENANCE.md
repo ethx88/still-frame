@@ -260,3 +260,8 @@ For the caption overview only, at 512 or more start-sorted cues, combine touchin
 ## Đọc thư viện dự án theo nhóm nhỏ
 
 The local bridge reads and validates at most two manifests per Projects GET, retaining only their list metadata. Equal mtimes remain in directory enumeration order. There is no cache; changed and repaired manifests are picked up on the next request. `node --test tests/projects-bridge.test.mjs` uses a disposable library to check fresh metadata, stable ties, per-request concurrency, and independent handling of a missing/invalid file. This does not time macOS or video decoding.
+
+
+## Tìm và mở dự án trong thư viện
+
+Search filters only the visible display name and the eight-character project ID in the UI. It does not change the authenticated Projects API, send a request per key or automatically open a project. Show more adds 24 rows in existing order; Refresh retains the query and resets the shown count. The UI tests in `UI/library.test.tsx` cover empty and single result, unaccented Vietnamese, short ID, clear, refresh and opening the intended item. Node counts refer to one list commit in a Linux headless trace, not native frame time.

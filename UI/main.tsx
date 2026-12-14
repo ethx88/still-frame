@@ -1,4 +1,4 @@
-import { Clipboard, Scroll, Text, View, cleanup, computed, effect, keymap, mount, signal } from "nsh";
+import { Clipboard, Scroll, type ScrollRef, Text, View, cleanup, computed, effect, keymap, mount, signal } from "nsh";
 import { AlertDialog, Input } from "nsh/base";
 import { Application, GlobalShortcut, Window } from "nsh/desktop";
 import { bridgePort, bridgeToken } from "./connection";
@@ -55,6 +55,13 @@ function localDate(text:string) {
   if (isNaN(d.getTime())) return "";
   const n=(x:number)=>String(x).padStart(2,"0");
   return d.getFullYear()+"-"+n(d.getMonth()+1)+"-"+n(d.getDate())+"   "+n(d.getHours())+":"+n(d.getMinutes());
+}
+
+const PROJECT_BATCH = 24;
+const projectName = (item:ProjectItem) => item.title || "Recording "+item.id.slice(0,8);
+function searchKey(text:string) {
+  // Decompose accented letters; Vietnamese đ doesn't decompose into d.
+  return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d");
 }
 
 function App() {
@@ -214,11 +221,32 @@ function App() {
     clearTimeout(saveTimer);
     saveTimer=setTimeout(save,1100);
   }
+  const query=signal(""), visibleCount=signal(PROJECT_BATCH);
+  let projectList:ScrollRef|undefined;
+  const matches=computed(()=>{
+    const term=searchKey(query().trim());
+    if(!term) return projects();
+    // Search only the title and short ID shown on the cards, in bridge order.
+    return projects().filter(item=>searchKey(projectName(item)).includes(term) ||
+      item.id.slice(0,8).toLowerCase().includes(term));
+  });
+  const visibleProjects=computed(()=>matches().slice(0,visibleCount()));
+  function resultCount() {
+    const n=matches().length;
+    if(n>visibleCount()) return "Showing "+visibleCount()+" of "+n;
+    if(query().trim()) return n===1 ? "1 match" : n+" matches";
+    return n===1 ? "1 project" : n+" projects";
+  }
+  function searchProjects(value:string) {
+    visibleCount.set(PROJECT_BATCH); query.set(value);
+    if(page()==="library") projectList?.scrollTo({y:0,animated:false});
+  }
   function library() {
     if(busy()) return;
     void work("Loading projects",async()=>{
       await persist();
       const list=await request("projects");
+      searchProjects(page()==="library" ? query() : "");
       projects.set(list.projects || []); page.set("library");
     });
   }
@@ -428,24 +456,36 @@ function App() {
         </If>
         <If when={page()==="library"}>
           <View style={{flex:1,width:"100%",maxWidth:900,alignSelf:"center",padding:24,gap:18}}>
-            <View style={{...row,justifyContent:"space-between"}}>
+            <View style={{...row,gap:10}}>
               <Text role="header" style={{fontSize:23,fontWeight:650,color:ink}}>Projects</Text>
+              <View style={{flex:1}}><Label text={resultCount()}/></View>
+              <Input testID="project-search" accessibilityLabel="Search projects by title or short ID"
+                placeholder="Search by title or short ID" value={query()} autoCorrect={false}
+                onChange={({value})=>searchProjects(value)}
+                style={{width:300,height:34,fontSize:14,color:ink,paddingHorizontal:12,backgroundColor:"#25262e",borderRadius:8}}/>
+              <Action label="Clear search" testID="clear-search" run={()=>searchProjects("")} disabled={!query()}/>
               <Action label="Refresh" run={library} disabled={busy()}/>
             </View>
-            <Scroll style={{flex:1}} contentStyle={{gap:8,paddingBottom:18}}>
+            <Scroll ref={projectList} testID="project-list" style={{flex:1}} contentStyle={{gap:8,paddingBottom:18}}>
               <If when={!projects().length}>
                 <Text style={{color:soft,fontSize:14}}>No projects yet. Start a recording or open the demo.</Text>
               </If>
-              <Each of={projects()} key={item=>item.id}>{(item)=>
+              <If when={projects().length>0 && !matches().length}>
+                <Text style={{color:soft,fontSize:14}}>No matching projects. Try a different title or short ID.</Text>
+              </If>
+              <Each of={visibleProjects()} key={item=>item.id}>{(item)=>
                 <View style={{...panel,...row,padding:16,gap:20}}>
                   <View style={{flex:1,gap:6}}>
-                    <Text style={{color:ink,fontSize:15,fontWeight:600,numberOfLines:1}}>{item().title || "Recording "+item().id.slice(0,8)}</Text>
+                    <Text style={{color:ink,fontSize:15,fontWeight:600,numberOfLines:1}}>{projectName(item())}</Text>
                     <Label text={localDate(item().updatedAt)+"   ·   "+item().id.slice(0,8)}/>
                   </View>
                   <Text style={{color:soft,fontVariant:"tabular-nums",fontSize:13}}>{clockText(item().duration)}</Text>
                   <Action label="Open" testID={"open-"+item().id} run={()=>openProject(item().id)} disabled={busy()}/>
                 </View>
               }</Each>
+              <If when={matches().length>visibleCount()}>
+                <Action label="Show more" testID="more-projects" run={()=>visibleCount.update(n=>n+PROJECT_BATCH)}/>
+              </If>
             </Scroll>
           </View>
         </If>
