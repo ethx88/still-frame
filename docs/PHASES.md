@@ -396,3 +396,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH Web/Linux 1000 × 660, tám cặp nhập sai → đúng qua ô nhập và nút Go trên Source và Draft giả lập: mốc sai không tua, mốc đúng tua một lần, giữ Range và không ghi dự án. Kiểm thông báo đã xuất, lỗi dựng đến muộn và lỗi mạng với dữ liệu tổng hợp; lỗi lưu dùng fixture riêng. Không đổi bộ dựng, logic mốc thời gian, ghi hình hay mask.
 
 **Tiếp theo:** Thử đọc cảnh báo qua VoiceOver và trình bày trên Mac thật. Không suy trợ năng native từ ARIA của Web.
+
+**15/12 · Phase 4, 0.5.65 preview:** Khi chọn vùng Zoom trên timeline, chỉ đổi kiểu hiển thị các ô thực sự đổi trạng thái chọn. Không đổi vùng, mốc, chuyển động hay cách chọn và xuất.
+
+**Đã kiểm:** NSH/Linux, 96/512 đoạn và 48/500 vùng Zoom rời: khi chuyển giữa hai ô, 97/549 thao tác cập nhật → 51; bỏ chọn 130/582 → 83. Vẫn một lệnh tua mỗi lượt chọn, cùng số mục được dựng, không ghi dự án. Số thao tác mở editor và mở lại bảng Zoom không đổi. NSH Web/Linux với dữ liệu tổng hợp: vị trí, màu và ảnh đối chiếu khớp từng byte.
+
+**Tiếp theo:** Đo phản hồi và bộ nhớ của app trên Mac. Số thao tác NSH không phải FPS; không suy giảm RAM từ ca này. Không đổi phần che, ghi hình, bộ dựng hoặc xuất.

@@ -457,3 +457,10 @@ receipts (including Copy path), real preview/save details and offline
 status. Test a late operation result while the field is invalid. Keep
 the timing model unchanged, with zero seek on invalid input and one
 seek for a successful correction.
+
+## Selection update work in the Zoom lane (0.5.65)
+
+Compare separated Zoom lists of 48 and 500 against the same 96/512 cuts.
+Check selecting each direction, deselection and remount: visual styles,
+hit targets and seek count must match, with no project POST. Compare
+NSH trace work separately from native timing and memory.

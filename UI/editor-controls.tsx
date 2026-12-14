@@ -193,10 +193,10 @@ export function Lane(props: {
       style={{ height: 24, backgroundColor: C.field, borderRadius: 4, cursor: "crosshair", overflow: "hidden" }}
       onPress={(e) => seek(e.position.x)}>
       <Each of={blocks()} key="index">{(clip, i) => {
-        // Most cues stay unselected on Next / Previous. Only send a new
+        // Most cues and zooms stay unselected on Next / Previous. Only send a new
         // block style when its own selection changes, even across gaps.
         const matches = () => selected(clip(), i());
-        const active = props.id === "captions" ? computed(matches) : matches;
+        const active = props.id === "captions" || props.id === "zooms" ? computed(matches) : matches;
         return <View style={{
           pointerEvents: "none", position: "absolute", top: 0, bottom: 0, justifyContent: "center",
           left: pct(clip().start / props.length), width: pct((clip().end - clip().start) / props.length),
