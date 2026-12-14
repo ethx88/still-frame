@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.39 preview.**
+**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.40 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -246,3 +246,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **14/12 · Phase 4, 0.5.39 preview:** Sửa lỗi **New recording** dùng lại màn hình từ phiên trước. Danh sách thiết bị được xóa trước khi mở recorder mới; **Load sources** chọn từ danh sách vừa tải, còn **Refresh** trong một phiên giữ đúng lựa chọn và khóa Start nếu nguồn đã biến mất. Mic, camera và âm hệ thống mặc định tắt. Đã tái hiện lỗi khi nguồn cũ biến mất và khi danh sách đổi thứ tự; bản sửa qua cả hai ca trên NSH Web/Linux với nguồn mô phỏng. Không quay thật, không thay đổi bộ dựng hay mask.
 
 **Tiếp theo:** Kiểm chứng quyền và danh tính thiết bị khi ngắt/cắm lại trên macOS. Trên Linux, tiếp tục ưu tiên các vấn đề làm chậm thao tác hoặc làm sai bản dựng có thể tái hiện.
+
+**14/12 · Phase 4, 0.5.40 preview:** Công tắc System audio nay dịch núm và đổi màu cùng trạng thái; vẫn mặc định tắt và hỗ trợ bàn phím. Khi dựng lại bản nháp, tạm chặn mở Draft từ URL cũ mà không rời Source hoặc tháo trình phát đã mở. Dựng xong mới mở bản nháp mới. Từ chối trước khi dựng vẫn cho mở bản nháp cũ đã xác nhận hợp lệ; khi không xác nhận được trạng thái, không mở URL cũ.
+
+**Đã kiểm:** NSH Web/Linux, thiết bị mô phỏng: hai lần bấm đổi chiều dịch núm 15 px và trở về đúng vị trí ban đầu, không tự gửi lệnh ghi. Với 96 đoạn, số yêu cầu bản nháp đã thu hồi giảm từ 2 xuống 0; giữ đúng 576 khung xuất và không đổi tệp dự án. Chưa kiểm trên Mac.
+
+**Tiếp theo:** Kiểm tiếp thao tác bàn phím với các công tắc tùy biến và tính ổn định khi tua, phát trên Mac. Không đổi phần che hoặc engine ở bản này.

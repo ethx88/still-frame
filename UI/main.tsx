@@ -69,6 +69,7 @@ function App() {
   const projects=signal<ProjectItem[]>([]), project=signal<any>(null), id=signal("");
   const pending=signal(""), message=signal(""), failure=signal(""), offline=signal(false);
   const file=signal(""), dirty=signal(false), contentDirty=signal(false), previewURL=signal(""), sourceURL=signal("");
+  const startingPreview=signal(false);
   const delay=signal(0), elapsed=signal(0), summary=signal(""), hotkey=signal(false);
   // Output preferences belong to the session, never to the immutable source.
   const resolution=signal("1080"), fps=signal("30");
@@ -135,7 +136,9 @@ function App() {
     if (s.transcription?.state==="done" && old?.transcription?.state==="running") {
       replaceProject(s); report("Captions ready. Review the transcript before export.");
     }
-    if (s.preview?.state==="done" && old?.preview?.state==="running") {
+    if (s.preview?.state==="idle") previewURL.set("");
+    if (s.preview?.state==="done" && (old?.preview?.state==="running" ||
+        (startingPreview() && s.preview.url!==old?.preview?.url))) {
       previewURL.set(media(s.preview.url)); report("Edited preview ready.");
     }
     if (s.export?.state==="done" && s.export.path && old?.export?.state==="running") savedPath(s.export.path);
@@ -316,6 +319,24 @@ function App() {
     if(!canEdit()) return;
     void work("Updating project",async()=>{
       await persist();
+      if(action==="preview") {
+        // The bridge retires the old URL as soon as it accepts a refresh.
+        // Keep the current player mounted but block reopening that URL, even
+        // while the POST reply is still in flight.
+        startingPreview.set(true);
+        try { adopt(await request(action,args)); }
+        catch(e) {
+          // A lost reply is not a rejection. Only reuse a confirmed draft.
+          const prior=state()?.preview;
+          try { adopt(await request("status")); }
+          catch { previewURL.set(""); offline.set(true); throw e; }
+          const job=state()?.preview;
+          if (job?.state==="running" || (job?.state==="done" && job.url!==prior?.url) ||
+              (job?.state==="error" && prior?.state!=="error")) return;
+          throw e;
+        } finally { startingPreview.set(false); }
+        return;
+      }
       const s=await request(action,args);
       if(action==="captions/export") { savedPath(s.path); return; }
       adopt(s, action==="autozooms" || action==="captions/import");
@@ -514,6 +535,7 @@ function App() {
           <Each of={id()?[id()]:[]}>{()=>
             <Editor project={project} report={report} update={update} busy={busy}
               videoURL={sourceURL} previewURL={previewURL} previewMedia={()=>editorAction("preview")}
+              previewPending={()=>startingPreview() || state()?.preview?.state==="running"}
               exportMedia={exportMedia}
               trackMask={(index:number,anchor?:number)=>editorAction("track-mask",{index,anchor,projectId:id()})}
               tracking={()=>state()?.tracking || {state:"idle"}}
