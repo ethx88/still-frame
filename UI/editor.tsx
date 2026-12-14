@@ -191,6 +191,20 @@ export function Editor(props: any) {
     seek(rendered() ? toSource((position() ?? 0) + delta) : playhead() + delta);
   }
 
+  // Navigate strictly between retained starts, not discarded ends. seek()
+  // already maps a kept source start to its exact seam on the draft clock.
+  function jumpCut(forward: boolean) {
+    const clips = segments(), time = playhead();
+    let lo = 0, hi = clips.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (forward ? clips[mid].start <= time : clips[mid].start < time) lo = mid + 1;
+      else hi = mid;
+    }
+    const target = clips[forward ? lo : lo - 1];
+    if (target) seek(target.start);
+  }
+
   function jump() {
     const value = timeInput().trim().replace(",", ".");
     const parts = value.split(":").map(Number);
@@ -583,9 +597,13 @@ export function Editor(props: any) {
         </View>
 
         <View style={{ ...row, paddingHorizontal: 16, height: 53 }}>
+          <Action id="prev-cut" label="Prev cut" hint="Previous clip start" small
+            disabled={segments().length < 2 || playhead() <= segments()[0].start} run={() => jumpCut(false)} />
           <Action id="back" hint="Back one second" label="−1 s" run={() => nudge(-1)} small />
           <Action id="play" label={paused() ? "Play" : "Pause"} disabled={!src() || mediaError()} run={togglePlay} />
           <Action id="forward" hint="Forward one second" label="+1 s" run={() => nudge(1)} small />
+          <Action id="next-cut" label="Next cut" hint="Next clip start" small
+            disabled={segments().length < 2 || playhead() >= segments()[segments().length - 1].start} run={() => jumpCut(true)} />
           <Text style={{ ...mono, color: C.label, marginLeft: 6 }}>
             {clock(rendered() ? position() ?? 0 : playhead()) + " / " + clock(rendered() ? duration() : length)}
           </Text>
