@@ -58,7 +58,7 @@ for(const fail of [false,true]) test("Mix audio switches lock only in flight and
   expect(writes(app)).toEqual([[true,false],[true,true]]);
 });
 
-test("Mix audio accepts the second intent before autosave and leaves other switches alone",async()=>{
+test("Mix audio accepts the second intent before autosave and shares the in-flight lock with Frame",async()=>{
   const app=await openMix();
   await app.press(level); switches(app,true,false,true);
   await app.wait(100);
@@ -66,8 +66,9 @@ test("Mix audio accepts the second intent before autosave and leaves other switc
   await app.waitFor("Saving…");
   switches(app,false,false,false);
   await app.press("tab-Frame");
-  expect(app.enabled("shadow")).toBe(true);
+  expect(app.enabled("shadow")).toBe(false);
   await app.waitFor("Project saved.");
+  expect(app.enabled("shadow")).toBe(true);
   await app.press("tab-Mix");
   switches(app,true,false,false);
   expect(writes(app)).toEqual([[false,false]]);

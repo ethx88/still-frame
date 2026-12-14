@@ -518,3 +518,11 @@ value on a post-lock release. Check end, cancel, and a new input after unlock;
 preserve autosave and unrelated control focus. The Web thumb can still follow
 a pointer already held during the lock until release or cancellation; the
 readout and stored value must remain truthful. Native macOS is unverified.
+
+## Appearance switches across editor busy states (0.5.72)
+
+Check the seven camera, pointer and appearance toggles under the existing
+busy predicate during Preview, Export and Save. Off and on values must
+stay visible, locked controls cannot take Tab or activate, and idle input
+and explicit save retry retain existing behavior. Keep output, player,
+autosave and mask logic unchanged. Native macOS remains unverified.
