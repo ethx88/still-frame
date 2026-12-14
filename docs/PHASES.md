@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.41 preview.**
+**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.42 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -258,3 +258,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH Web/Linux với 96 đoạn: Split thành 97, Undo về 96 đúng các mốc, mỗi thao tác lưu đúng một lần. Kiểm thêm mười thao tác liên tiếp, chuột, focus trong ô timecode, phím Ctrl/Meta và trường hợp hết lịch sử. Không đổi JSON format, bộ dựng, quay hoặc mask. Chưa kiểm phím trên Mac thật.
 
 **Tiếp theo:** Kiểm hành vi phím kiểu Mac qua AppKit và đo độ trễ khi chỉnh timeline dài trên thiết bị thật.
+
+**14/12 · Phase 4, 0.5.42 preview:** Giảm phần âm thanh đọc thừa trước từng đoạn trong nháp dài đủ điều kiện. Chỉ dùng cho nháp không mask, có cả tiếng hệ thống và mic AAC 44,1/48 kHz, không bật khử nhiễu hoặc chuẩn hóa; mốc nguồn phải khớp mẫu 48 kHz và mốc dựng khớp bước 5 ms. Chỉ bật khi còn ít nhất 96 nhóm sau khi gom và tổng thời gian đọc trước đủ lớn. Nháp không đủ điều kiện và xuất tay giữ đường cũ. Có thể tắt bằng STILLFRAME_DRAFT_AUDIO_GROUPS=0.
+
+**Đã kiểm:** Ba cặp Linux nháp 320 × 180/30, 96 đoạn từ nguồn 480 giây: trung vị 42,54 → 18,33 giây, CPU 47,97 → 21,22 giây, RAM đỉnh tiến trình 126,12 → 125,69 MiB. MP4, 648 khung và 1.037.312 mẫu AAC giải mã mỗi kênh trùng. Đối chứng 48 giây, VFR đủ điều kiện, webcam và API giữ đầu ra; trường hợp chỉ có mic/cắt nửa mẫu đi đường cũ. Đã kiểm dựng lại một lần khi lỗi bộ lọc; không thử lại khi hủy hoặc hết dung lượng. Không phải số đo chung cho mọi nháp hoặc trên Mac.
+
+**Còn lại:** Đo trên Mac và các kiểu project khác trước khi nới điều kiện. Ở ca VFR mép cắt lẻ, bản cũ có thể lệch PTS AAC khoảng 5 ms so với đếm mẫu; bản này không chỉnh đồng hồ.
