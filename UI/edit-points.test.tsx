@@ -209,3 +209,68 @@ test("macOS fixture: Tab from the player after reaching the last cut",async()=>{
   await app.keyboard.press("tab"); await app.keyboard.press("tab"); // canvas, Prev cut
   await app.keyboard.press("enter"); at(app,"00:00.00 / 00:04.00",false);
 });
+
+const decimalCuts=[
+  {start:.4,end:1.2,rate:1},{start:2,end:2.6,rate:1},{start:3.2,end:3.8,rate:1}
+];
+const timeError="Enter seconds or hh:mm:ss.sss within the current video.";
+for(const key of ["enter","space","field"]) {
+  test("Draft endpoint: decimal cut sum and "+key,async()=>{
+    const app=await editor(5,decimalCuts,"linux");
+    await app.press("render-preview"); await app.waitFor("Rendered draft");
+    const ready=app.requests().length;
+    await jump(app,1.99);
+    expect(app.shows("00:01.99 / 00:02.00")).toBe(true);
+    await app.type("timecode",key==="field"?"00:02.00":key==="space"?"2,000":"2.00");
+    if(key==="field") await app.submit("timecode");
+    else { await app.keyboard.press("tab"); await app.keyboard.press(key); }
+    expect(app.value("timecode")).toBe("");
+    expect(app.shows(timeError)).toBe(false);
+    at(app,"00:02.00 / 00:02.00",true);
+    await app.press("source"); at(app,"00:03.80 / 00:05.00",false);
+    await app.press("draft"); at(app,"00:02.00 / 00:02.00",true);
+    expect(app.shows("00:00.00 – 00:05.00")).toBe(true);
+    expect(app.requests().length).toBe(ready);
+  });
+}
+
+test("Draft endpoint: zero, removed gap, deliberate 1 ns inset and overrun",async()=>{
+  const app=await editor(5,decimalCuts);
+  await app.press("render-preview"); await app.waitFor("Rendered draft");
+  const ready=app.requests().length;
+  await jump(app,0); await app.press("source"); at(app,"00:00.40 / 00:05.00",false);
+  await jump(app,1.5); await app.press("draft"); at(app,"00:00.80 / 00:02.00",true);
+  await app.press("source"); at(app,"00:02.00 / 00:05.00",false);
+  await app.press("draft"); await jump(app,1.999999999);
+  expect(app.enabled("split")).toBe(true);
+  await jump(app,2.000000001);
+  expect(app.value("timecode")).toBe("2.000000001");
+  expect(app.shows(timeError)).toBe(true);
+  expect(app.enabled("split")).toBe(true);
+  expect(app.requests().length).toBe(ready);
+});
+
+test("Draft endpoint: indexed mixed rates, not just a three-cut timeline",async()=>{
+  // A dyadic 1/16 s prefix also exercises the indexed playback map.
+  const prefix=Array.from({length:64},(_,i)=>{
+    const start=i/256,rate=i%2?2:.5;
+    return {start,end:start+rate/1024,rate};
+  });
+  const app=await editor(5,[...prefix,...decimalCuts]);
+  await app.press("render-preview"); await app.waitFor("Rendered draft");
+  await jump(app,2.0625);
+  expect(app.value("timecode")).toBe("");
+  at(app,"00:02.06 / 00:02.06",true);
+  await app.press("source"); at(app,"00:03.80 / 00:05.00",false);
+});
+
+test("Draft endpoint: Source remains strict even a few ULPs over its stored length",async()=>{
+  const length=2-2*Number.EPSILON;
+  const app=await editor(length,[{start:0,end:length,rate:1}]);
+  const ready=app.requests().length;
+  await jump(app,2);
+  expect(app.shows(timeError)).toBe(true);
+  expect(app.value("timecode")).toBe("2");
+  at(app,"00:00.00 / 00:02.00",false);
+  expect(app.requests().length).toBe(ready);
+});
