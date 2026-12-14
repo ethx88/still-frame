@@ -1,8 +1,10 @@
-# Stillframe 0.5.53 source preview for macOS
+# Stillframe 0.5.54 source preview for macOS
 
 A local-first screen recorder and video editor built with [Native Shell 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0) and Apple's ScreenCaptureKit. It is an independent project inspired by Screen Studio's workflow, not a copy of its code or branding.
 
 Xem [tiến độ theo từng phase và việc cần làm tiếp](docs/PHASES.md).
+
+In 0.5.54, keyboard activation of Render preview or Refresh draft sends focus back to the timeline so arrow-key seeking remains available. Mouse use and the time of the preview request are unchanged.
 
 In 0.5.53, selecting an appearance value already in use does not pause playback, retire the draft, or save unchanged project data. Applying a real change still saves as usual.
 

@@ -586,7 +586,7 @@ export function Editor(props: any) {
           <View style={{ flex: 1 }} />
           <Action label="Undo" id="undo" returnFocus={focusStage} small disabled={!undoable() || busy()} run={() => historyStep(true)} />
           <Action label="Redo" id="redo" returnFocus={focusStage} small disabled={!redoable() || busy()} run={() => historyStep(false)} />
-          <Action id="render-preview" label={previewURL() ? "Refresh draft" : "Render preview"}
+          <Action id="render-preview" returnFocus={focusStage} label={previewURL() ? "Refresh draft" : "Render preview"}
             disabled={busy() || staged() || !props.previewMedia} run={renderDraft} />
         </View>
 

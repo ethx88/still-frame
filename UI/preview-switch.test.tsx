@@ -1,4 +1,4 @@
-import { expect, open, test } from "nsh/test";
+import { expect, open, test, type App } from "nsh/test";
 import { bridgePort } from "./connection";
 
 const origin="http://127.0.0.1:"+bridgePort;
@@ -8,10 +8,10 @@ const source={phase:"editing",projectId:"sample",project:{screen:"screen.mov",du
   segments:Array.from({length:96},(_,i)=>({start:i*.5,end:i*.5+.25,rate:1})),style:{},captions:[],zooms:[]},
   sourceUrl:origin+"/media/source/sample.mov",export:{state:"idle"}};
 
-async function loaded(reply:"delayed"|"rejected"|"lost"|"offline"|"finished"|"stale"="delayed") {
+async function loaded(reply:"delayed"|"rejected"|"lost"|"offline"|"finished"|"stale"="delayed",platform:"macos"|"linux"="macos") {
   let preview:{state:string;url?:string;message?:string;progress?:number}={state:"idle"};
   let count=0;
-  const app=await open("./main.tsx",{platform:"macos",width:1000,height:660,clock:{},network:{
+  const app=await open("./main.tsx",{platform,width:1000,height:660,clock:{},network:{
     [api+"status"]:()=>count===2 && reply==="offline" ? {error:"offline"} : {body:{...source,preview}},
     ["POST "+api+"preview"]:()=>{
       if(++count===2 && reply==="rejected") return {status:507,body:{error:"Disk full"}};
@@ -129,4 +129,57 @@ test("Late running response must not replace the draft already confirmed by a ti
   await app.press("undo");
   expect(app.enabled("draft")).toBe(false);
   expect(app.value("project-title")).toBe("");
+});
+
+async function tabToPreview(app:App,time:string) {
+  await app.type("timecode",time); await app.submit("timecode"); await app.clear("timecode");
+  await app.keyboard.press("tab"); // Go and both history controls are disabled.
+}
+
+for (const key of ["enter","space"]) {
+  test("Refresh keeps Draft keyboard seeking during and after the job: "+key,async()=>{
+    const {app,settle}=await loaded("delayed","linux");
+    await app.press("draft"); await tabToPreview(app,"10.125");
+    await app.keyboard.press(key);
+    expect(app.enabled("render-preview")).toBe(false);
+    await app.keyboard.press("right");
+    expect(app.shows("00:10.15 / 00:24.00")).toBe(true);
+    await app.waitFor("Rendering preview  0%");
+    await settle(done(2));
+    expect(app.enabled("render-preview")).toBe(true);
+    await app.keyboard.press("right");
+    expect(app.shows("00:10.19 / 00:24.00")).toBe(true);
+    expect(app.shows("Play")).toBe(true);
+    expect(app.requests().filter(r=>r.method==="POST").map(r=>r.url)).toEqual([api+"preview",api+"preview"]);
+  });
+}
+
+test("A completed refresh does not reclaim focus after typing a new time",async()=>{
+  const {app,settle}=await loaded("delayed","linux");
+  await tabToPreview(app,"20.625");
+  await app.keyboard.press("enter"); await app.waitFor("Rendering preview  0%");
+  await app.keyboard.press("right"); expect(app.shows("00:20.65 / 00:48.00")).toBe(true);
+  await app.type("timecode","2");
+  await settle(done(2)); expect(app.shows("Rendered draft")).toBe(true);
+  await app.keyboard.press("tab"); await app.keyboard.press("enter"); // Go
+  expect(app.shows("00:02.00 / 00:24.00")).toBe(true);
+  expect(app.value("timecode")).toBe("");
+});
+
+test("Pointer refresh does not hand keyboard focus to the player",async()=>{
+  const {app,settle}=await loaded("delayed","linux");
+  await app.press("draft"); await tabToPreview(app,"10.125");
+  await app.press("render-preview"); await app.waitFor("Rendering preview  0%");
+  await app.keyboard.press("right"); await settle(done(2)); await app.keyboard.press("right");
+  expect(app.shows("00:10.12 / 00:24.00")).toBe(true);
+});
+
+test("macos fixture: two Tabs after refresh reach Prev cut from the player",async()=>{
+  const {app,settle}=await loaded();
+  await app.press("draft"); await tabToPreview(app,"10.125");
+  await app.keyboard.press("enter"); await app.waitFor("Rendering preview  0%");
+  await settle(done(2));
+  await app.keyboard.press("tab"); // canvas
+  await app.keyboard.press("tab"); await app.keyboard.press("enter"); // Prev cut
+  expect(app.shows("00:10.00 / 00:24.00")).toBe(true);
 });

@@ -330,3 +330,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH/Linux mẫu 96 và 512 đoạn (đang phát hoặc tạm dừng) giữ Draft, mốc phát và Range khi chọn lại. NSH Web/Linux qua bridge thật, ba thao tác chọn lại trong Source giảm từ 3 xuống 0 yêu cầu lưu và giữ nguyên mốc 2,50 giây. Đã kiểm đổi sang 4:5, đổi màu/vị trí webcam và Undo. Chưa kiểm trên macOS; không đổi ghi hình, bộ dựng hoặc mask.
 
 **Tiếp theo:** Tiếp tục kiểm các thao tác lặp trong editor dài và đo độ trễ hiển thị khi có môi trường macOS.
+
+**15/12 · Phase 4, 0.5.54 preview:** Khi dùng bàn phím để dựng hoặc làm mới Draft, tiêu điểm trở về timeline sau khi nút tự khóa. Dùng tiếp phím mũi tên mà không phải Tab thêm. Không kéo tiêu điểm về khi tác vụ hoàn tất nếu người dùng đã chuyển sang chỗ khác; thao tác chuột giữ nguyên.
+
+**Đã kiểm:** NSH Linux đối chứng .53 mất phím tua khi nút tự khóa; ca mới giữ điều hướng trong cả Source và Draft, Enter và Space. Kiểm người dùng chuyển sang ô nhập khi đang chờ, chỉ một yêu cầu cho mỗi lượt, giữ nguyên xử lý phát, lưu, xuất và mask.
+
+**Tiếp theo:** Thử tiêu điểm và phím mũi tên bằng AppKit/VoiceOver khi có macOS thật. Kết quả Web/Linux không thay cho kiểm tra native.

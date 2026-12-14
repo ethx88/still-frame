@@ -362,3 +362,11 @@ Check exact repeats of the effective style in a paused and playing Draft.
 The selection, playback position and draft must be preserved without
 saving. Check that actual changes still invalidate the draft and undo
 properly. Do not normalize custom values on this path.
+
+## Focus after starting a Draft (0.5.54)
+
+Activate Render preview and Refresh draft with Enter and Space. Once
+the button disables, use the timeline arrow keys without an extra Tab.
+Check that moving to a different control while rendering is respected
+on completion and that pointer use does not receive the keyboard focus
+handoff. Use a synthetic project and verify one preview request only.
