@@ -432,3 +432,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** FFmpeg/Linux, webcam mô phỏng vào ở 0,40 giây. Bản cũ hiện hình 12/24 khung quá sớm ở 30/60 fps; bản mới hiện đúng khung 12/24 (tính từ 0), giữ màn hình bên dưới trước đó. Kiểm VFR, đảo thứ tự khung, biên cắt, khoảng trống, cắt trước webcam, 1×/2×/0,5×, viền và đường tạo Draft seek nhanh so với đọc tuần tự; không mở thêm ffprobe hay giải mã lại. Số khung, PTS và tiếng đã giải mã giữ nguyên.
 
 **Tiếp theo:** Kiểm MOV do camera thật trên macOS ghi, chưa suy từ đầu vào tổng hợp. Sai khác thời điểm phát hiện onset âm thanh trong fixture làm chậm 0,5× thuộc phép đo riêng; bản này không đổi âm thanh.
+
+**15/12 · Phase 4, 0.5.71 preview:** Hai thanh âm lượng **System audio** và **Microphone** cùng nút cộng/trừ thể hiện đúng khóa khi editor đang bận. Bỏ mức kéo chưa áp dụng lúc khóa bắt đầu; chỉ thả chuột sau khi mở khóa không tự ghi lại mức cũ. Bàn phím và lần kéo mới vẫn hoạt động khi rảnh.
+
+**Đã kiểm:** NSH headless và NSH Web/Linux với lần xuất GIF, xem trước và lưu mô phỏng, cả thành công lẫn lỗi. Giữ chuột xuyên qua lần lưu rồi thả mà không di chuyển: từ hai lần ghi ở bản trước xuống đúng một lần đã yêu cầu; hủy cử chỉ luôn trở lại mức đang lưu, không ghi thêm. Không đổi tự lưu, xử lý âm thanh, mask hay thời gian phát.
+
+**Giới hạn và bước tiếp:** Trên Web, nếu đã giữ chuột trước khi khóa, SDK có thể còn vẽ núm theo con trỏ cho tới khi thả/hủy; số và trợ năng trở lại mức đã chọn, không có lần lưu cũ. Kiểm biểu hiện tương ứng trên macOS khi có thiết bị.
