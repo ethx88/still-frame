@@ -250,3 +250,8 @@ For the caption overview only, at 512 or more start-sorted cues, combine touchin
 ### Tra vị trí trên lane Clip và Phụ đề
 
 `node tests/check-lane-hit-index.mjs` so với quét cũ trên dải có khoảng trống, đoạn chạm nhau, phụ đề chồng nhau và thứ tự không chuẩn. Bài `UI/lane-hit.test.tsx` kiểm chọn rồi sửa đúng đối tượng thật. Phép đo helper chỉ nói về khâu tìm đối tượng, không phải độ trễ khi tua hay hiển thị video native.
+
+
+## Giữ bản nháp khi kéo qua khoảng đã cắt
+
+`UI/scrub.test.tsx` checks the same release point after both fast and held intermediate drags in Draft, including reverse direction, a tiny real gap, and tail clamping. Intermediate removed time keeps the last playable draft position; a final seek into removed source still opens Source as before. NSH headless checks the player mode and timeline clock, not displayed frames on macOS.
