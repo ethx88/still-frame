@@ -294,6 +294,11 @@ export function Editor(props: any) {
     if (busy()) return;
     try {
       const p = project();
+      // Do not discard a usable draft, move Range or schedule a save for an
+      // unchanged timeline. The S shortcut shares the Split button's guard.
+      if ((kind === "speed" && rate === actualRate()) ||
+          (kind === "trim" && !keepsMediaOutside(p.segments, start(), end())) ||
+          (kind === "split" && !canSplitAt(p.segments, playhead()))) return;
       const next = kind === "trim" ? trim(p, start(), end()) :
         kind === "cut" ? cut(p, start(), end()) : kind === "split" ? split(p, playhead()) :
           setSpeed(p, start(), end(), rate);
