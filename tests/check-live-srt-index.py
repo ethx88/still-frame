@@ -9,7 +9,7 @@ import sys
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 from urllib.request import Request, urlopen
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from uuid import uuid4
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -68,6 +68,24 @@ def live(tmp, baseline):
                 if monotonic()>start+6: raise
                 sleep(.05)
         api("open",{"id":id})
+        # Preserve the original dense conflict: the two captions touching at
+        # 3.89 cannot both fit before the 2.240 s rounded output cut boundary.
+        snapshot=(project/"project.json").read_bytes()
+        try:
+            api("captions/export",{})
+        except HTTPError as exc:
+            assert exc.code==409
+            error=json.load(exc)
+            assert set(error)=={"error"} and "no 1 ms slot near 00:00:02,240" in error["error"]
+        else:
+            raise AssertionError("An impossible SRT must not be published")
+        assert not list(project.glob("*.srt")) and (project/"project.json").read_bytes()==snapshot
+        # Retry on a 5 ms source grid: same cuts, rates, cue count and text,
+        # but all positive fragments are representable. Require full byte parity.
+        for clip in spec["segments"]+spec["captions"]:
+            for key in ("start","end"):
+                clip[key]=round(clip[key]*200)/200
+        api("project",{"projectId":id,"project":spec})
         session.PORT=port
         ui=session.stage_ui(ROOT,tmp/"app",token)
         manifest=ui/"nsh.json"
@@ -83,7 +101,7 @@ def live(tmp, baseline):
             "const old=await import(pathToFileURL(process.argv[1]));"
             "process.stdout.write(old.formatEditedSrt(JSON.parse(readFileSync(process.argv[2],'utf8'))));",
             baseline/"subtitles.mjs",project/"project.json"],timeout=30)
-        assert expected and srt.read_bytes()==expected
+        assert expected.count(b" --> ")==8571 and srt.read_bytes()==expected
         assert json.loads((project/"project.json").read_text())==spec
         assert not list(project.glob("*.mp4"))
         assert srt.stat().st_mode & 0o777==0o600

@@ -545,3 +545,13 @@ stay unchanged, including on rejected SRT. Recheck a changed draft before
 dispatch, an authorized success, and newly typed text after dispatch.
 Do not treat a draft as saved or attach it to a replacement cue at the
 same index. No change to timeline mapping, export or mask logic.
+
+## Millisecond boundaries in standalone SRT export (0.5.75)
+
+Keep ordinary rounded timestamps and retain existing order. Place a
+collapsed positive fragment in a legal 1 ms interval only when its retained
+cut and original caption relationships permit it. Check leading and trailing
+cuts, coincident and overlapping cues, both formatter paths, and a round
+trip through the SRT parser. If no safe interval exists, report the timing
+conflict before any output write or path receipt. Do not touch video burn-in
+or try to infer a wider interval.

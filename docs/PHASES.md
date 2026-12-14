@@ -456,3 +456,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** Hai dự án tổng hợp, NSH headless và NSH Web/Linux 1000 × 660 với cầu nối thật. Cancel/Escape giữ bản nháp câu 3/5, Range và mốc 2 giây; không ghi dự án. SRT sai nhận lỗi và giữ cả chữ/tệp; Replace hợp lệ mới nhập các câu mới. Kiểm thay nháp trong lúc chờ xác nhận hoặc gửi, không đổi cách cắt, mốc phụ đề, trình phát, xuất hoặc mask.
 
 **Tiếp theo:** Kiểm riêng lượng tử hóa mốc SRT cực ngắn ở tốc độ 4× khi xuất, không thuộc bản sửa nhập này. Cần macOS thật để kiểm focus và trợ năng.
+
+**15/12 · Phase 4, 0.5.75 preview:** Xuất SRT không ghi câu có hai mốc thời gian trùng nhau sau làm tròn. Nếu một phần câu còn lại ở biên cắt rất ngắn, giữ tối thiểu 1 ms chỉ khi không vượt đoạn giữ hoặc làm hai câu vốn rời nhau thành chồng nhau. Nếu không có chỗ hợp lệ, báo mốc cần chỉnh trước khi ghi tệp; không xóa chữ hay ghi đè tệp cũ.
+
+**Đã kiểm:** Ca tổng hợp đoạn 4× làm phần còn lại 0,25 ms xuất thành 0,600–0,601 giây, giữ đủ sáu câu và nhập lại được. Ca bị kẹp giữa hai câu hoặc bị giới hạn bởi biên cắt báo lỗi và không sinh tệp. Kiểm cả đường xuất dự án nhiều đoạn/phụ đề: ca hợp lệ 8.571 câu khớp từng byte với bản cũ, mẫu dày có biên không thể đặt 1 ms được từ chối. Không đổi mốc của câu đã biểu diễn được, nhập SRT hay phụ đề được đưa thẳng vào video.
+
+**Tiếp theo:** Khi gặp cảnh báo, có thể kéo dài câu hoặc giảm tốc đoạn rồi chủ động thử xuất lại. Đây là quy tắc tệp SRT trên Linux; chưa xác minh trong đầu phát/phần mềm bên thứ ba trên Mac.

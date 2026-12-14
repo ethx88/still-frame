@@ -7,7 +7,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { formatEditedSrt, parseSrt } from './subtitles.mjs';
+import { formatEditedSrt, parseSrt, SrtTimingConflict } from './subtitles.mjs';
 import { autoZooms, createProject, trackingWarnings, validateProject } from './Core/timeline.mjs';
 
 const base = dirname(fileURLToPath(import.meta.url));
@@ -631,7 +631,12 @@ const server = createServer(async (req,res) => {
       case 'POST /api/captions/export': {
         await body(req);
         if (!project || !projectId || active || locked || transcription.state === 'running' || tracking.state === 'running') conflict('No editable project is open.');
-        const srt=formatEditedSrt(project);
+        let srt;
+        try { srt=formatEditedSrt(project); }
+        catch (e) {
+          if (e instanceof SrtTimingConflict) conflict(e.message);
+          throw e;
+        }
         if (!srt) conflict('No captions on the edited timeline.');
         const path=join(projectDir(projectId),'Captions-'+new Date().toISOString().replace(/[:.]/g,'-')+'.srt');
         await writeFile(path,srt,{flag:'wx',mode:0o600});

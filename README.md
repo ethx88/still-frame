@@ -1,8 +1,10 @@
-# Stillframe 0.5.74 source preview for macOS
+# Stillframe 0.5.75 source preview for macOS
 
 A local-first screen recorder and video editor built with [Native Shell 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0) and Apple's ScreenCaptureKit. It is an independent project inspired by Screen Studio's workflow, not a copy of its code or branding.
 
 Xem [tiến độ theo từng phase và việc cần làm tiếp](docs/PHASES.md).
+
+In 0.5.75, SRT export no longer writes a zero-length caption at a fractional-millisecond cut. It preserves a 1 ms span only when it fits within the retained cut and respects neighboring captions. Otherwise it explains the conflict before it writes a file. The video renderer and SRT import are unchanged.
 
 In 0.5.74, canceling caption replacement or an unsuccessful SRT import keeps the selected cue and unapplied text. The confirmation explains when replacement would discard the current draft.
 
