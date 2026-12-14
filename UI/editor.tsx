@@ -361,10 +361,21 @@ export function Editor(props: any) {
 
   function historyStep(back: boolean) {
     if (busy() || !(back ? history.canUndo : history.canRedo)) return;
+    const current = history.current;
     const next = back ? history.undo() : history.redo();
+    // Never put a local draft into history. This editor owns one source;
+    // its frozen snapshots share large identical caption lists. A cut may
+    // disable Add/Update, but it doesn't change a valid source-time range.
+    const keepDraft = captionInput().trim() !== (caption()?.text.trim() ?? "") &&
+      current.screen === next.screen && current.duration === next.duration &&
+      start() >= 0 && hasRange() && end() <= next.duration &&
+      (selectedCaption() === -1 || !!next.captions?.[selectedCaption()]) &&
+      (current.captions === next.captions ||
+        JSON.stringify(current.captions) === JSON.stringify(next.captions));
     batch(() => {
-      selectedZoom.set(-1); selectedCaption.set(-1); selectedMask.set(-1); typedBox.set(false);
-      hexInput.set(""); captionInput.set("");
+      selectedZoom.set(-1); selectedMask.set(-1); typedBox.set(false);
+      hexInput.set("");
+      if (!keepDraft) { selectedCaption.set(-1); captionInput.set(""); }
       commit(next);
       refresh();
     });

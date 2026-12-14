@@ -388,3 +388,12 @@ merge visually. Check Next/Previous, deselection and remount with the
 same colors, clock and mounted node count. Current caption edits must
 remain pending until applied or explicitly discarded. Trace NSH style
 operations separately from timing and memory; do not infer Mac FPS.
+
+## Unapplied subtitles across other undo steps (0.5.57)
+
+For the same source and captions, verify unrelated aspect or cut
+undo/redo preserves a pending edit, including New and explicit empty
+text, without writing that draft. A cut can make the range temporarily
+unusable; do not move the draft, and keep edit actions disabled there.
+When the saved cue list really changes, keep the existing history
+semantics rather than attaching the draft to a different cue.
