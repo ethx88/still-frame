@@ -347,3 +347,11 @@ Check Open button accessibility names for duplicate titles and blank titles,
 including unaccented search, pagination and refresh after a rename. Confirm
 button activation opens the correct project. NSH Web DOM evidence alone
 does not verify native VoiceOver announcements or focus.
+
+## Keyboard pagination in Projects (0.5.52)
+
+From a filtered list with more than 48 results, activate Show more by
+keyboard. Verify the first newly included project is visible and focused,
+Tab and Shift+Tab reach its neighbors, and Enter opens the correct ID.
+Check pointer behavior separately and ensure refresh or filter changes
+cannot apply a stale focus target. NSH Web focus is not native VoiceOver.

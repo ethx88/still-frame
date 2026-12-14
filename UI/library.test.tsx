@@ -8,10 +8,10 @@ const rows=Array.from({length:200},(_,i)=>({
   title:i===199?"Đồ án cuối kỳ":i===198?undefined:"Fieldnotes "+i,
   duration:5,updatedAt:"2026-12-14T12:00:00Z"
 }));
-async function library(list:()=>typeof rows) {
+async function library(list:()=>typeof rows,delay=0) {
   const idle={phase:"idle",export:{state:"idle"},preview:{state:"idle"}};
   const app=await open("./main.tsx",{platform:"macos",width:1000,height:660,clock:{},network:{
-    [api+"status"]:{body:idle},[api+"projects"]:()=>({body:{projects:list()}}),
+    [api+"status"]:{body:idle},[api+"projects"]:()=>({delay,body:{projects:list()}}),
     ["POST "+api+"open"]:req=>{
       const item=rows.find(row=>row.id===JSON.parse(req.body!).id)!;
       return {body:{...idle,phase:"editing",projectId:item.id,project:{title:item.title,
@@ -114,4 +114,70 @@ test("Open buttons identify duplicate projects by visible short ID across paging
   await app.press("role:button[Open Đồ án cuối kỳ · 000000c7]"); await app.waitFor("editor");
   expect(app.value("project-title")).toBe(target.title);
   expect(app.requests().filter(r=>r.method==="POST").map(r=>[r.url,JSON.parse(r.body!)])).toEqual([[api+"open",{id:target.id}]]);
+});
+
+// Three non-matches mean the first new result isn't row 25 of the unfiltered data.
+const mixed=rows.slice(0,55).map((r,i)=>({...r,title:[0,8,30].includes(i)?"Other":"Đồ án cuối kỳ"}));
+const filtered=mixed.filter(r=>r.title!=="Other");
+async function toMore(app:Awaited<ReturnType<typeof library>>) {
+  await app.type("project-search","do an");
+  expect(app.shows("Showing 24 of 52")).toBe(true);
+  // Search -> Clear -> Refresh -> 24 Open buttons -> Show more.
+  for(let i=0;i<27;i++) await app.keyboard.press("tab");
+  expect(app.layout("more-projects")?.clipped).toBe(false);
+}
+
+for(const end of [48,52]) test("Keyboard Show more reveals and opens the first new result of "+end,async()=>{
+  const app=await library(()=>mixed);
+  await toMore(app);
+  await app.keyboard.press("enter");
+  expect(app.shows("Showing 48 of 52")).toBe(true);
+  expect(app.layout("open-"+filtered[24].id)?.clipped).toBe(false);
+  if(end===52) {
+    // Tab through the new batch to Show more. This time it disappears.
+    for(let i=0;i<24;i++) await app.keyboard.press("tab");
+    await app.keyboard.press("space");
+    expect(app.shows("52 matches")).toBe(true);
+    expect(app.shows("more-projects")).toBe(false);
+  }
+  const target=filtered[end===48?24:48];
+  expect(app.layout("open-"+target.id)?.clipped).toBe(false);
+  expect(app.accessibility("id:open-"+target.id)?.name).toBe("Open Đồ án cuối kỳ · "+target.id.slice(0,8));
+  expect(app.requests().length).toBe(2);
+  await app.keyboard.press("enter");
+  await app.waitFor("editor");
+  expect(app.requests().filter(r=>r.method==="POST").map(r=>[r.url,JSON.parse(r.body!)])).toEqual([[api+"open",{id:target.id}]]);
+});
+
+test("Pointer Show more leaves the scroll position alone; 24 projects need no button",async()=>{
+  let data=rows.slice(0,24);
+  const app=await library(()=>data);
+  expect(app.shows("more-projects")).toBe(false);
+  data=rows.slice(0,52);
+  await app.press("Refresh"); await app.waitFor("Showing 24 of 52");
+  await app.scroll("project-list",3000);
+  const last="open-"+data[23].id;
+  const y=app.layout(last)!.y;
+  await app.press("more-projects");
+  expect(app.shows("Showing 48 of 52")).toBe(true);
+  expect(app.layout(last)?.y).toBe(y);
+  expect(app.requests().length).toBe(3);
+});
+
+test("New search during a refresh cancels the previous page's focus target",async()=>{
+  let data=mixed;
+  const app=await library(()=>data,800);
+  await toMore(app);
+  data=[filtered[24],...mixed.filter(item=>item!==filtered[24])];
+  await app.keyboard.press("mod+o");
+  await app.keyboard.press("enter");
+  expect(app.shows("Showing 48 of 52")).toBe(true);
+  expect(app.enabled("open-"+filtered[24].id)).toBe(false);
+  await app.clear("project-search"); await app.type("project-search","do an cuoi ky");
+  await app.wait(900);
+  expect(app.shows("Showing 24 of 52")).toBe(true);
+  expect(app.layout("open-"+filtered[24].id)?.clipped).toBe(false);
+  await app.keyboard.press("mod+a"); await app.keyboard.press("backspace");
+  expect(app.value("project-search")).toBe("");
+  expect(app.requests().map(r=>r.method+" "+r.url)).toEqual(["GET "+api+"status","GET "+api+"projects","GET "+api+"projects"]);
 });
