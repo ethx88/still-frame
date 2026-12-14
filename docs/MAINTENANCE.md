@@ -355,3 +355,10 @@ keyboard. Verify the first newly included project is visible and focused,
 Tab and Shift+Tab reach its neighbors, and Enter opens the correct ID.
 Check pointer behavior separately and ensure refresh or filter changes
 cannot apply a stale focus target. NSH Web focus is not native VoiceOver.
+
+## Reapplying appearance settings (0.5.53)
+
+Check exact repeats of the effective style in a paused and playing Draft.
+The selection, playback position and draft must be preserved without
+saving. Check that actual changes still invalidate the draft and undo
+properly. Do not normalize custom values on this path.
