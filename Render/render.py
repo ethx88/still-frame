@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Stillframe: local, non-destructive render to MP4 or GIF using FFmpeg 7+."""
 import argparse
+import errno
 from fractions import Fraction
 import json
 import math
 import os
 from pathlib import Path
 import re
+import selectors
 import shutil
 import signal
 import subprocess
@@ -516,6 +518,65 @@ def mp4_options(ffmpeg, quality, codec):
     return args
 
 
+STORAGE_MESSAGE = "Not enough storage to render. Free some space and try again."
+# Only explicit output operations count. A decoder diagnostic, an input name
+# containing the same words or the process exit status alone is not proof.
+_WRITE_ERROR = re.compile(
+    rb"\[(out#0/[a-zA-Z0-9_]+|[av]ost#0:\d+/[a-zA-Z0-9_]+) @ 0x[0-9a-fA-F]+\] "
+    rb"(.+): (No space left on device|Dis[ck] quota exceeded)")
+
+
+def output_storage_errno(line, dest):
+    match = _WRITE_ERROR.fullmatch(line.strip())
+    if not match:
+        return None
+    source, action, reason = match.groups()
+    if source.startswith(b"out#"):
+        if action not in (b"Could not write header", b"Could not write header (incorrect codec parameters ?)",
+                          b"Error writing trailer", b"Error closing file", b"Error muxing a packet",
+                          b"Error opening output " + os.fsencode(dest)):
+            return None
+    elif action != b"Error submitting a packet to the muxer":
+        return None
+    return errno.ENOSPC if reason == b"No space left on device" else errno.EDQUOT
+
+
+def storage_full(error):
+    return isinstance(error, OSError) and error.errno in (errno.ENOSPC, errno.EDQUOT)
+
+
+def drain_encoder(proc, frames, dest):
+    # Keep stderr off the output disk: when the volume is full a log file
+    # there can silently lose the only diagnostic. Drain both pipes together.
+    tail, storage = b"", None
+    partial = {}
+    with selectors.DefaultSelector() as pipes:
+        pipes.register(proc.stderr, selectors.EVENT_READ)
+        if proc.stdout is not None:
+            pipes.register(proc.stdout, selectors.EVENT_READ)
+        while pipes.get_map():
+            for key, _ in pipes.select():
+                block = os.read(key.fd, 8192)
+                if not block:
+                    pipes.unregister(key.fd)
+                if key.fileobj is proc.stderr:
+                    tail = (tail + block)[-2500:]
+                lines = (partial.get(key.fd, b"") + (block or b"\n")).split(b"\n")
+                fragment = lines.pop()
+                # Discard overlong records up to the next newline, not just
+                # their prefix: a tail inside a filename is not a new record.
+                partial[key.fd] = fragment if len(fragment) <= 4096 else b"\x00"
+                for line in lines:
+                    if key.fileobj is proc.stderr:
+                        storage = storage or output_storage_errno(line, dest)
+                    elif line.startswith(b"frame="):
+                        count = line[6:].strip()
+                        if len(count) <= 12 and count.isdigit():
+                            fraction = min(.999, int(count) / frames)
+                            print(json.dumps({"progress": round(fraction, 4)}), flush=True)
+    return tail, storage
+
+
 def encode(graph, audio, gif, dest, progress, *, quality="balanced", codec="h264"):
     (graph.tmp/"graph.txt").write_text(";\n".join(graph.lines), encoding="utf8")
     args = [binary("ffmpeg"), "-nostdin", "-loglevel", "error", "-y", "-filter_complex_threads", "4"]
@@ -533,21 +594,17 @@ def encode(graph, audio, gif, dest, progress, *, quality="balanced", codec="h264
     else:
         args += mp4_options(args[0], quality, codec)
     args += ["-r", str(graph.fps), "-fps_mode", "cfr", "-map_metadata", "-1", "-t", fmt(graph.frames/graph.fps), str(dest)]
-    with (graph.tmp/"stderr").open("w+b") as log:
-        proc = subprocess.Popen(args, cwd=graph.tmp, stderr=log,
-                                stdout=subprocess.PIPE if progress else subprocess.DEVNULL)
+    with subprocess.Popen(args, cwd=graph.tmp, stderr=subprocess.PIPE,
+                          stdout=subprocess.PIPE if progress else subprocess.DEVNULL) as proc:
         try:
-            if progress:
-                for line in proc.stdout:
-                    if line.startswith(b"frame="):
-                        fraction = min(.999, int(line.split(b"=")[1]) / graph.frames)
-                        print(json.dumps({"progress": round(fraction, 4)}), flush=True)
+            tail, storage = drain_encoder(proc, graph.frames, dest)
             code = proc.wait()
             if code in (-signal.SIGTERM, -signal.SIGINT):
                 raise KeyboardInterrupt
             if code:
-                log.seek(max(0, log.tell()-2500))
-                why = log.read().decode(errors="replace")
+                if storage:
+                    raise OSError(storage, STORAGE_MESSAGE)
+                why = tail.decode(errors="replace")
                 if "No such filter" in why and "ass" in why:
                     why = "Captions require FFmpeg with libass (brew install ffmpeg-full)."
                 raise ValueError("FFmpeg failed: " + why.strip())
@@ -623,8 +680,8 @@ def render(args):
                     expected = min(Fraction(graph.frames, fps), Fraction(round(graph.duration*48000),48000))
                     if not fast_draft_audio_valid(actual["audio"], expected):
                         raise ValueError("Fast draft returned an incomplete audio interval.")
-            except (ValueError, OSError, subprocess.TimeoutExpired):
-                if not graph.seek_seconds:
+            except (ValueError, OSError, subprocess.TimeoutExpired) as error:
+                if storage_full(error) or not graph.seek_seconds:
                     raise
                 # Leave this attempt's temp directory before rebuilding from zero.
                 continue
@@ -658,7 +715,10 @@ def main():
         print("Export cancelled.", file=sys.stderr)
         return 130
     except (OSError, ValueError, KeyError, TypeError, OverflowError, subprocess.SubprocessError) as e:
-        print("Export failed:", e, file=sys.stderr)
+        if storage_full(e):
+            print(STORAGE_MESSAGE, file=sys.stderr)
+        else:
+            print("Export failed:", e, file=sys.stderr)
         return 1
 
 

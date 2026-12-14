@@ -11,6 +11,7 @@ bash scripts/check.sh --require-nsh
 python3 -B tests/check-live-ui.py
 # Isolate closing while the encoder snapshot is being saved:
 node --test tests/render-quit.test.mjs tests/storage-bridge.test.mjs
+python3 -B Render/test_encoder_storage.py
 python3 -B tests/benchmark-preview.py
 # With optional OpenCV and NumPy in the current Python:
 python3 -B tests/check-mask-motion.py

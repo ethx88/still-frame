@@ -212,10 +212,12 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 
 **14/12 · Phase 4, 0.5.31 preview:** Khi không còn chỗ ghi dữ liệu trong lúc lưu dự án hoặc chuẩn bị dựng, app báo giải phóng dung lượng rồi thử lại thay vì trả lỗi kỹ thuật kèm đường dẫn tệp tạm. Bài Linux mô phỏng ghi dở do đầy ổ hoặc hết hạn mức, kiểm tệp tạm được dọn, nguồn/dự án/bản xuất cũ và URL bản nháp đang dùng còn nguyên, rồi lưu và xuất thật sau khi bỏ lỗi. Không dự đoán dung lượng cần cho video, không can thiệp khi encoder đã chạy, không đổi phần che. Chưa thử macOS.
 
+**14/12 · Phase 4, 0.5.32 preview:** Nếu bộ mã hóa báo lỗi ghi đã xác định là đầy ổ hoặc hết hạn mức, Stillframe dừng dựng nháp ngay thay vì tự dựng lại từ đầu. Nhật ký lỗi giữ phần cuối có giới hạn trong bộ nhớ để vẫn báo được lỗi khi ổ không ghi thêm. Lỗi tua/giải mã khác vẫn thử đường dựng tuần tự như trước. Linux với FFmpeg thật ghi dở vào vùng tạm: một lượt nháp lỗi thay vì hai, không có tệp hỏng xuất hiện, không đổi bản xuất cũ hay nguồn. Khi hết lỗi mô phỏng, nháp, MP4 và GIF giống từng byte bản đối chiếu. Chưa thử macOS; không đổi xử lý phần che.
+
 | Thứ tự | Việc cần làm | Điều kiện để chốt |
 | --- | --- | --- |
 | 1 | Khi có máy phát native, đo riêng lúc tua tới khi khung đúng xuất hiện. Trên cloud, giữ bài hồi quy mép cắt và vùng mỏng. | Kiểm cả kéo tới/lùi và nhả ở ranh giới cắt. Không dùng phản hồi headless hay thời gian dựng thay cho độ trễ hiển thị. |
-| 2 | Kiểm tra lỗi đầy ổ phát sinh sau khi encoder đã bắt đầu; giữ các bài hồi quy ghi tệp và đóng. | Tách nháp tạm khỏi dữ liệu gốc; chỉ dùng video tổng hợp và kiểm tra nguyên vẹn bản xuất cũ. Không quét hay xóa dự án của người dùng. |
+| 2 | Giữ các bài hồi quy đầy ổ khi lưu/dựng và khi đóng; chỉ đo thêm nếu có dấu hiệu bất thường. | Tách nháp tạm khỏi dữ liệu gốc; chỉ dùng video tổng hợp và kiểm tra nguyên vẹn bản xuất cũ. Không quét hay xóa dự án của người dùng. |
 | 3 | Giữ các bài hồi quy mask đã có; để lại tối ưu bám mask và xác minh native cho Mac. | Không đổi luật che trong các lần tối ưu ngoài mask. Không gọi ZIP mã nguồn là bộ cài. |
 
 ### Phase 5 · Xác minh và đóng gói macOS — chưa kiểm chứng
