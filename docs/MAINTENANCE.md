@@ -440,3 +440,11 @@ crop, keep Start disabled; do not silently replace it with a larger
 default crop. Explicit Reset, genuine mode changes and selection of
 another display retain the current setup rules. Use synthetic sources
 only for Linux checks.
+
+## Exact typed endpoint on the Draft clock (0.5.63)
+
+Test the three-cut floating-point duration that displays 2.00 but sums
+just below it. Typing the true endpoint should clamp to the existing
+model endpoint. A real overshoot, including 1 ns in the small fixture,
+still fails, and Source keeps its existing boundary. Verify Go and
+field submit, mixed rates, unchanged Range and one seek only.

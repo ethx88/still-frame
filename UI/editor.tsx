@@ -305,12 +305,16 @@ export function Editor(props: any) {
     const value = timeInput().trim().replace(",", ".");
     const parts = value.split(":").map(Number);
     const time = parts.reduce((acc, part) => acc * 60 + part, 0);
+    const draft = rendered(), limit = draft ? duration() : length;
+    // A summed Draft duration may be a few ULPs short of the typed endpoint.
+    // Bound only the excess, never round an in-range seek or relax Source.
+    const slack = draft ? Math.min(4 * Number.EPSILON * limit, 5e-10) : 0;
     if (!/^(?:[0-9]+:){0,2}[0-9]+(?:[.][0-9]+)?$/.test(value) ||
-        parts.slice(1).some(n => n >= 60) || time > (rendered() ? duration() : length)) {
+        parts.slice(1).some(n => n >= 60) || time - limit > slack) {
       props.report("Enter seconds or hh:mm:ss.sss within the current video.");
       return;
     }
-    seek(rendered() ? toSource(time) : time);
+    seek(draft ? toSource(Math.min(time, limit)) : time);
     timeInput.set("");
   }
 

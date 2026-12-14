@@ -384,3 +384,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH Web/Linux ở tỉ lệ 1× và 2× với nguồn giả lập. Vùng [17,42,320,240] điểm giữ nguyên khi bấm lại bằng chuột, Enter hoặc Space, kể cả sau Refresh/thay thứ tự nguồn. Vùng không hợp lệ vẫn không cho bắt đầu. Kiểm nút Reset, chuyển Display → Region và chọn màn hình thực sự khác. Không gửi Start, không quay, không sửa helper ghi hình.
 
 **Tiếp theo:** Kiểm điểm logic và quyền quay ScreenCaptureKit trên macOS thật. Không suy từ thử nghiệm Web sang kết quả quay.
+
+**15/12 · Phase 4, 0.5.63 preview:** Nhập đúng mốc cuối Draft không còn bị báo ngoài phạm vi chỉ vì sai số số thực khi cộng các đoạn. Khi sai khác chỉ ở mức làm tròn biểu diễn, dùng đúng mốc cuối của mô hình; vẫn từ chối thời gian thật sự vượt.
+
+**Đã kiểm:** Dự án ba đoạn có Draft dài 2 giây nhưng tổng số thực là 1,9999999999999996. Bản cũ từ chối mốc 2,00; bản mới chấp nhận nhập số, dạng phút–giây và phím hoặc chuột, một lệnh tua mỗi lần. Vẫn từ chối 2,000000001 giây trong ca này. Kiểm thêm timeline pha tốc độ và Source không đổi. NSH Web/Linux dùng trạng thái Draft thử nghiệm; không đổi tệp, phần che, bộ dựng hay cách xuất.
+
+**Tiếp theo:** Đo trên các bản Draft native với nguồn Mac thật khi có môi trường phù hợp. Không thay đổi quy tắc phần thời gian bị cắt.
