@@ -244,6 +244,7 @@ class Graph:
         self.inputs, self.lines, self.count = [], [], 0
         self.masks, self.draft = [], False
         self.seek_seconds, self.allow_seek = 0, False
+        self.grouped_audio = False
 
     def input(self, path, still=False, seek=0, decoder_threads=0):
         label = str(self.count)
@@ -325,15 +326,63 @@ class Graph:
                  f"fps={self.fps}:start_time=0:eof_action=pass,tpad=stop_mode=clone:stop={self.frames},"
                  f"trim=end_frame={self.frames},settb=1/{self.fps},setpts=N,setsar=1[{label}]")
 
+    def use_audio_groups(self, streams, style):
+        # First preview attempt only, with both measured tracks actually in
+        # the mix. Keep single-track, transformed and masked jobs unchanged.
+        if (not self.allow_seek or not self.draft or self.masks or
+                style.get("micNoiseReduction") or style.get("normalizeAudio") or
+                not all(os.environ.get(key, "1") == "1" for key in (
+                    "STILLFRAME_FAST_DRAFT", "STILLFRAME_FAST_DRAFT_AUDIO",
+                    "STILLFRAME_DRAFT_AUDIO_GROUPS"))):
+            return False
+        for key, gain in (("screen", "systemVolume"), ("mic", "micVolume")):
+            track = streams.get(key, {}).get("audio", {})
+            if (not style.get(gain, 1) or track.get("codec_name") != "aac" or
+                    track.get("sample_rate") not in ("44100", "48000") or
+                    float(track.get("start_time") or 0) < 0):
+                return False
+
+        # A flat split feeds the entire prefix up to each branch's end.
+        # Count that work after merging touching cuts. Avoid fractional
+        # source samples and sub-5ms output boundaries: packet PTS can differ
+        # there even when decoded PCM matches.
+        runs = source_runs(self.cuts)
+        if len(runs) < 96 or sum(run[1] for run in runs) < 2000:
+            return False
+        def aligned(t, hz):
+            return abs(t*hz - round(t*hz)) < 1e-7
+        return all(rate in (.5, 1, 2) and aligned(a, 48000) and aligned(b, 48000)
+                   and aligned(start, 200) and aligned(end, 200)
+                   and round(end*200) > round(start*200)
+                   for a, b, rate, start, end in runs)
+
+    def audio_split(self, label, runs):
+        outputs = [f"[{label}in{i}]" for i in range(len(runs))]
+        if not self.grouped_audio:
+            return f"asplit={len(runs)}" + "".join(outputs)
+
+        # atrim keeps PTS. Leave a second on either side of each group;
+        # only the original per-run filters below decide the exact samples.
+        step = 10
+        groups = range(0, len(runs), step)
+        buses = [f"[{label}bus{i}]" for i in groups]
+        lines = [f"asplit@sf_{label}_root={len(buses)}" + "".join(buses)]
+        for i, bus in zip(groups, buses):
+            batch = outputs[i:i+step]
+            start = fmt(max(0, runs[i][0] - 1))
+            end = fmt(runs[i+len(batch)-1][1] + 1)
+            lines.append(f"{bus}atrim@sf_{label}_{i}=start={start}:end={end},"
+                         f"asplit@sf_{label}_{i}={len(batch)}" + "".join(batch))
+        return ";\n".join(lines)
+
     def audio(self, index, label, gain, stream, clean=False):
         # Concatenate a precise sample count, padding minor codec/atempo tails.
         end = fmt(self.cuts[-1].end)
         runs = source_runs(self.cuts)
-        n = len(runs)
         delay = start_time(stream, self.cuts[-1].end)
         self.add(f"[{index}:a:0]asetpts=PTS-STARTPTS+{delay}/TB,aresample=48000:async=1:first_pts=0,"
                  f"aformat=sample_fmts=fltp:channel_layouts=stereo,apad=whole_dur={end},"
-                 f"asplit={n}" + "".join(f"[{label}in{i}]" for i in range(n)))
+                 + self.audio_split(label, runs))
         final = []
         for i, (begin, finish, rate, offset, stop) in enumerate(runs):
             samples = round(stop*48000) - round(offset*48000)
@@ -478,6 +527,7 @@ class Graph:
             self.add("[c2][palette]paletteuse=new=1:dither=bayer:bayer_scale=4[out]")
             return False
         self.add(f"[{base}]format=yuv420p[out]")
+        self.grouped_audio = self.use_audio_groups(streams, style)
         mix = []
         for kind, volume in (("screen", "systemVolume"), ("mic", "micVolume")):
             gain = numeric(style.get(volume, 1), volume, 0, 2)
@@ -545,10 +595,18 @@ def storage_full(error):
     return isinstance(error, OSError) and error.errno in (errno.ENOSPC, errno.EDQUOT)
 
 
-def drain_encoder(proc, frames, dest):
+class UnverifiedDraft(ValueError):
+    """Only a failed draft filter or invalid media is eligible for an audio retry."""
+
+
+_GROUP_ERROR = re.compile(rb"\[a(?:split|trim)@sf_(?:ascreen|amic)_(?:root|\d+) @ 0x[0-9a-fA-F]+\] ")
+
+
+def drain_encoder(proc, frames, dest, *, grouped_audio=False):
     # Keep stderr off the output disk: when the volume is full a log file
     # there can silently lose the only diagnostic. Drain both pipes together.
     tail, storage = b"", None
+    group_error = False
     partial = {}
     with selectors.DefaultSelector() as pipes:
         pipes.register(proc.stderr, selectors.EVENT_READ)
@@ -569,11 +627,17 @@ def drain_encoder(proc, frames, dest):
                 for line in lines:
                     if key.fileobj is proc.stderr:
                         storage = storage or output_storage_errno(line, dest)
+                        if grouped_audio and _GROUP_ERROR.match(line):
+                            group_error = True
                     elif line.startswith(b"frame="):
                         count = line[6:].strip()
                         if len(count) <= 12 and count.isdigit():
                             fraction = min(.999, int(count) / frames)
                             print(json.dumps({"progress": round(fraction, 4)}), flush=True)
+    # A filter diagnostic can precede a dump of the entire graph, well
+    # outside the retained tail. Storage failures and signals take priority.
+    if group_error and not storage and proc.wait() > 0:
+        raise UnverifiedDraft("Draft audio filter failed.")
     return tail, storage
 
 
@@ -597,7 +661,7 @@ def encode(graph, audio, gif, dest, progress, *, quality="balanced", codec="h264
     with subprocess.Popen(args, cwd=graph.tmp, stderr=subprocess.PIPE,
                           stdout=subprocess.PIPE if progress else subprocess.DEVNULL) as proc:
         try:
-            tail, storage = drain_encoder(proc, graph.frames, dest)
+            tail, storage = drain_encoder(proc, graph.frames, dest, grouped_audio=graph.grouped_audio)
             code = proc.wait()
             if code in (-signal.SIGTERM, -signal.SIGINT):
                 raise KeyboardInterrupt
@@ -664,24 +728,26 @@ def render(args):
             dest = Path(tmp)/("output" + suffix)
             try:
                 # Do not publish progress from an attempt that may be discarded.
-                encode(graph, audio, gif, dest, args.progress and not graph.seek_seconds,
+                fast = graph.seek_seconds or graph.grouped_audio
+                encode(graph, audio, gif, dest, args.progress and not fast,
                        quality=args.quality, codec=args.codec)
                 actual, duration = probe(dest)
                 expected_codec = "gif" if gif else args.codec
                 if (actual.get("video", {}).get("width") != w or actual["video"]["height"] != h or
                         actual["video"].get("codec_name") != expected_codec or
                         bool("audio" in actual) != audio or not dest.stat().st_size):
-                    raise ValueError("Output did not pass media validation.")
-                if graph.seek_seconds and (
+                    raise UnverifiedDraft("Output did not pass media validation.")
+                if fast and (
                         str(actual["video"].get("nb_frames")) != str(graph.frames) or
                         not math.isclose(float(duration or 0), graph.frames/fps, abs_tol=.002)):
-                    raise ValueError("Fast draft did not contain the entire requested interval.")
-                if graph.seek_seconds and audio:
+                    raise UnverifiedDraft("Fast draft did not contain the entire requested interval.")
+                if fast and audio:
                     expected = min(Fraction(graph.frames, fps), Fraction(round(graph.duration*48000),48000))
                     if not fast_draft_audio_valid(actual["audio"], expected):
-                        raise ValueError("Fast draft returned an incomplete audio interval.")
+                        raise UnverifiedDraft("Fast draft returned an incomplete audio interval.")
             except (ValueError, OSError, subprocess.TimeoutExpired) as error:
-                if storage_full(error) or not graph.seek_seconds:
+                retry_audio = graph.grouped_audio and isinstance(error, UnverifiedDraft)
+                if storage_full(error) or not (graph.seek_seconds or retry_audio):
                     raise
                 # Leave this attempt's temp directory before rebuilding from zero.
                 continue

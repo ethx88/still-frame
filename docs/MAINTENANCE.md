@@ -282,3 +282,7 @@ The System audio switch keeps its existing NSH semantics, disabled state, and de
 ## Giữ focus sau khi chỉnh timeline bằng bàn phím
 
 After a focused keyboard action disables its own Split, Cut, Undo or Redo control, return focus to the timeline player. Pointer activation does not move focus to the player. Only capture available history commands locally on the stage; the timecode and other text inputs keep native text editing. Do not submit an edit when the history direction is empty or the editor is busy. Linux Web verification does not establish native macOS keyboard behavior.
+
+## Giảm phần đọc trước cho nháp nhiều đoạn
+
+The first eligible preview attempt groups neighboring audio branches without resetting timestamps. A one-second margin protects the unchanged per-run sample trim and retiming. Both AAC tracks, cut boundaries and workload must meet the gates; masks, manual exports and ordinary retries keep the flat graph. STILLFRAME_DRAFT_AUDIO_GROUPS=0 disables this path independently. Only an identified grouped-filter failure or eligible draft output validation failure permits a flat retry; do not retry storage errors or cancellation. See Render/test_draft_audio_groups.py. Linux evidence does not establish performance or timing on Mac.
