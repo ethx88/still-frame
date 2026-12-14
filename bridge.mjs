@@ -276,16 +276,24 @@ async function loadProject(id) {
   return constrainAssets(JSON.parse(raw));
 }
 async function listProjects() {
-  const items = [];
-  for (const ent of await readdir(data,{withFileTypes:true})) {
-    if (!ent.isDirectory() || !idPattern.test(ent.name)) continue;
-    try {
-      const p = await loadProject(ent.name);
-      const m = await stat(join(projectDir(ent.name),'project.json'));
-      items.push({id:ent.name,updatedAt:m.mtime.toISOString(),duration:p.duration,title:typeof p.title==='string' ? p.title : undefined});
-    } catch {}
+  const entries=(await readdir(data,{withFileTypes:true})).filter(ent => ent.isDirectory() && idPattern.test(ent.name));
+  // Keep validation and stat in order for each manifest. Store by directory
+  // position so equal mtimes retain their original order, not completion order.
+  const items=new Array(entries.length);
+  let next=0;
+  async function scan() {
+    while (next < entries.length) {
+      const i=next++, id=entries[i].name;
+      try {
+        const {duration,title}=await loadProject(id);
+        const {mtime}=await stat(join(projectDir(id),'project.json'));
+        items[i]={id,updatedAt:mtime.toISOString(),duration,title:typeof title==='string' ? title : undefined};
+      } catch {}
+    }
   }
-  return {projects:items.sort((a,b) => b.updatedAt.localeCompare(a.updatedAt))};
+  if (entries.length <= 1) await scan();
+  else await Promise.all([scan(),scan()]);
+  return {projects:items.filter(Boolean).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt))};
 }
 async function renderMedia(body, preview) {
   if (!project || !projectId) conflict('Open or record a project first.');

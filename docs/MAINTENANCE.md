@@ -255,3 +255,8 @@ For the caption overview only, at 512 or more start-sorted cues, combine touchin
 ## Giữ bản nháp khi kéo qua khoảng đã cắt
 
 `UI/scrub.test.tsx` checks the same release point after both fast and held intermediate drags in Draft, including reverse direction, a tiny real gap, and tail clamping. Intermediate removed time keeps the last playable draft position; a final seek into removed source still opens Source as before. NSH headless checks the player mode and timeline clock, not displayed frames on macOS.
+
+
+## Đọc thư viện dự án theo nhóm nhỏ
+
+The local bridge reads and validates at most two manifests per Projects GET, retaining only their list metadata. Equal mtimes remain in directory enumeration order. There is no cache; changed and repaired manifests are picked up on the next request. `node --test tests/projects-bridge.test.mjs` uses a disposable library to check fresh metadata, stable ties, per-request concurrency, and independent handling of a missing/invalid file. This does not time macOS or video decoding.
