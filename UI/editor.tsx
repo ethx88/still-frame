@@ -125,7 +125,8 @@ export function Editor(props: any) {
     });
     cleanup(() => props.captionNotice(""));
   }
-  const picked = () => rangeState().picked;
+  // Dragging a range usually leaves the same clip selected (often none).
+  const picked = computed(() => rangeState().picked);
   const actualRate = () => rangeState().rate;
   const history = createHistory(first, 60);
   const undoable = signal(false), redoable = signal(false);
