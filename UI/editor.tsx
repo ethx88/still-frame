@@ -328,7 +328,13 @@ export function Editor(props: any) {
     });
   }
 
-  const appearance = (values: ProjectStyle) => commit({ ...project(), style: { ...style(), ...values } });
+  function appearance(values: ProjectStyle) {
+    // Reapplying an effective value must not pause playback or retire the draft.
+    const current = style();
+    const keys = Object.keys(values) as (keyof ProjectStyle)[];
+    if (keys.every(key => values[key] === current[key])) return;
+    commit({ ...project(), style: { ...current, ...values } });
+  }
   const setRange = (a: number, b: number) => {
     batch(() => { start.set(clamp(a, 0, length)); end.set(clamp(b, 0, length)); });
   };
