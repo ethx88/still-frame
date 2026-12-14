@@ -25,21 +25,90 @@ export function parseSrt(raw,duration) {
   return rows.sort((a,b)=>a.start-b.start || a.end-b.end);
 }
 
-function clock(seconds) {
-  const v=Math.max(0,Math.round(seconds*1000));
+const millis = seconds => Math.max(0,Math.round(seconds*1000));
+function clock(v) {
   return [Math.floor(v/3_600_000),Math.floor(v/60_000)%60,Math.floor(v/1000)%60]
     .map(n=>String(n).padStart(2,'0')).join(':')+','+String(v%1000).padStart(3,'0');
 }
+
+export class SrtTimingConflict extends Error {}
+function noSlot(row) {
+  throw new SrtTimingConflict('SRT not saved: no 1 ms slot near '+clock(row.from)+'. Lengthen the caption or slow the cut.');
+}
+
+// Only fragments whose two endpoints round to the same millisecond can move.
+// Starts must remain in order. This lets us check a whole range of disjoint
+// or overlapping neighbors at its boundary, even with nested captions.
+function fitMilliseconds(rows) {
+  let lastTiny=-1;
+  for (let i=0; i<rows.length; i++) {
+    if (rows[i].tiny) lastTiny=i;
+    rows[i].lastTiny=lastTiny;
+  }
+  for (let i=0; i<rows.length; i++) {
+    const row=rows[i];
+    let lo=i+1,hi=rows.length;
+    while (lo<hi) {
+      const mid=(lo+hi)>>>1;
+      if (rows[mid].start<row.end) lo=mid+1;
+      else hi=mid;
+    }
+    row.next=lo; // First following fragment originally disjoint from this one.
+    if (!row.tiny) {
+      // Every overlapping tiny start must remain before this fixed end.
+      const j=rows[lo-1].lastTiny;
+      if (j>i) rows[j].high=Math.min(rows[j].high,row.to-1);
+    }
+  }
+
+  let previous=0;
+  for (let i=0; i<rows.length;) {
+    let after=i+1, low=previous, high=Infinity;
+    for (let j=i; j<after; j++) {
+      const row=rows[j];
+      // A 1 ms row and every later start that overlaps it must share
+      // the same integer start. Merge these consecutive groups in one pass.
+      if (row.tiny) after=Math.max(after,row.next);
+      low=Math.max(low,row.free ?? 0,row.tiny ? row.low : row.from);
+      high=Math.min(high,row.tiny ? row.high : row.from);
+    }
+    if (low>high) noSlot(rows[i]);
+    // Earliest feasible start leaves the most room for later groups.
+    for (let j=i; j<after; j++) {
+      const row=rows[j];
+      if (row.next<after) noSlot(row);
+      if (row.tiny) { row.from=low; row.to=low+1; }
+      const next=rows[row.next];
+      if (next) next.free=Math.max(next.free ?? 0,row.to);
+    }
+    previous=low;
+    i=after;
+  }
+}
+
 
 export function formatEditedSrt(project) {
   const segments = project.segments || [{start:0,end:project.duration,rate:1}];
   const captions = project.captions || [];
   let offset = 0;
   const out = [];
+  let needsFit=false;
   const append = (rows, {start,end,rate}, cap, offset) => {
     const a=Math.max(cap.start,start), b=Math.min(cap.end,end);
-    if (b>a) rows.push({start:offset+(a-start)/rate,end:offset+(b-start)/rate,text:cap.text});
+    if (!(b>a)) return;
+    const x=offset+(a-start)/rate, y=offset+(b-start)/rate;
+    const from=millis(x), to=millis(y);
+    const row={start:x,end:y,from,to,text:cap.text,tiny:from===to};
+    if (row.tiny) {
+      if (!(y>x)) noSlot(row);
+      // A repair must intersect the true fragment and stay in its rounded cut.
+      row.low=Math.max(millis(offset),Math.floor(x*1000));
+      row.high=Math.min(millis(offset+(end-start)/rate),Math.ceil(y*1000))-1;
+      needsFit=true;
+    }
+    rows.push(row);
   };
+
   if (segments.length >= 64 && captions.length >= 64 &&
       segments.every((s,i)=>s.start<s.end && (!i || segments[i-1].end<=s.start))) {
     const offsets = segments.map(({start,end,rate})=>{
@@ -60,14 +129,13 @@ export function formatEditedSrt(project) {
     // Restore the old segment/cue ordering before the stable timestamp sort.
     for (const rows of buckets) for (const row of rows) out.push(row);
   } else {
-    for (const {start,end,rate} of segments) {
-      for (const cap of captions) {
-        const a=Math.max(cap.start,start), b=Math.min(cap.end,end);
-        if (b>a) out.push({start:offset+(a-start)/rate,end:offset+(b-start)/rate,text:cap.text});
-      }
-      offset+=(end-start)/rate;
+    for (const cut of segments) {
+      for (const cap of captions) append(out,cut,cap,offset);
+      offset+=(cut.end-cut.start)/cut.rate;
     }
   }
-  return out.sort((a,b)=>a.start-b.start || a.end-b.end).map((x,i)=>
-    (i+1)+'\n'+clock(x.start)+' --> '+clock(x.end)+'\n'+x.text.replace(/\r?\n\r?\n/g,'\n')+'\n').join('\n');
+  out.sort((a,b)=>a.start-b.start || a.end-b.end);
+  if (needsFit) fitMilliseconds(out);
+  return out.map((x,i)=>
+    (i+1)+'\n'+clock(x.from)+' --> '+clock(x.to)+'\n'+x.text.replace(/\r?\n\r?\n/g,'\n')+'\n').join('\n');
 }

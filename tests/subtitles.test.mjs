@@ -9,3 +9,75 @@ test('subtitle export maps cues to the cut and sped up timeline',()=>{
   const p={duration:8,segments:[{start:2,end:4,rate:2},{start:6,end:8,rate:1}],captions:[{start:3,end:7,text:'demo'}]};
   assert.deepEqual(parseSrt(formatEditedSrt(p),3),[{start:.5,end:1,text:'demo'},{start:1,end:2,text:'demo'}]);
 });
+
+const cue=(start,end,text)=>({start,end,text});
+const cut=(start,end,rate=1)=>({start,end,rate});
+const single=(captions,rate=1)=>({duration:1,segments:[cut(0,1,rate)],captions});
+const conflict=/SRT not saved: no 1 ms slot near \d\d:\d\d:\d\d,\d{3}\. Lengthen the caption or slow the cut\./;
+
+test('standalone SRT retains the 1 ms source sliver at a mixed-rate seam',()=>{
+  const project={duration:3,segments:[cut(.2,.8),cut(1.2,2,4),cut(2.4,2.8,.5)],captions:[
+    cue(.2,.8,'Đầu tiên'),cue(.8,1.201,'Cắt sát biên'),cue(1.204,1.6,'Tăng tốc 🎵'),
+    cue(1.6,2.5,'Qua hai đoạn'),cue(2.5,2.8,'Kết thúc')]};
+  const original=structuredClone(project);
+  const text=formatEditedSrt(project);
+  assert.deepEqual(parseSrt(text,1.6),[
+    cue(0,.6,'Đầu tiên'),cue(.6,.601,'Cắt sát biên'),cue(.601,.7,'Tăng tốc 🎵'),
+    cue(.7,.8,'Qua hai đoạn'),cue(.8,1,'Qua hai đoạn'),cue(1,1.6,'Kết thúc')]);
+  assert.deepEqual(project,original);
+});
+
+test('rounded cut bounds, touching neighbors and half-open gaps',()=>{
+  const p=single([cue(0,.001,'leading'),cue(.004,.996,'ordinary'),cue(.999,1,'trailing')],4);
+  assert.equal(formatEditedSrt(p),
+    '1\n00:00:00,000 --> 00:00:00,001\nleading\n\n'+
+    '2\n00:00:00,001 --> 00:00:00,249\nordinary\n\n'+
+    '3\n00:00:00,249 --> 00:00:00,250\ntrailing\n');
+  assert.equal(formatEditedSrt({...p,segments:[cut(.001,.004,4),cut(.996,.999,4)]}),'');
+  assert.throws(()=>parseSrt('1\n00:00:00,001 --> 00:00:00,001\nX',1),/Invalid SRT cue interval/);
+});
+
+test('keeps explicit overlaps and respects a disjoint non-adjacent neighbor',()=>{
+  const p=single([cue(.001,.0096,'A'),cue(.005,.02,'long'),cue(.0098,.0102,'tiny'),
+                  cue(.0101,.012,'D'),cue(.03,.05,'equal 1'),cue(.03,.05,'equal 2')]);
+  assert.deepEqual(parseSrt(formatEditedSrt(p),1),[
+    cue(.001,.010,'A'),cue(.005,.02,'long'),cue(.010,.011,'tiny'),cue(.010,.012,'D'),
+    cue(.03,.05,'equal 1'),cue(.03,.05,'equal 2')]);
+  const touching=single([cue(.0096,.0099,'left'),cue(.0099,.0102,'right')]);
+  assert.deepEqual(parseSrt(formatEditedSrt(touching),1),[cue(.009,.010,'left'),cue(.010,.011,'right')]);
+  const nested=single([cue(.001,.0101,'long'),cue(.0098,.0103,'tiny'),cue(.0101,.03,'fixed')]);
+  assert.throws(()=>formatEditedSrt(nested),conflict); // No way to preserve both overlaps.
+});
+
+test('refuses a collapsed cut, occupied neighbor, overlap chain or sub-ULP output',()=>{
+  const cases=[
+    {segments:[cut(0,.001,4)],captions:[cue(0,.001,'quarter ms')]},
+    single([cue(0,.396,'before'),cue(.396,.397,'tiny'),cue(.397,.401,'after')],4),
+    single([cue(.0096,.0099,'A'),cue(.0098,.0102,'B'),cue(.0101,.0104,'C')]),
+    {segments:[cut(0,2.24),cut(3.9,4,2)],captions:[cue(3.9,3.9000000000000004,'sub-ULP')]},
+  ];
+  for (const p of cases) {
+    const snapshot=structuredClone(p);
+    assert.throws(()=>formatEditedSrt(p),conflict);
+    assert.deepEqual(p,snapshot);
+  }
+});
+
+test('dense and simple paths give identical text; check each sub-ms repair',()=>{
+  const segments=Array.from({length:64},(_,i)=>cut(i*.02,i*.02+.011,[.5,1,1.5,2][i%4]));
+  const captions=Array.from({length:64},(_,i)=>cue(i/200,i/200+.043+(i%7)*.003,'cue '+i));
+  const dense=formatEditedSrt({segments,captions});
+  // No captions intersect cut 64; dropping just that cut forces the simple path.
+  assert.equal(formatEditedSrt({segments:segments.slice(0,-1),captions}),dense);
+  const blocks=dense.trim().split('\n\n');
+  for (const [n,ms,text] of [[21,39,'cue 10'],[60,79,'cue 15'],[176,178,'cue 48'],[188,182,'cue 62']]) {
+    const stamp=v=>'00:00:00,'+String(v).padStart(3,'0');
+    assert.equal(blocks[n-1],n+'\n'+stamp(ms)+' --> '+stamp(ms+1)+'\n'+text);
+  }
+  const rows=parseSrt(dense,1);
+  assert.equal(rows.length,205);
+  assert.ok(rows.every(x=>x.end>x.start));
+  const impossible={segments:[cut(0,2.233),cut(3.88,3.891,1.5)],captions:[
+    cue(3.835,3.89,'ends here'),cue(3.89,3.936,'begins here')]};
+  assert.throws(()=>formatEditedSrt(impossible),conflict);
+});
