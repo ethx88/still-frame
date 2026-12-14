@@ -1,8 +1,10 @@
-# Stillframe 0.5.48 source preview for macOS
+# Stillframe 0.5.49 source preview for macOS
 
 A local-first screen recorder and video editor built with [Native Shell 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0) and Apple's ScreenCaptureKit. It is an independent project inspired by Screen Studio's workflow, not a copy of its code or branding.
 
 Xem [tiến độ theo từng phase và việc cần làm tiếp](docs/PHASES.md).
+
+In 0.5.49, Projects and New recording ask before discarding unapplied subtitle text. Staying or dismissing the dialog preserves the draft. It never applies text automatically.
 
 In 0.5.48, releasing the scrubber skips the duplicate seek only if that same gesture already sent the exact destination to the same paused player. Release still seeks when the last move was coalesced or the mode, source, or destination changes.
 

@@ -325,3 +325,11 @@ to the usual suite. It compares actual release-build player commands across
 14 mixed Source/Draft gestures. Verify the final target when dragging faster
 than the seek throttle, switching media, entering a cut gap, cancelling or
 starting playback. Distinguish command counts from native decoding latency.
+
+## Leaving an editor with an unapplied caption (0.5.49)
+
+Check Projects, its shortcut and New recording with and without unapplied
+caption text, including text entered during a pending list request. Escape,
+dismissing, or Stay must keep the editor and draft; accepting discard must
+never apply the text. A failed project list/save must leave the editor intact.
+Close/Quit and moving between subtitle cues are not changed in this release.

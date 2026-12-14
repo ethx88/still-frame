@@ -245,11 +245,27 @@ function App() {
     visibleCount.set(PROJECT_BATCH); query.set(value);
     if(page()==="library") projectList?.scrollTo({y:0,animated:false});
   }
+  // Check at the last possible moment: caption text can change while
+  // saving other edits or waiting for the project list. Never apply it here.
+  async function canLeave(from:Page,projectId:string) {
+    const current=()=>mounted && page()===from && id()===projectId;
+    if(!current()) return false;
+    if(from!=="edit" || !captionNotice()) return true;
+    const answer=await AlertDialog.show({
+      title:"Discard unapplied caption changes?",
+      description:"Stay to finish editing in Text. Continuing leaves saved captions unchanged.",
+      closeOnEscape:true, closeOnBackdropPress:true,
+      actions:[{id:"stay",label:"Stay",role:"cancel"},{id:"discard",label:"Discard and continue",role:"destructive"}]
+    });
+    return answer.action==="discard" && current();
+  }
   function library() {
     if(busy()) return;
+    const from=page(), projectId=id();
     void work("Loading projects",async()=>{
       await persist();
       const list=await request("projects");
+      if(!await canLeave(from,projectId)) return;
       searchProjects(page()==="library" ? query() : "");
       projects.set(list.projects || []); page.set("library");
     });
@@ -263,8 +279,10 @@ function App() {
   }
   function newRecording() {
     if(busy()) return;
+    const from=page(), projectId=id();
     void work("Preparing recorder",async()=>{
       await persist();
+      if(!await canLeave(from,projectId)) return;
       // Recorder pins its first source on mount. Never seed it from the last session.
       sources.set(null); page.set("record");
     });
