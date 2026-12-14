@@ -82,6 +82,10 @@ export function Editor(props: any) {
   const previewURL = () => props.previewURL?.() || "";
   const sourceURL = () => props.videoURL?.() || "";
   const rendered = () => previewMode() && !!previewURL();
+  // A rejected time belongs to this entry and clock, never the job status.
+  const rejectedClock = signal<"source" | number | null>(null);
+  const timeWarning = computed(() => rejectedClock() !== null && rejectedClock() === (rendered() ? duration() : "source")
+    ? "Enter seconds or hh:mm:ss.sss within the current video." : "");
   // Resolve only active masks at the current source time. A gap is not a
   // frozen last position: protect the whole screen layer, or hide a highlight.
   const activeMasks = computed(() => {
@@ -311,10 +315,11 @@ export function Editor(props: any) {
     const slack = draft ? Math.min(4 * Number.EPSILON * limit, 5e-10) : 0;
     if (!/^(?:[0-9]+:){0,2}[0-9]+(?:[.][0-9]+)?$/.test(value) ||
         parts.slice(1).some(n => n >= 60) || time - limit > slack) {
-      props.report("Enter seconds or hh:mm:ss.sss within the current video.");
+      rejectedClock.set(draft ? limit : "source");
       return;
     }
     seek(draft ? toSource(Math.min(time, limit)) : time);
+    rejectedClock.set(null);
     timeInput.set("");
   }
 
@@ -672,10 +677,14 @@ export function Editor(props: any) {
           <View style={{ flex: 1 }} />
           <Input testID="timecode" accessibilityLabel="Go to time" autoCorrect={false} autoCapitalize="none"
             placeholder="mm:ss.sss" selectTextOnFocus maxLength={15}
-            value={timeInput()} onChange={({ value }) => timeInput.set(value)} onSubmit={jump}
-            style={{ ...field, height: 27, width: 104, fontSize: 11, fontFamily: "monospace", paddingVertical: 3 }} />
+            accessibilityState={{ invalid: !!timeWarning() }} accessibilityDescription={timeWarning() || undefined}
+            value={timeInput()} onChange={({ value }) => { rejectedClock.set(null); timeInput.set(value); }} onSubmit={jump}
+            style={{ ...field, borderColor: timeWarning() ? C.warm : C.line, height: 27, width: 104, fontSize: 11, fontFamily: "monospace", paddingVertical: 3 }} />
           <Action label="Go" id="jump" returnFocus={focusStage} small disabled={!timeInput().trim()} run={jump} />
-          <View style={{ flex: 1 }} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text testID="time-warning" accessibilityLiveRegion="polite"
+              style={{ color: C.warm, fontSize: 11, lineHeight: 13, numberOfLines: 3 }}>{timeWarning()}</Text>
+          </View>
           <Action label="Undo" id="undo" returnFocus={focusStage} small disabled={!undoable() || busy()} run={() => historyStep(true)} />
           <Action label="Redo" id="redo" returnFocus={focusStage} small disabled={!redoable() || busy()} run={() => historyStep(false)} />
           <Action id="render-preview" returnFocus={focusStage} label={previewURL() ? "Refresh draft" : "Render preview"}

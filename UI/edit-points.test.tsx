@@ -274,3 +274,97 @@ test("Draft endpoint: Source remains strict even a few ULPs over its stored leng
   at(app,"00:00.00 / 00:02.00",false);
   expect(app.requests().length).toBe(ready);
 });
+
+for (const draft of [false,true]) {
+  test("Time warning: correct a rejected "+(draft?"Draft":"Source")+" jump without moving controls",async()=>{
+    const app=await editor(5,decimalCuts,"linux");
+    if (draft) { await app.press("render-preview"); await app.waitFor("Rendered draft"); }
+    const ready=app.requests().length;
+    const controls=()=>["timecode","jump","undo","stage"].map(id=>app.layout(id));
+    const initial=controls();
+    await app.type("timecode","6"); await app.press("jump");
+    expect(app.shows(timeError)).toBe(true);
+    expect(controls()).toEqual(initial);
+    expect(app.value("timecode")).toBe("6");
+    await app.clear("timecode");
+    expect(app.shows(timeError)).toBe(false);
+    await app.type("timecode","0:60"); await app.submit("timecode");
+    expect(app.shows(timeError)).toBe(true);
+    expect(app.layout("time-warning")?.clipped).toBe(false);
+    await app.clear("timecode"); await app.type("timecode",draft?"00:02.00":"3.8");
+    await app.keyboard.press("tab"); await app.keyboard.press("enter");
+    expect(app.shows(timeError)).toBe(false);
+    expect(app.value("timecode")).toBe("");
+    expect(controls()).toEqual(initial);
+    at(app,draft?"00:02.00 / 00:02.00":"00:03.80 / 00:05.00",draft);
+    expect(app.shows("00:00.00 – 00:05.00")).toBe(true);
+    expect(app.requests().length).toBe(ready);
+  });
+}
+
+for (const receipt of [false,true]) {
+  test("Time warning: preserve "+(receipt?"an export receipt":"a delayed preview error"),async()=>{
+    const message="Cannot build the edited preview. Check that there is enough space to save the temporary movie before retrying.";
+    let first=true;
+    const app=await open("./main.tsx",{platform:"linux",width:1000,height:660,clock:{},network:{
+      [api+"status"]:()=>{
+        const busy=first; first=false;
+        return {body:{phase:"editing",projectId:"sample",project:{screen:"screen.mov",duration:5,
+          segments:decimalCuts,style:{},captions:[],zooms:[]},sourceUrl:origin+"/media/source/sample.mov",
+          preview:receipt?{state:"idle"}:busy?{state:"running"}:{state:"error",message},
+          export:!receipt?{state:"idle"}:busy?{state:"running"}:{state:"done",path:"Demo.mp4"}}};
+      }
+    }});
+    await app.waitFor("editor");
+    await jump(app,9);
+    const action=receipt?"Copy path":"Details";
+    await app.waitFor(action);
+    const ready=app.requests().length;
+    for (const value of [1,9,2]) {
+      await app.clear("timecode"); await jump(app,value);
+      expect(app.shows(timeError)).toBe(value===9);
+      expect(app.shows(action)).toBe(true);
+      expect(app.shows(receipt?"Saved   Demo.mp4":message)).toBe(true);
+    }
+    expect(app.requests().length).toBe(ready);
+  });
+}
+
+test("Time warning: a Draft overrun may be a valid Source position",async()=>{
+  const app=await editor(5,decimalCuts);
+  await app.press("render-preview"); await app.waitFor("Rendered draft");
+  const ready=app.requests().length;
+  await jump(app,3);
+  expect(app.shows(timeError)).toBe(true);
+  await app.press("source");
+  expect(app.value("timecode")).toBe("3");
+  expect(app.shows(timeError)).toBe(false);
+  await app.press("jump");
+  expect(app.shows("00:03.00 / 00:05.00")).toBe(true);
+  await app.press("draft");
+  expect(app.shows(timeError)).toBe(false);
+  expect(app.requests().length).toBe(ready);
+});
+
+test("Time warning: correcting the clock cannot clear a failed save",async()=>{
+  const message="Not enough space to save this project.";
+  const app=await open("./main.tsx",{platform:"linux",width:1000,height:660,clock:{},network:{
+    [api+"status"]:{body:{phase:"editing",projectId:"sample",project:{screen:"screen.mov",duration:5,
+      segments:decimalCuts,style:{},captions:[],zooms:[]},sourceUrl:origin+"/media/source/sample.mov",
+      preview:{state:"idle"},export:{state:"idle"}}},
+    ["POST "+api+"project"]:{status:507,body:{error:message}}
+  }});
+  await app.waitFor("editor");
+  await app.press("id:aspect-4:5"); await app.waitFor(message);
+  const ready=app.requests().length;
+  expect(app.requests().filter(r=>r.method==="POST").length).toBe(1);
+  await jump(app,6);
+  expect(app.shows(timeError)).toBe(true);
+  expect(app.shows(message)).toBe(true);
+  await app.clear("timecode"); await jump(app,2);
+  expect(app.shows(timeError)).toBe(false);
+  expect(app.shows(message)).toBe(true);
+  expect(app.enabled("save")).toBe(true);
+  expect(app.requests().length).toBe(ready);
+});
+
