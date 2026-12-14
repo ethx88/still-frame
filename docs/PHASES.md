@@ -214,6 +214,8 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 
 **14/12 · Phase 4, 0.5.32 preview:** Nếu bộ mã hóa báo lỗi ghi đã xác định là đầy ổ hoặc hết hạn mức, Stillframe dừng dựng nháp ngay thay vì tự dựng lại từ đầu. Nhật ký lỗi giữ phần cuối có giới hạn trong bộ nhớ để vẫn báo được lỗi khi ổ không ghi thêm. Lỗi tua/giải mã khác vẫn thử đường dựng tuần tự như trước. Linux với FFmpeg thật ghi dở vào vùng tạm: một lượt nháp lỗi thay vì hai, không có tệp hỏng xuất hiện, không đổi bản xuất cũ hay nguồn. Khi hết lỗi mô phỏng, nháp, MP4 và GIF giống từng byte bản đối chiếu. Chưa thử macOS; không đổi xử lý phần che.
 
+**14/12 · Phase 4, 0.5.33 preview:** Khi lưu thao tác để hoàn tác, dùng lại bản phụ đề đã đóng băng nếu nội dung JSON giống bước liền trước. Không dùng lại mảng còn có thể sửa của người gọi. Sáu cặp thử trên NSH headless Linux, 512 đoạn/3.000 câu: trung vị của từng bước lưu lịch sử giảm 74,88 → 39,23 ms; tổng 20 thao tác đổi màu nền trong phép thử giảm 2,30 → 1,50 giây. 306 trạng thái JSON và khả năng Undo/Redo giống nhau, kể cả sắp lại câu hoặc có mask thay đổi. Không đổi khung/âm thanh khi dựng, chưa đo độ mượt macOS.
+
 | Thứ tự | Việc cần làm | Điều kiện để chốt |
 | --- | --- | --- |
 | 1 | Khi có máy phát native, đo riêng lúc tua tới khi khung đúng xuất hiện. Trên cloud, giữ bài hồi quy mép cắt và vùng mỏng. | Kiểm cả kéo tới/lùi và nhả ở ranh giới cắt. Không dùng phản hồi headless hay thời gian dựng thay cho độ trễ hiển thị. |
