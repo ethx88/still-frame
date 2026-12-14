@@ -420,3 +420,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** 7 cặp chạy đổi thứ tự, mỗi lượt 26 bước kéo khi tạm dừng. Dự án 1/8/512 đoạn lần lượt giảm 195→125, 251→133, 278→162 lệnh JS→NSH; cùng lượt commit/bố cục, 26 lệnh Seek và 0 ghi dự án. Đối chiếu 50 điểm giao diện 1000 × 660 trên NSH Web/Linux: cờ nút, cue, mốc thời gian, vị trí và Range khớp. Kiểm thêm ticks Source và Draft mô phỏng. Không đổi phần che hay bộ dựng.
 
 **Tiếp theo:** Đo thời gian phản hồi và FPS trên Mac khi có thiết bị. Hai bản Web không đổi số lần DOM cập nhật trong các bước mà cờ giữ nguyên; giảm lệnh NSH không đồng nghĩa giảm lần vẽ khung hình.
+
+**15/12 · Phase 4, 0.5.69 preview:** Hai công tắc **Reduce microphone noise** và **Normalize audio** trong Mix hiện khóa đúng khi editor đang bận và không thể thay đổi thiết lập. Trước khi bắt đầu tự lưu, vẫn nhận thao tác như cũ. Không thay quy tắc lưu, tự thử lại hay bộ xử lý âm thanh.
+
+**Đã kiểm:** 3 ca hồi quy trước/sau và NSH Web/Linux với cầu nối mô phỏng: hai lần nhấn trước khi lưu được nhận; khi đang lưu, nút mờ, bàn phím Tab bỏ qua và nhấn không tạo lệnh hay để lại lời nhắc chờ. Khi lưu lỗi, giữ lựa chọn và báo lỗi; chỉ thử lại khi bấm Save. Khi tác vụ xong, không giành focus của ô nhập hoặc nút khác. Không quay hay xử lý mic thật.
+
+**Tiếp theo:** Xác minh trình tự focus, trợ năng và thiết lập audio native trên Mac. Chưa xác định đây có phải đúng công tắc từng được báo lỗi hay không.

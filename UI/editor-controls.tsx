@@ -76,11 +76,13 @@ export function Action(props: {
   );
 }
 
-export function Toggle(props: { id: string; label: string; on: boolean; change: (on: boolean) => void }) {
+export function Toggle(props: { id: string; label: string; on: boolean; disabled?: boolean; change: (on: boolean) => void }) {
   return (
     <View role="switch" testID={props.id} accessibilityLabel={props.label}
-      accessibilityState={{ checked: props.on }} onPress={() => props.change(!props.on)}
-      style={{ ...row, cursor: "pointer", height: 27 }} focusVisibleStyle={ring}>
+      disabled={props.disabled} accessibilityState={{ checked: props.on }}
+      onPress={() => { if (!props.disabled) props.change(!props.on); }}
+      style={{ ...row, height: 27, cursor: props.disabled ? "default" : "pointer",
+        opacity: props.disabled ? 0.4 : undefined }} focusVisibleStyle={ring}>
       <Text style={{ flex: 1, color: C.label, fontSize: 13 }}>{props.label}</Text>
       <View style={{
         width: 30, height: 18, borderRadius: 9, padding: 3, backgroundColor: props.on ? C.accent : C.mid,

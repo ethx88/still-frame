@@ -490,3 +490,12 @@ progress: previous/next cut, In, Out, and Split. Recheck busy state,
 boundaries and transitions across cuts, undo, Source/Draft and keyboard
 focus. Compare counts with the same ordered fixture and no project write;
 do not infer native render time or FPS from the NSH dispatch count.
+
+## Mix audio switches while project editing is busy (0.5.69)
+
+Only the microphone noise reduction and audio normalization switches reflect
+the existing editor lock. Check a press before debounced autosave, a press
+during the request, a keyboard pass, and an explicit Save retry following an
+I/O error. Preserve the value and error after a failed write. Do not enqueue
+another edit or focus a switch automatically. Other switches, save timing,
+audio DSP and mask rules are unchanged. Native macOS remains unverified.

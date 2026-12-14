@@ -1,8 +1,10 @@
-# Stillframe 0.5.68 source preview for macOS
+# Stillframe 0.5.69 source preview for macOS
 
 A local-first screen recorder and video editor built with [Native Shell 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0) and Apple's ScreenCaptureKit. It is an independent project inspired by Screen Studio's workflow, not a copy of its code or branding.
 
 Xem [tiến độ theo từng phase và việc cần làm tiếp](docs/PHASES.md).
+
+In 0.5.69, the Mix switches for microphone noise reduction and audio normalization reflect when editing is temporarily unavailable. They remain interactive before an autosave starts and become available again when the current job finishes.
 
 In 0.5.68, five timeline buttons only send a disabled-state update when their availability changes during playback or scrubbing. Seek positions, cut and range rules are unchanged.
 

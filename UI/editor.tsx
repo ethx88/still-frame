@@ -1142,10 +1142,10 @@ export function Editor(props: any) {
                   min={0} max={2} step={0.05} format="pct" change={(micVolume) => appearance({ micVolume })} />
               </If>
               <If when={!!project().mic}>
-                <Toggle id="denoise-mic" label="Reduce microphone noise" on={style().micNoiseReduction}
+                <Toggle id="denoise-mic" disabled={busy()} label="Reduce microphone noise" on={style().micNoiseReduction}
                   change={(micNoiseReduction) => appearance({micNoiseReduction})} />
               </If>
-              <Toggle id="normalize-audio" label="Normalize audio" on={style().normalizeAudio}
+              <Toggle id="normalize-audio" disabled={busy()} label="Normalize audio" on={style().normalizeAudio}
                 change={(normalizeAudio) => appearance({normalizeAudio})} />
               <Hint text="These levels affect recorded tracks in the rendered draft and MP4. GIFs have no audio." />
             </Section>
