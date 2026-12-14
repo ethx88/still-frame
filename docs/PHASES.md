@@ -342,3 +342,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH Web/Linux, sáu cặp với 96 hoặc 512 đoạn, kéo nhanh từ 2,50 tới 3,75 giây và chủ động giữ khoảng 1,13 giây. Bản trước chỉ tua khi nhả; ứng viên phát lệnh trong lúc giữ sau trung vị 66,5 ms, callback báo khung video sau 98,5 ms. Đây là phép đo trình duyệt với video tổng hợp, không phải độ trễ hiển thị macOS. Cả hai bản gửi ba lệnh tua cho mỗi cử chỉ; bản mới không gửi trùng khi nhả. Kéo liên tục 24 hoặc 48 bước vẫn lần lượt 7 hoặc 13 lệnh. Ca đổi cỡ cửa sổ vẫn thả đúng mốc; không ghi dự án.
 
 **Tiếp theo:** Đo độ trễ khung thật trên macOS khi có máy phù hợp. Không đổi cách ghi, bộ dựng, mốc đồng bộ và phần che.
+
+**15/12 · Phase 4, 0.5.56 preview:** Khi chuyển câu phụ đề trong bảng Text, timeline chỉ cập nhật kiểu hiển thị các ô đổi trạng thái chọn. Không đổi chữ, mốc, thao tác chỉnh hoặc cách dựng phụ đề.
+
+**Đã kiểm:** NSH release trên Linux, cùng mốc chọn qua lại: với 48, 500 và 1.000 câu rời, số thao tác UI từ 89, 541 và 1.041 xuống 43. Ca 1.000 câu liền đã gộp vẫn 42. Mở Text và mở lại vẫn 301/333 thao tác. Web/Linux qua bridge thật với 512 đoạn và 1.000 câu tổng hợp: vị trí, màu, ảnh dải, chữ và mốc giữ nguyên qua chín bước, không ghi dự án. Kiểm riêng bỏ chọn và hộp thoại giữ phụ đề chưa áp dụng.
+
+**Tiếp theo:** Đo thao tác và tiêu điểm trên Mac. Số thao tác NSH không phải FPS, mức RAM toàn app hay thời gian phản hồi macOS.
