@@ -448,3 +448,12 @@ just below it. Typing the true endpoint should clamp to the existing
 model endpoint. A real overshoot, including 1 ns in the small fixture,
 still fails, and Source keeps its existing boundary. Verify Go and
 field submit, mixed rates, unchanged Range and one seek only.
+
+## Timecode warnings do not replace operation status (0.5.64)
+
+Submit an invalid time and then correct it with both the field and Go.
+Only the inline timecode warning should clear. Keep previous export
+receipts (including Copy path), real preview/save details and offline
+status. Test a late operation result while the field is invalid. Keep
+the timing model unchanged, with zero seek on invalid input and one
+seek for a successful correction.

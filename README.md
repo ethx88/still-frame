@@ -1,8 +1,10 @@
-# Stillframe 0.5.63 source preview for macOS
+# Stillframe 0.5.64 source preview for macOS
 
 A local-first screen recorder and video editor built with [Native Shell 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0) and Apple's ScreenCaptureKit. It is an independent project inspired by Screen Studio's workflow, not a copy of its code or branding.
 
 Xem [tiến độ theo từng phase và việc cần làm tiếp](docs/PHASES.md).
+
+In 0.5.64, timecode entry warnings appear next to Go and disappear on correction without hiding save, export, preview, or connection status.
 
 In 0.5.63, Draft accepts its exact typed endpoint despite last-bit floating-point rounding in the combined cut duration. Real out-of-range times are still rejected.
 

@@ -390,3 +390,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** Dự án ba đoạn có Draft dài 2 giây nhưng tổng số thực là 1,9999999999999996. Bản cũ từ chối mốc 2,00; bản mới chấp nhận nhập số, dạng phút–giây và phím hoặc chuột, một lệnh tua mỗi lần. Vẫn từ chối 2,000000001 giây trong ca này. Kiểm thêm timeline pha tốc độ và Source không đổi. NSH Web/Linux dùng trạng thái Draft thử nghiệm; không đổi tệp, phần che, bộ dựng hay cách xuất.
 
 **Tiếp theo:** Đo trên các bản Draft native với nguồn Mac thật khi có môi trường phù hợp. Không thay đổi quy tắc phần thời gian bị cắt.
+
+**15/12 · Phase 4, 0.5.64 preview:** Nhập mốc giờ không hợp lệ hiện cảnh báo riêng cạnh Go. Khi sửa mốc, cảnh báo này biến mất mà không xóa kết quả xuất, nút Copy path, chi tiết lỗi xem trước, cảnh báo lưu hay mất kết nối.
+
+**Đã kiểm:** NSH Web/Linux 1000 × 660, tám cặp nhập sai → đúng qua ô nhập và nút Go trên Source và Draft giả lập: mốc sai không tua, mốc đúng tua một lần, giữ Range và không ghi dự án. Kiểm thông báo đã xuất, lỗi dựng đến muộn và lỗi mạng với dữ liệu tổng hợp; lỗi lưu dùng fixture riêng. Không đổi bộ dựng, logic mốc thời gian, ghi hình hay mask.
+
+**Tiếp theo:** Thử đọc cảnh báo qua VoiceOver và trình bày trên Mac thật. Không suy trợ năng native từ ARIA của Web.
