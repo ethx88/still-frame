@@ -182,6 +182,10 @@ export function Lane(props: {
     return (index: number) => index >= 0 && (contains ??= buildClusterSelection(runs, count))(index);
   });
   const chosen = computed(() => clustered()?.(props.selected) ? props.clips[props.selected] : undefined);
+  // Two one-point edges need a third point for the video fill. Below
+  // that width, drop the frame instead of widening the clip over a gap.
+  const thinVideo = (clip: Clip) => props.id === "clips" && width() > 1 &&
+    (clip.end - clip.start) / props.length * width() < 3;
   const selected = (clip: LaneBlock, i: number) => compact()
     ? !clip.cluster && clip.index === props.selected : i === props.selected;
   return (
@@ -192,7 +196,8 @@ export function Lane(props: {
         <View style={{
           pointerEvents: "none", position: "absolute", top: 0, bottom: 0, justifyContent: "center",
           left: pct(clip().start / props.length), width: pct((clip().end - clip().start) / props.length),
-          borderRadius: 4, borderWidth: 1, borderColor: selected(clip(), i()) ? props.tint : C.field,
+          borderRadius: thinVideo(clip()) ? 0 : 4, borderWidth: thinVideo(clip()) ? 0 : 1,
+          borderColor: selected(clip(), i()) ? props.tint : C.field,
           backgroundColor: props.tint + (selected(clip(), i()) ? "52" : "2b"), overflow: "hidden",
         }}>
           <If when={!clip().cluster && (clip().end - clip().start) / props.length * width() > 46}>

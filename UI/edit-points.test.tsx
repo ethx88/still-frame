@@ -109,3 +109,36 @@ test("A lone clip has no cut controls until split; undo and redo change availabl
   await app.press("forward"); expect(app.shows("00:06.00 / 00:12.00")).toBe(true);
   await app.press("back"); at(app,"00:05.00 / 00:12.00",false);
 });
+
+test("200 clips: thin Video hits keep their source spans and half-open gaps through resize",async()=>{
+  const segments=[{start:1,end:1.25,rate:.5},...Array.from({length:199},(_,i)=>({
+    start:2+i/8,end:2+i/8+1/16,rate:2,
+  }))];
+  const app=await editor(27,segments);
+  const before=app.requests().length;
+  // This headless test checks hit geometry, not rendered pixels.
+  for(const width of [1000,1244,1676,1920,1000]){
+    await app.setViewport(width,660);
+    const lane=app.layout("clips")!;
+    const hit=(t:number)=>app.press("clips",{position:{x:Math.round(lane.width*t/27),y:12}});
+    await hit(2.03125);
+    expect(app.shows("00:02.00 – 00:02.06")).toBe(true);
+    expect(app.enabled("split")).toBe(true);
+    await hit(2.09375);
+    expect(app.shows("00:02.00 – 00:02.06")).toBe(true);
+    expect(app.enabled("split")).toBe(false);
+    await hit(26.78125);
+    expect(app.shows("00:26.75 – 00:26.81")).toBe(true);
+    if(width===1244){
+      // Two pixels per 1/16 s: an exact end must not select the preceding clip.
+      expect(lane.width).toBe(864);
+      await hit(2.0625);
+      expect(app.shows("00:26.75 – 00:26.81")).toBe(true);
+      await hit(2.125);
+      expect(app.shows("00:02.12 – 00:02.18")).toBe(true);
+      expect(app.enabled("split")).toBe(false);
+    }
+  }
+  expect(app.enabled("undo")).toBe(false);
+  expect(app.requests().length).toBe(before);
+});

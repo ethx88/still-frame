@@ -1,8 +1,10 @@
-# Stillframe 0.5.45 source preview for macOS
+# Stillframe 0.5.46 source preview for macOS
 
 A local-first screen recorder and video editor built with [Native Shell 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0) and Apple's ScreenCaptureKit. It is an independent project inspired by Screen Studio's workflow, not a copy of its code or branding.
 
 Xem [tiến độ theo từng phase và việc cần làm tiếp](docs/PHASES.md).
+
+In 0.5.46, video segments narrower than three layout points omit their outline so the fill remains visible without altering timing, width, or gaps.
 
 In 0.5.45, seeking within the selected subtitle or between empty parts of the subtitle lane preserves the unsaved text. Switching to another subtitle still loads that subtitle. Update or Add must be used to save.
 
