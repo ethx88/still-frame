@@ -260,7 +260,9 @@ function App() {
   function newRecording() {
     if(busy()) return;
     void work("Preparing recorder",async()=>{
-      await persist(); page.set("record"); sources.set(null);
+      await persist();
+      // Recorder pins its first source on mount. Never seed it from the last session.
+      sources.set(null); page.set("record");
     });
   }
   function loadSources() {

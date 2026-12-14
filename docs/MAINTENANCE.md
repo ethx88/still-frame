@@ -270,3 +270,7 @@ Search filters only the visible display name and the eight-character project ID 
 ## Nhảy qua điểm dựng
 
 The cut buttons navigate strictly among retained clip starts, with an existing Source-to-Draft mapping and a binary search on click. They do not select Range, rewrite project state, request a new render or navigate to a discarded gap. A one-segment timeline disables both controls. See `UI/edit-points.test.tsx` for both player clocks and repeated edge targets. Linux trace checks seek targets, not native displayed frames.
+
+## Tải nguồn cho phiên quay mới
+
+Clear the old source list before mounting the recorder after a successful New recording action. The initial Load sources uses fresh inventory without carrying over device choices. Refresh in the existing recorder does not silently pick another source. Two NSH regressions cover source disappearance and reordering, with optional input disabled. Tests and screenshot use synthetic device lists; native capture and device permissions remain unverified.
