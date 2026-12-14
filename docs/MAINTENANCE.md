@@ -290,3 +290,7 @@ The first eligible preview attempt groups neighboring audio branches without res
 ## Giữ Draft khi thao tác không đổi timeline
 
 Guard the current range speed, redundant trim and unsplittable keyboard Split before moving Range, updating history or saving. Mixed-rate selections and real Trim, Split and speed edits still follow the existing commit path. Tests compare preview mode, Range, playback, project writes and subsequent edit history on synthetic 96- and 200-segment timelines. No renderer, model or mask changes.
+
+## Tính bước tua liên tục từ mốc ban đầu
+
+Accumulate the integer seek step count from a fixed source or draft anchor, not from the previous converted timestamp. Direct seeks, playback and timeline changes invalidate the current keyboard run. Do not use an epsilon to snap typed times or trim boundaries. The cut regression at a mixed-rate boundary uses 200 synthetic segments and verifies that no unintended microscopic clip is written.
