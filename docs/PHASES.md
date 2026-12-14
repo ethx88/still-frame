@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.48 preview.**
+**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.49 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -300,3 +300,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** Bài đối chiếu 19 ca với dự án 200 đoạn ở nhiều tốc độ giữ nguyên vị trí và chế độ cuối. NSH Web/Linux dùng bridge thật và video mẫu: sáu lượt kéo ngắn giảm từ 12 xuống 6 sự kiện bắt đầu tua, vẫn hoàn tất sáu lần ở đúng mốc. Không ghi dự án và không đổi bộ dựng hay phần che. Đây là số lệnh, không phải số đo độ trễ hay FPS trên Mac.
 
 **Tiếp theo:** Đo độ trễ hiển thị trên macOS khi có máy phù hợp; trên cloud giữ hồi quy thả trong khe, gộp thao tác nhanh và đổi nguồn.
+
+**15/12 · Phase 4, 0.5.49 preview:** Khi rời trình dựng qua Projects (kể cả phím tắt) hoặc New recording, hỏi trước nếu còn chữ phụ đề chưa áp dụng. Stay hoặc đóng hộp thoại giữ nguyên chữ và mốc phát; chỉ Discard and continue mới rời. Kiểm ngay trước khi chuyển để không bỏ chữ vừa gõ trong lúc tải. Không tự áp dụng phụ đề hay thay đổi lệnh lưu hiện có.
+
+**Đã kiểm:** NSH Web/Linux với hai dự án tổng hợp 200 đoạn: chọn Stay, đóng hộp, rồi chủ động bỏ chữ và mở qua dự án khác; các JSON giữ nguyên. Các bài hồi quy kiểm thêm tải hoặc lưu lỗi, bấm lặp, gõ trong lúc tải, và ô không có thay đổi thật. Chưa kiểm hộp thoại native trên macOS.
+
+**Còn lại:** Bản này chưa thay đổi khi đóng ứng dụng hoặc chọn câu phụ đề khác; chưa đổi bộ dựng, ghi hình hay phần che.
