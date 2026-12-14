@@ -581,15 +581,29 @@ function snapshot(project, previous) {
     });
     compact = {...project, masks};
   }
+  // Long transcripts often survive every style change. Keep a single frozen
+  // copy and its JSON across adjacent snapshots. Only our own parsed copy is
+  // trusted by identity: even a frozen input array can contain mutable rows.
+  let captions;
+  const field = Object.getOwnPropertyDescriptor(compact, 'captions');
+  const list = field?.enumerable ? field.value : undefined;
+  if (list?.length >= 512 && typeof compact.toJSON !== 'function' && typeof list.toJSON !== 'function') {
+    const prior = previous?.captions;
+    const bytes = prior?.value === list ? prior.data : JSON.stringify(list);
+    captions = prior?.data === bytes ? prior : {data: bytes, value: freezeTree(JSON.parse(bytes))};
+    compact = {...compact, captions: null}; // Keep the key in its original JSON position.
+  }
   const data = JSON.stringify(compact);
-  if (data === previous?.data && paths.every((path, i) => path === previous.paths[i])) return previous;
+  if (data === previous?.data && captions === previous?.captions &&
+      paths.every((path, i) => path === previous.paths[i])) return previous;
   const copy = JSON.parse(data);
+  if (captions) copy.captions = captions.value;
   if (paths.length) {
     for (const mask of copy.masks) {
       if (mask.tracking !== undefined) mask.tracking = paths[mask.tracking].value;
     }
   }
-  return {data, paths, project: freezeTree(copy)};
+  return {data, paths, captions, project: freezeTree(copy)};
 }
 /** Bounded, per-document undo. Supply either a new project or an edit function. */
 export function createHistory(project, limit = 100) {
