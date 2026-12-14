@@ -142,6 +142,13 @@ export function Editor(props: any) {
   ]);
   let arrowRun: { origin: number; source: number; ticks: number } | undefined;
   let scrubSent: { player: VideoRef; url: string; draft: boolean; time: number } | undefined;
+  const scrubInterval = 65;
+  let queued: { timer: number; source: number; moved: number } | undefined;
+  function clearScrub() {
+    scrubSent = undefined;
+    if (queued) { clearTimeout(queued.timer); queued = undefined; }
+  }
+  cleanup(clearScrub);
   let previousURL = previewURL();
   let awaitingRender = false;
   let refreshingDraft = false;
@@ -151,13 +158,14 @@ export function Editor(props: any) {
   // to the same undo history as direct edits.
   effect(() => {
     const current = project();
-    scrubSent = undefined;
+    clearScrub();
     arrowRun = undefined;
     if (current !== history.current) history.commit(current);
     refresh();
   });
   effect(() => {
     const url = previewURL();
+    if (queued) clearScrub();
     arrowRun = undefined;
     if (url && url !== previousURL && awaitingRender) {
       awaitingRender = false;
@@ -177,7 +185,7 @@ export function Editor(props: any) {
   });
   effect(() => {
     src();
-    scrubSent = undefined;
+    clearScrub();
     loaded.set(false);
     mediaError.set(false);
   });
@@ -185,7 +193,7 @@ export function Editor(props: any) {
   function seek(sourceSeconds: number, scrubPhase?: "move" | "release") {
     arrowRun = undefined;
     const sent = scrubSent;
-    scrubSent = undefined;
+    clearScrub();
     const t = clamp(sourceSeconds, 0, length);
     const draft = rendered(), target = draft ? toOutput(t) : t;
     // Only the last move of this gesture may satisfy release. A matching
@@ -205,25 +213,58 @@ export function Editor(props: any) {
     }
   }
 
+  // If the pointer stops while held, catch up to its newest playable target.
+  // Wait for a quiet interval so continuous movement keeps the original rate.
+  function queueScrub(t: number, now: number) {
+    if (queued) { queued.source = t; queued.moved = now; return; }
+    const sent = scrubSent;
+    scrubSent = undefined;
+    const player = video, url = src(), draft = rendered(), model = project();
+    if (!player || !url || mediaError()) return;
+    const task = { timer: 0, source: t, moved: now };
+    queued = task;
+    const flush = () => {
+      if (queued !== task) return;
+      const time = Date.now(), age = time - task.moved;
+      if (age >= 0 && age < scrubInterval) {
+        task.timer = setTimeout(flush, scrubInterval - age);
+        return;
+      }
+      queued = undefined;
+      if (age < 0 || !paused() || mediaError() || project() !== model || playhead() !== task.source ||
+          video !== player || src() !== url || rendered() !== draft) return;
+      const target = draft ? toOutput(task.source) : task.source;
+      if (target === null) return;
+      if (sent?.player === player && sent.time === target && sent.draft === draft && sent.url === url) {
+        scrubSent = sent; // The pointer returned to the last dispatched frame.
+        return;
+      }
+      lastSeek = time;
+      seek(task.source, "move");
+    };
+    task.timer = setTimeout(flush, scrubInterval);
+  }
+
   // The thumb tracks every movement; coalesce decoder seeks while dragging.
   // A skipped move must always get its precise seek at release.
   let lastSeek = -Infinity;
   function scrub(t: number) {
-    scrubSent = undefined;
     arrowRun = undefined;
     // A gap has no draft time. Keep the last playable position until the
     // thumb leaves the gap; only releasing there should switch to Source.
     if (rendered() && toOutput(t) === null) {
+      clearScrub();
       paused.set(true);
       return;
     }
     const now = Date.now();
-    if (now - lastSeek >= 65 || now < lastSeek) {
+    if (now - lastSeek >= scrubInterval || now < lastSeek) {
       lastSeek = now;
       seek(t, "move");
     } else {
       paused.set(true);
       playhead.set(clamp(t, 0, length));
+      queueScrub(playhead(), now);
     }
   }
 
@@ -273,7 +314,7 @@ export function Editor(props: any) {
   }
 
   function mode(toDraft: boolean) {
-    scrubSent = undefined;
+    clearScrub();
     arrowRun = undefined;
     if (awaitingRender) chosePlayerDuringRender = true;
     paused.set(true);
@@ -287,6 +328,7 @@ export function Editor(props: any) {
   }
 
   function renderDraft() {
+    if (queued) clearScrub();
     paused.set(true);
     refreshingDraft = rendered();
     chosePlayerDuringRender = false;
@@ -295,7 +337,7 @@ export function Editor(props: any) {
   }
 
   function togglePlay() {
-    scrubSent = undefined;
+    clearScrub();
     arrowRun = undefined;
     if (!src()) return;
     if (paused()) {
@@ -336,6 +378,7 @@ export function Editor(props: any) {
     commit({ ...project(), style: { ...current, ...values } });
   }
   const setRange = (a: number, b: number) => {
+    if (queued) clearScrub();
     batch(() => { start.set(clamp(a, 0, length)); end.set(clamp(b, 0, length)); });
   };
   function markIn() {
@@ -607,7 +650,7 @@ export function Editor(props: any) {
                 <Video testID="player" ref={video} src={src()} paused={paused()} muted={muted()}
                   progressUpdateInterval={50} style={{ flex: 1, objectFit: "contain" }}
                   onLoad={(e) => {
-                    scrubSent = undefined;
+                    clearScrub();
                     loaded.set(true);
                     mediaError.set(false);
                     if (!rendered() && e.size.width > 0 && e.size.height > 0) rawRatio.set(e.size.width / e.size.height);
@@ -617,8 +660,8 @@ export function Editor(props: any) {
                     if (!paused() && Number.isFinite(e.currentTime))
                       playhead.set(rendered() ? toSource(e.currentTime) : clamp(e.currentTime, 0, length));
                   }}
-                  onEnd={() => { scrubSent = undefined; paused.set(true); playhead.set(rendered() ? toSource(duration()) : length); }}
-                  onError={() => { scrubSent = undefined; mediaError.set(true); paused.set(true); }} />
+                  onEnd={() => { clearScrub(); paused.set(true); playhead.set(rendered() ? toSource(duration()) : length); }}
+                  onError={() => { clearScrub(); mediaError.set(true); paused.set(true); }} />
                 <View testID="focus-canvas" focusable onPress={(e) => {
                   if (zoomEdit()) updateZoom({
                     x: rounded(clamp(e.position.x / sourceSize().width, 0, 1)),

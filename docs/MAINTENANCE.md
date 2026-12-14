@@ -370,3 +370,13 @@ the button disables, use the timeline arrow keys without an extra Tab.
 Check that moving to a different control while rendering is respected
 on completion and that pointer use does not receive the keyboard focus
 handoff. Use a synthetic project and verify one preview request only.
+
+## Latest frame while a paused seek is held (0.5.55)
+
+After a move is coalesced, pause the pointer without releasing. Verify
+one catch-up to the most recent target, no repeated seek on release,
+continuous motion uses the prior cadence, and a removed gap does not
+switch modes until release. Verify clearing pending work on player and
+project replacement, playback, cancellation or unmount. Range drags
+must not gain seek requests. Report browser callback timing separately
+from display latency on macOS.

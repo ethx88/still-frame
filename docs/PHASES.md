@@ -336,3 +336,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH Linux đối chứng .53 mất phím tua khi nút tự khóa; ca mới giữ điều hướng trong cả Source và Draft, Enter và Space. Kiểm người dùng chuyển sang ô nhập khi đang chờ, chỉ một yêu cầu cho mỗi lượt, giữ nguyên xử lý phát, lưu, xuất và mask.
 
 **Tiếp theo:** Thử tiêu điểm và phím mũi tên bằng AppKit/VoiceOver khi có macOS thật. Kết quả Web/Linux không thay cho kiểm tra native.
+
+**15/12 · Phase 4, 0.5.55 preview:** Khi kéo nhanh thanh tua lúc video đang dừng, nếu dừng tay mà vẫn giữ chuột, hình theo kịp mốc mới mà không cần nhả. Chỉ bù một lệnh tua nếu lượt di cuối đã bị gộp, sau khoảng 65 ms không di tiếp. Không giữ lệnh chờ nếu đã nhả, đổi trình phát, đổi dự án hoặc bỏ thao tác.
+
+**Đã kiểm:** NSH Web/Linux, sáu cặp với 96 hoặc 512 đoạn, kéo nhanh từ 2,50 tới 3,75 giây và chủ động giữ khoảng 1,13 giây. Bản trước chỉ tua khi nhả; ứng viên phát lệnh trong lúc giữ sau trung vị 66,5 ms, callback báo khung video sau 98,5 ms. Đây là phép đo trình duyệt với video tổng hợp, không phải độ trễ hiển thị macOS. Cả hai bản gửi ba lệnh tua cho mỗi cử chỉ; bản mới không gửi trùng khi nhả. Kéo liên tục 24 hoặc 48 bước vẫn lần lượt 7 hoặc 13 lệnh. Ca đổi cỡ cửa sổ vẫn thả đúng mốc; không ghi dự án.
+
+**Tiếp theo:** Đo độ trễ khung thật trên macOS khi có máy phù hợp. Không đổi cách ghi, bộ dựng, mốc đồng bộ và phần che.

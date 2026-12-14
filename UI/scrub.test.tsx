@@ -156,3 +156,60 @@ test("scrub release commands on 200 mixed-rate clips",async()=>{
   await check("source",[.5],[.5,.5],"speed-2");
   expect(app.enabled("undo")).toBe(true);
 });
+
+// The trace checker distinguishes a seek made while still held from a command
+// at release or after it. The thumb and clock alone update on every move.
+test("scrub release commands: settle only a held, current target",async()=>{
+  const app=await open(indexed,opts);
+  await app.press("render-preview");
+  async function held(mode:"source"|"draft",moves:number[],during:number[],after:number[],
+      action="",ending:"up"|"cancel"="up") {
+    await app.press(mode);
+    await jump(app,"0"); await app.wait(120);
+    const drag=await begin(app);
+    console.log("HOLD-BEGIN",JSON.stringify(during));
+    for(const move of moves) await drag.move(move);
+    if(action && action!=="early") await app.press(action);
+    if(action!=="early") await app.wait(170);
+    console.log("HOLD-UP",JSON.stringify(after));
+    await drag.end(ending); await app.wait(150);
+    console.log("HOLD-END");
+    expect(app.shows("Play")).toBe(true);
+  }
+
+  await held("source",[.5,1,1.5],[.5,1.5],[]);
+  expect(app.shows("00:01.50 / 00:48.00")).toBe(true);
+  await held("draft",[.5625,1.0625,1.625],[.3125,.875],[]);
+  draft(app,"00:00.87");
+  await held("source",[.5,1,.5],[.5],[]); // back to the already shown frame
+  await held("source",[.5,1],[.5],[1],"early","cancel");
+  await held("draft",[.5625,1.0625],[.3125,.5625],[],"","cancel");
+  await held("draft",[.5625,1.0625,.75],[.3125],[.75]); // removed gap
+  expect(app.shows("00:00.75 / 00:48.00")).toBe(true);
+  await held("source",[.5,1.0625],[.5],[.5625],"draft");
+  await held("draft",[.5625,1.0625],[.3125],[1.0625],"source");
+  await held("source",[.5,1],[.5],[1],"play");
+  await held("source",[.5,1],[.5,2],[1],"forward");
+  await held("source",[.5,1],[.5],[1],"mark-in");
+  await held("draft",[.5625,1.0625],[.3125],[.5625],"render-preview");
+  await held("draft",[.5625,1.0625],[.3125],[1.0625],"speed-2");
+  expect(app.enabled("undo")).toBe(true);
+});
+
+test("scrub release commands: leaving the editor cancels the pending seek",async()=>{
+  const origin="http://127.0.0.1:"+bridgePort, api=origin+"/api/";
+  const project={duration:48,screen:"screen.mov",segments:[{start:0,end:48,rate:1}],style:{}};
+  const status={phase:"editing",project,projectId:"test",sourceUrl:origin+"/media/source/test.mov"};
+  const app=await open("./main.tsx",{...opts,network:{
+    [api+"status"]:{body:status},[api+"projects"]:{body:{projects:[]}}
+  }});
+  await app.waitFor("editor");
+  const drag=await begin(app);
+  console.log("HOLD-BEGIN [0.5]");
+  await drag.move(.5); await drag.move(1);
+  await app.press("projects"); await app.waitFor("project-search"); await app.wait(170);
+  console.log("HOLD-UP []");
+  await drag.end("cancel"); await app.wait(150);
+  console.log("HOLD-END");
+  expect(app.requests().some(r=>r.method==="POST")).toBe(false);
+});
