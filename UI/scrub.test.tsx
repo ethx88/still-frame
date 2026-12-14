@@ -1,4 +1,5 @@
 import {expect, open, test, type App} from "nsh/test";
+import {bridgePort} from "./connection";
 
 const opts = {platform:"macos" as const, width:1160, height:720, clock:{time:1000}};
 const thumb = "role:adjustable[Source playhead]";
@@ -94,3 +95,64 @@ test("An extremely short real gap is skipped in flight but can still be inspecte
   expect(app.texts()).toContain("00:00.18 / 00:12.00");
 });
 
+// NSH exposes video commands in --trace, not app.audio(). The paired
+// tests/check-scrub-seeks.py checks the actual Seek calls inside each marker.
+test("scrub release commands on 200 mixed-rate clips",async()=>{
+  const origin="http://127.0.0.1:"+bridgePort, api=origin+"/api/";
+  const segments=Array.from({length:200},(_,i)=>({start:i/8,end:i/8+1/16,rate:i%2 ? .5 : 2}));
+  const project={duration:32,screen:"screen.mov",segments,style:{aspect:"source"},zooms:[],captions:[]};
+  const status={phase:"editing",project,projectId:"test",sourceUrl:origin+"/media/source/test.mov",export:{state:"idle"}};
+  let generation=0;
+  const app=await open("./main.tsx",{...opts,width:1000,height:660,network:{
+    [api+"status"]:()=>({body:{...status,preview:generation ?
+      {state:"done",url:origin+"/media/preview/v"+generation+".mp4"} : {state:"idle"}}}),
+    ["POST "+api+"preview"]:()=>{generation++;return {body:{...status,preview:{state:"running"}}};}
+  }});
+  await app.waitFor("editor");
+  async function refresh() {
+    await app.press("render-preview");
+    await app.waitFor("Edited preview ready.");
+    expect(app.shows("Rendered draft")).toBe(true);
+  }
+  await refresh();
+
+  async function check(mode:"draft"|"source", moves:(number|"hold")[], expected:number[],
+      action:"none"|"cancel"|"source"|"draft"|"play"|"refresh"|"speed-2"="none", finalMode=mode) {
+    await app.press(mode);
+    await jump(app,"0");
+    await app.wait(100);
+    const drag=await begin(app,32);
+    console.log("SCRUB-BEGIN",JSON.stringify(expected));
+    for(const move of moves) {
+      if(move==="hold") await app.wait(100); else await drag.move(move);
+    }
+    if(action==="refresh") await refresh();
+    else if(action!=="none" && action!=="cancel") await app.press(action);
+    await drag.end(action==="cancel"?"cancel":"up");
+    console.log("SCRUB-END");
+    const time=Math.floor(expected[expected.length-1]*100);
+    const value="00:0"+Math.floor(time/100)+"."+String(time%100).padStart(2,"0");
+    expect(app.texts()).toContain(value+(finalMode==="draft" ? " / 00:15.62" : " / 00:32.00"));
+    expect(app.shows("Play")).toBe(true);
+  }
+
+  await check("source",[.5],[.5]);
+  await check("draft",[.5,"hold"],[.3125]);
+  await check("draft",[.5,"hold",1,"hold",1.5],[.3125,.625,.9375]);
+  await check("draft",[.5],[.3125],"cancel");
+  // A skipped move needs a release command, even if it returned to .5.
+  await check("source",[.5,1,1.5],[.5,1.5]);
+  await check("draft",[1.5,1,.5],[.9375,.3125],"cancel");
+  await check("source",[.5,1,.5],[.5,.5]);
+  await check("draft",[.5,.5625],[.3125,.5625],"none","source");
+  await check("draft",[.5,.5625],[.3125,.5625],"cancel","source");
+  await check("draft",[.5],[.3125,.5],"source","source");
+  await check("source",[.5],[.5,.3125],"draft","draft");
+  await check("draft",[.5],[.3125,.3125],"refresh");
+  await check("source",[.5],[.5,.5],"play");
+  expect(generation).toBe(2);
+  expect(app.enabled("undo")).toBe(false);
+  expect(app.requests().some(r=>r.url===api+"project")).toBe(false);
+  await check("source",[.5],[.5,.5],"speed-2");
+  expect(app.enabled("undo")).toBe(true);
+});

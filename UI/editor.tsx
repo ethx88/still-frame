@@ -140,6 +140,7 @@ export function Editor(props: any) {
     ...(redoable() ? ["ctrl+shift+z", "meta+shift+z"] : []),
   ]);
   let arrowRun: { origin: number; source: number; ticks: number } | undefined;
+  let scrubSent: { player: VideoRef; url: string; draft: boolean; time: number } | undefined;
   let previousURL = previewURL();
   let awaitingRender = false;
   let refreshingDraft = false;
@@ -149,6 +150,7 @@ export function Editor(props: any) {
   // to the same undo history as direct edits.
   effect(() => {
     const current = project();
+    scrubSent = undefined;
     arrowRun = undefined;
     if (current !== history.current) history.commit(current);
     refresh();
@@ -174,26 +176,39 @@ export function Editor(props: any) {
   });
   effect(() => {
     src();
+    scrubSent = undefined;
     loaded.set(false);
     mediaError.set(false);
   });
 
-  function seek(sourceSeconds: number) {
+  function seek(sourceSeconds: number, scrubPhase?: "move" | "release") {
     arrowRun = undefined;
-    paused.set(true);
+    const sent = scrubSent;
+    scrubSent = undefined;
     const t = clamp(sourceSeconds, 0, length);
-    const out = toOutput(t);
+    const draft = rendered(), target = draft ? toOutput(t) : t;
+    // Only the last move of this gesture may satisfy release. A matching
+    // thumb alone says nothing about whether a seek reached this player.
+    if (scrubPhase === "release" && sent && paused() && !mediaError() &&
+        sent.player === video && sent.url === src() && sent.draft === draft &&
+        playhead() === t && sent.time === target) return;
+    const remember = scrubPhase === "move" && paused() && !mediaError();
+    paused.set(true);
     // A deleted frame has no output timestamp. Switch to the original so
     // users can still inspect a cut or restore content there.
-    if (rendered() && out === null) previewMode.set(false);
+    if (target === null) previewMode.set(false);
     playhead.set(t);
-    video?.seek(rendered() && out !== null ? out : t);
+    if (video) {
+      video.seek(target ?? t);
+      if (remember && target !== null) scrubSent = { player:video, url:src(), draft, time:target };
+    }
   }
 
-  // The timeline thumb tracks every movement; coalesce decoder seeks while
-  // dragging, then issue one precise seek at release. This never writes edits.
+  // The thumb tracks every movement; coalesce decoder seeks while dragging.
+  // A skipped move must always get its precise seek at release.
   let lastSeek = -Infinity;
   function scrub(t: number) {
+    scrubSent = undefined;
     arrowRun = undefined;
     // A gap has no draft time. Keep the last playable position until the
     // thumb leaves the gap; only releasing there should switch to Source.
@@ -204,7 +219,7 @@ export function Editor(props: any) {
     const now = Date.now();
     if (now - lastSeek >= 65 || now < lastSeek) {
       lastSeek = now;
-      seek(t);
+      seek(t, "move");
     } else {
       paused.set(true);
       playhead.set(clamp(t, 0, length));
@@ -257,6 +272,7 @@ export function Editor(props: any) {
   }
 
   function mode(toDraft: boolean) {
+    scrubSent = undefined;
     arrowRun = undefined;
     if (awaitingRender) chosePlayerDuringRender = true;
     paused.set(true);
@@ -278,6 +294,7 @@ export function Editor(props: any) {
   }
 
   function togglePlay() {
+    scrubSent = undefined;
     arrowRun = undefined;
     if (!src()) return;
     if (paused()) {
@@ -583,6 +600,7 @@ export function Editor(props: any) {
                 <Video testID="player" ref={video} src={src()} paused={paused()} muted={muted()}
                   progressUpdateInterval={50} style={{ flex: 1, objectFit: "contain" }}
                   onLoad={(e) => {
+                    scrubSent = undefined;
                     loaded.set(true);
                     mediaError.set(false);
                     if (!rendered() && e.size.width > 0 && e.size.height > 0) rawRatio.set(e.size.width / e.size.height);
@@ -592,8 +610,8 @@ export function Editor(props: any) {
                     if (!paused() && Number.isFinite(e.currentTime))
                       playhead.set(rendered() ? toSource(e.currentTime) : clamp(e.currentTime, 0, length));
                   }}
-                  onEnd={() => { paused.set(true); playhead.set(rendered() ? toSource(duration()) : length); }}
-                  onError={() => { mediaError.set(true); paused.set(true); }} />
+                  onEnd={() => { scrubSent = undefined; paused.set(true); playhead.set(rendered() ? toSource(duration()) : length); }}
+                  onError={() => { scrubSent = undefined; mediaError.set(true); paused.set(true); }} />
                 <View testID="focus-canvas" focusable onPress={(e) => {
                   if (zoomEdit()) updateZoom({
                     x: rounded(clamp(e.position.x / sourceSize().width, 0, 1)),
@@ -716,7 +734,7 @@ export function Editor(props: any) {
             <Slider {...track} testID="scrubber" accessibilityLabel="Source playhead"
               value={playhead()} min={0} max={length} step={0} onChange={(e) => {
                 if (typeof e.value === "number") scrub(e.value);
-              }} onChangeEnd={(e) => { if (typeof e.value === "number") seek(e.value); }} />
+              }} onChangeEnd={(e) => { if (typeof e.value === "number") seek(e.value, "release"); }} />
           </View>
           <View style={{ ...row, gap: 10 }}>
             <Text style={{ ...mono, width: 48 }}>Range</Text>
