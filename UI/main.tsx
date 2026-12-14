@@ -59,6 +59,10 @@ function localDate(text:string) {
 
 const PROJECT_BATCH = 24;
 const projectName = (item:ProjectItem) => item.title || "Recording "+item.id.slice(0,8);
+function openLabel(item:ProjectItem) {
+  const title=item.title?.trim();
+  return "Open "+(title ? title+" · " : "Recording ")+item.id.slice(0,8);
+}
 function searchKey(text:string) {
   // Decompose accented letters; Vietnamese đ doesn't decompose into d.
   return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d");
@@ -526,7 +530,8 @@ function App() {
                     <Label text={localDate(item().updatedAt)+"   ·   "+item().id.slice(0,8)}/>
                   </View>
                   <Text style={{color:soft,fontVariant:"tabular-nums",fontSize:13}}>{clockText(item().duration)}</Text>
-                  <Action label="Open" testID={"open-"+item().id} run={()=>openProject(item().id)} disabled={busy()}/>
+                  <Action label="Open" accessibilityLabel={openLabel(item())} testID={"open-"+item().id}
+                    run={()=>openProject(item().id)} disabled={busy()}/>
                 </View>
               }</Each>
               <If when={matches().length>visibleCount()}>
