@@ -360,3 +360,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH/Linux với 2 và 1.000 câu: cả hai chiều lịch sử, giữ/bỏ, phím lặp, và bỏ qua trả lời đã cũ khi nội dung, vùng chọn hoặc dự án đổi. Truy cập đích Undo/Redo để kiểm trước mà không di chuyển lịch sử. Không đổi số thao tác chuyển câu hoặc kéo Range. Không đổi mask, render hoặc dữ liệu xuất.
 
 **Tiếp theo:** Kiểm hộp thoại, tiêu điểm và VoiceOver trên macOS thật khi có thiết bị. Không coi xác nhận Web/Linux là xác nhận native.
+
+**15/12 · Phase 4, 0.5.59 preview:** Phím Escape chỉ được đếm ngược quay phim xử lý khi đếm thực sự đang chạy. Ngoài lúc đó, Escape đóng hộp thoại phụ đề trên NSH Web mà không bỏ chữ nháp, không ghi dự án.
+
+**Đã kiểm:** NSH Web/Linux: Escape đóng hộp thoại trước Undo và Redo, giữ nguồn 2,25–2,75 giây và bản nháp; khi mở bằng Enter, tiêu điểm trở lại nút Undo. Enter mặc định vẫn chọn Stay, xác nhận vẫn chỉ gửi một lệnh đúng hướng. Fixture đếm 3 và 5 giây thử hủy bằng Escape, thử nút hủy và một lần hết giờ giả lập, không quay thật. Phím chỉ đăng ký và gỡ một lần mỗi lượt.
+
+**Tiếp theo:** Kiểm thao tác Escape, VoiceOver và đếm ngược trên AppKit thật khi có macOS. Không đổi mask, trình dựng hoặc dữ liệu xuất.
