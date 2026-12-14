@@ -183,3 +183,32 @@ test("macos fixture: two Tabs after refresh reach Prev cut from the player",asyn
   await app.keyboard.press("tab"); await app.keyboard.press("enter"); // Prev cut
   expect(app.shows("00:10.00 / 00:24.00")).toBe(true);
 });
+
+for (const success of [true,false]) {
+  test("Color filters: unavailable only while preview is pending, then "+(success?"ready":"failed"),async()=>{
+    const {app,settle}=await loaded("delayed","linux");
+    const filters=(enabled:boolean)=>{
+      for (const name of ["none","mono","warm"]) expect(app.enabled("filter-"+name)).toBe(enabled);
+      expect(app.accessibility("id:filter-none")?.selected).toBe(true);
+      expect(app.enabled("mute-player")).toBe(true);
+    };
+    await app.scroll("inspector-scroll",400);
+    filters(true);
+    await app.press("mute-player"); await app.press("render-preview");
+    expect(app.shows("Updating project…")).toBe(true);
+    filters(false);
+    await app.waitFor("Rendering preview  0%");
+    filters(false);
+    await app.press("source");
+    await settle(success?done(2):{state:"error",message:"Preview unavailable"});
+    filters(true);
+    await app.press("filter-none"); await app.wait(1200);
+    expect(app.shows("00:20.62 / 00:48.00")).toBe(true);
+    expect(app.shows("Unmute")).toBe(true);
+    expect(app.shows("Play")).toBe(true);
+    expect(app.enabled("draft")).toBe(success);
+    expect(app.enabled("undo")).toBe(false);
+    expect(app.requests().filter(r=>r.method==="POST").map(r=>r.url)).toEqual([api+"preview",api+"preview"]);
+  });
+}
+

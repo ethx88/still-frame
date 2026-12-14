@@ -923,7 +923,7 @@ export function Editor(props: any) {
               <View style={row}>
                 <Each of={filters}>{(f) =>
                   <Action id={"filter-" + f()} label={f() === "none" ? "Natural" : f() === "mono" ? "Mono" : "Warm"}
-                    selected={style().effect === f()} grow small run={() => appearance({effect:f()})} />
+                    disabled={!!props.previewPending?.()} selected={style().effect === f()} grow small run={() => appearance({effect:f()})} />
                 }</Each>
               </View>
               <Hint text="Render a draft to check the color filter and exact border size." />

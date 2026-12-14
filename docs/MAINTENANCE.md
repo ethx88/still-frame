@@ -474,3 +474,11 @@ select a valid source or reset an invalid crop. Verify the UI never adds a
 new request, retries, changes the source itself, or guesses that permissions
 or unavailable devices are a stale capture source. A Web fixture does not
 validate ScreenCaptureKit or recording permission behavior.
+
+## Frame filters during a pending Draft preview (0.5.67)
+
+Verify Natural, Warm and Mono are disabled and skipped by Tab only during a
+pending preview. They must recover on success or failure, without queuing a
+filter edit or taking focus from the timecode field. Check pointer and keyboard
+start and a short status interruption. Keep autosave, player and mask logic
+unchanged. A Web check does not validate macOS keyboard or VoiceOver behavior.
