@@ -408,3 +408,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** 12 ca NSH headless và 14 ca NSH Web/Linux với nguồn tổng hợp. Kiểm cả nguồn thay đổi khi đang đếm ngược, nút Start sau Refresh và chọn lại, lỗi sai loại nguồn, lỗi quyền/mic, hủy đếm ngược và lỗi nhận được ngoài lượt quay hiện tại. Không đổi payload, kết nối bridge, mask hoặc xuất.
 
 **Tiếp theo:** Kiểm tra ngắt màn hình hoặc đóng cửa sổ trong lúc đếm ngược khi có macOS thật; trên Linux chưa xác minh quyền hay thực tế ghi hình. Quay lại ưu tiên độ nhẹ của timeline/xuất.
+
+**15/12 · Phase 4, 0.5.67 preview:** Ba nút lọc màu trong Frame hiện đúng là đang khóa khi chờ dựng Draft, thay vì trông dùng được nhưng bấm không hiệu lực. Tự mở lại khi dựng xong hoặc lỗi; không đưa lựa chọn vào hàng chờ và không đổi bộ dựng.
+
+**Đã kiểm:** Hai ca mới lỗi ở bản cũ và qua ở bản sửa trong NSH headless. Giao diện NSH Web/Linux 1000 × 660 với dữ liệu tổng hợp: Tab bỏ qua nút đang khóa, sự cố kết nối và kết quả dựng không cướp focus ô thời gian. Kiểm Enter/Space, giữ mute/tạm dừng/Range, đồng hồ ở tốc độ 2×, 0 lần ghi dự án. Không đổi tự lưu hay phần che.
+
+**Tiếp theo:** Đối chiếu bố cục, trạng thái nút và trình tự focus với VoiceOver khi có macOS thật. Chưa xác minh điều khiển native trên Mac.
