@@ -423,3 +423,11 @@ that disables itself should return focus to the timeline. Do not take
 focus on pointer actions, while the button stays enabled, or from
 the timecode field on Enter. Check one seek, unchanged Range and no
 project write; cover Source and the Draft clock in fixtures.
+
+## Reopening projects with saved masks (0.5.61)
+
+From Projects, open synthetic projects with no mask, static masks, and
+tracked masks with and without known frames. Preview mode/source accessors
+must exist before an eager overlay computation. Keep the current Source
+fallback and don't add a live overlay on an already rendered Draft.
+Fixes to editor initialization must not change the mask or export policy.
