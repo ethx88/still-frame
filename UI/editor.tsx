@@ -915,8 +915,8 @@ export function Editor(props: any) {
             </Section>
             <Rule />
             <Section title="Finish">
-              <Toggle id="shadow" label="Drop shadow" on={style().shadow} change={(shadow) => appearance({shadow})} />
-              <Toggle id="gradient" label="Two-color gradient" on={!!style().backgroundGradient}
+              <Toggle id="shadow" disabled={busy()} label="Drop shadow" on={style().shadow} change={(shadow) => appearance({shadow})} />
+              <Toggle id="gradient" disabled={busy()} label="Two-color gradient" on={!!style().backgroundGradient}
                 change={(on) => appearance({backgroundGradient:on ? "#6357A9" : null})} />
               <If when={!!style().backgroundGradient}>
                 <ColorField id="gradient-color" label="Second color" value={style().backgroundGradient || "#6357A9"}
@@ -938,8 +938,8 @@ export function Editor(props: any) {
             <Rule />
             <Section title="Pointer">
               <If when={!!project().events} else={<Hint text="This video has no pointer track." />}>
-                <Toggle id="cursor" label="Show cursor" on={style().showCursor} change={(showCursor) => appearance({ showCursor })} />
-                <Toggle id="clicks" label="Click highlights" on={style().showClicks} change={(showClicks) => appearance({ showClicks })} />
+                <Toggle id="cursor" disabled={busy()} label="Show cursor" on={style().showCursor} change={(showCursor) => appearance({ showCursor })} />
+                <Toggle id="clicks" disabled={busy()} label="Click highlights" on={style().showClicks} change={(showClicks) => appearance({ showClicks })} />
                 <If when={style().showClicks}>
                   <ColorField id="click-color" label="Click accent" value={style().clickColor} apply={(clickColor) => appearance({clickColor})} />
                 </If>
@@ -1119,8 +1119,8 @@ export function Editor(props: any) {
           <If when={tab() === "Mix"}>
             <Section title="Camera" note={project().camera ? "Picture in picture" : "No camera"}>
               <If when={!!project().camera} else={<Hint text="Enable a camera before recording to add a presenter here." />}>
-                <Toggle id="camera-visible" label="Show camera" on={style().showCamera} change={(showCamera) => appearance({ showCamera })} />
-                <Toggle id="mirror" label="Mirror camera" on={style().mirrorCamera} change={(mirrorCamera) => appearance({ mirrorCamera })} />
+                <Toggle id="camera-visible" disabled={busy()} label="Show camera" on={style().showCamera} change={(showCamera) => appearance({ showCamera })} />
+                <Toggle id="mirror" disabled={busy()} label="Mirror camera" on={style().mirrorCamera} change={(mirrorCamera) => appearance({ mirrorCamera })} />
                 <Adjust label="Camera size" id="camera-size" value={style().cameraScale} min={0.05} max={1} step={0.01}
                   format="pct" change={(cameraScale) => appearance({ cameraScale })} />
                 <View style={{ ...row, flexWrap: "wrap" }}>
@@ -1167,7 +1167,7 @@ export function Editor(props: any) {
                     apply={(cameraBorderColor) => appearance({cameraBorderColor})} />
                 </If>
                 <If when={!!project().events}>
-                  <Toggle id="camera-avoid" label="Move away from clicks" on={style().cameraAvoidClicks}
+                  <Toggle id="camera-avoid" disabled={busy()} label="Move away from clicks" on={style().cameraAvoidClicks}
                     change={(cameraAvoidClicks) => appearance({cameraAvoidClicks})} />
                 </If>
               </Section>

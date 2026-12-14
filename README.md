@@ -1,8 +1,10 @@
-# Stillframe 0.5.71 source preview for macOS
+# Stillframe 0.5.72 source preview for macOS
 
 A local-first screen recorder and video editor built with [Native Shell 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0) and Apple's ScreenCaptureKit. It is an independent project inspired by Screen Studio's workflow, not a copy of its code or branding.
 
 Xem [tiến độ theo từng phase và việc cần làm tiếp](docs/PHASES.md).
+
+In 0.5.72, camera, cursor and appearance switches show when edits are temporarily unavailable. They do not accept a change that the existing edit lock would reject.
 
 In 0.5.71, the two Mix level controls show when audio editing is temporarily unavailable. A drag value that existed before the lock is not applied merely by releasing the pointer afterward.
 
