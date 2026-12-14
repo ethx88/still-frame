@@ -220,6 +220,8 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 
 **14/12 · Phase 4, 0.5.35 preview:** Khi kéo đầu phát qua đoạn đã cắt ở chế độ Draft, vẫn giữ bản nháp và mốc phát hợp lệ cuối cùng. Nhả ở đoạn giữ lại thì tua đúng mốc trên bản nháp; nhả trong khoảng đã cắt vẫn chuyển sang Source để xem nguồn. Không đổi cách dựng, dữ liệu dự án, âm thanh hay phần che. Kiểm NSH trên Linux ở hai chiều, kéo nhanh/chậm, khe rất nhỏ và cuối timeline; kiểm thêm qua bridge và FFmpeg thật với 96 đoạn và bản nháp 24 giây. Chưa thử phát hoặc kéo trên macOS.
 
+**14/12 · Phase 4, 0.5.36 preview:** Khi mở thư viện, Stillframe đọc tối đa hai tệp dự án cùng lúc trên mỗi lượt lấy danh sách. Vẫn kiểm từng tệp, bỏ qua tệp hỏng, giữ thứ tự khi ngày sửa trùng và đọc lại thay đổi ở lượt sau. Hai lượt đo đối chiếu trên Linux với thư viện tổng hợp 25 và 200 dự án đã kiểm dữ liệu trả về; thư viện chỉ có một dự án không chạy song song. Đây là tốc độ lấy danh sách, không phải mở video hay tốc độ phát trên Mac. Không đổi dữ liệu dự án, phần dựng hay phần che.
+
 | Thứ tự | Việc cần làm | Điều kiện để chốt |
 | --- | --- | --- |
 | 1 | Khi có máy phát native, đo riêng lúc tua tới khi khung đúng xuất hiện. Trên cloud, giữ bài hồi quy mép cắt và vùng mỏng. | Kiểm cả kéo tới/lùi và nhả ở ranh giới cắt. Không dùng phản hồi headless hay thời gian dựng thay cho độ trễ hiển thị. |
