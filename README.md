@@ -1,8 +1,10 @@
-# Stillframe 0.5.43 source preview for macOS
+# Stillframe 0.5.44 source preview for macOS
 
 A local-first screen recorder and video editor built with [Native Shell 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0) and Apple's ScreenCaptureKit. It is an independent project inspired by Screen Studio's workflow, not a copy of its code or branding.
 
 Xem [tiến độ theo từng phase và việc cần làm tiếp](docs/PHASES.md).
+
+In 0.5.44, consecutive keyboard seeks add fixed intervals from the same starting point. This avoids selecting a point just before a cut because of repeated timestamp conversions. Precise input and the existing seek step durations are unchanged.
 
 In 0.5.43, choosing the current range speed, trimming a range that already contains all retained media, or pressing S at an unsplittable edit edge no longer invalidates the draft or writes the project. Real edits still save normally.
 

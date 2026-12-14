@@ -127,6 +127,7 @@ export function Editor(props: any) {
     ...(undoable() ? ["ctrl+z", "meta+z"] : []),
     ...(redoable() ? ["ctrl+shift+z", "meta+shift+z"] : []),
   ]);
+  let arrowRun: { origin: number; source: number; ticks: number } | undefined;
   let previousURL = previewURL();
   let awaitingRender = false;
   let refreshingDraft = false;
@@ -136,11 +137,13 @@ export function Editor(props: any) {
   // to the same undo history as direct edits.
   effect(() => {
     const current = project();
+    arrowRun = undefined;
     if (current !== history.current) history.commit(current);
     refresh();
   });
   effect(() => {
     const url = previewURL();
+    arrowRun = undefined;
     if (url && url !== previousURL && awaitingRender) {
       awaitingRender = false;
       untracked(() => {
@@ -164,6 +167,7 @@ export function Editor(props: any) {
   });
 
   function seek(sourceSeconds: number) {
+    arrowRun = undefined;
     paused.set(true);
     const t = clamp(sourceSeconds, 0, length);
     const out = toOutput(t);
@@ -178,6 +182,7 @@ export function Editor(props: any) {
   // dragging, then issue one precise seek at release. This never writes edits.
   let lastSeek = -Infinity;
   function scrub(t: number) {
+    arrowRun = undefined;
     // A gap has no draft time. Keep the last playable position until the
     // thumb leaves the gap; only releasing there should switch to Source.
     if (rendered() && toOutput(t) === null) {
@@ -197,6 +202,19 @@ export function Editor(props: any) {
   // Numeric timecodes are in the currently visible player's clock.
   function nudge(delta: number) {
     seek(rendered() ? toSource((position() ?? 0) + delta) : playhead() + delta);
+  }
+
+  // Repeated source ↔ draft conversions can put a key step just before
+  // a cut and turn the previous clip's rounding residue into a real edit.
+  // Count the existing 1/30 s keyboard steps from one unrounded anchor.
+  function stepKeys(ticks: number) {
+    const draft = rendered();
+    const run = arrowRun ?? { origin: draft ? position() ?? 0 : playhead(), source: playhead(), ticks: 0 };
+    run.ticks += ticks;
+    const t = run.origin + run.ticks / 30;
+    seek(run.ticks === 0 ? run.source : draft ? toSource(t) : t);
+    // seek clears the sequence. Never carry overshoot into the reverse step.
+    if (t > 0 && t < (draft ? duration() : length) && rendered() === draft) arrowRun = run;
   }
 
   // Navigate strictly between retained starts, not discarded ends. seek()
@@ -227,6 +245,7 @@ export function Editor(props: any) {
   }
 
   function mode(toDraft: boolean) {
+    arrowRun = undefined;
     if (awaitingRender) chosePlayerDuringRender = true;
     paused.set(true);
     previewMode.set(toDraft);
@@ -247,6 +266,7 @@ export function Editor(props: any) {
   }
 
   function togglePlay() {
+    arrowRun = undefined;
     if (!src()) return;
     if (paused()) {
       const at = rendered() ? position() ?? 0 : playhead();
@@ -502,7 +522,7 @@ export function Editor(props: any) {
     }
     if (e.modifiers?.alt) return;
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-      nudge((e.key === "ArrowLeft" ? -1 : 1) * (e.modifiers?.shift ? 1 : 1 / 30));
+      stepKeys((e.key === "ArrowLeft" ? -1 : 1) * (e.modifiers?.shift ? 30 : 1));
     } else if (!e.repeat) {
       switch (e.key.toLowerCase()) {
         case "i": markIn(); break;
