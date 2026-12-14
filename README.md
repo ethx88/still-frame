@@ -1,8 +1,10 @@
-# Stillframe 0.5.37 source preview for macOS
+# Stillframe 0.5.38 source preview for macOS
 
 A local-first screen recorder and video editor built with [Native Shell 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0) and Apple's ScreenCaptureKit. It is an independent project inspired by Screen Studio's workflow, not a copy of its code or branding.
 
 Xem [tiến độ theo từng phase và việc cần làm tiếp](docs/PHASES.md).
+
+In 0.5.38, **Prev cut** and **Next cut** jump to starts of retained clips without changing selection or leaving the current player mode. They are disabled for a single-clip timeline.
 
 In 0.5.37, find a project by title or its displayed short ID. Search is local and accepts unaccented Vietnamese. The library shows 24 results at a time; use **Show more** to add the next group without changing the sort order.
 

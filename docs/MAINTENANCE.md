@@ -265,3 +265,8 @@ The local bridge reads and validates at most two manifests per Projects GET, ret
 ## Tìm và mở dự án trong thư viện
 
 Search filters only the visible display name and the eight-character project ID in the UI. It does not change the authenticated Projects API, send a request per key or automatically open a project. Show more adds 24 rows in existing order; Refresh retains the query and resets the shown count. The UI tests in `UI/library.test.tsx` cover empty and single result, unaccented Vietnamese, short ID, clear, refresh and opening the intended item. Node counts refer to one list commit in a Linux headless trace, not native frame time.
+
+
+## Nhảy qua điểm dựng
+
+The cut buttons navigate strictly among retained clip starts, with an existing Source-to-Draft mapping and a binary search on click. They do not select Range, rewrite project state, request a new render or navigate to a discarded gap. A one-segment timeline disables both controls. See `UI/edit-points.test.tsx` for both player clocks and repeated edge targets. Linux trace checks seek targets, not native displayed frames.
