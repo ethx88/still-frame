@@ -1,0 +1,75 @@
+# Stillframe 0.5.10 source preview for macOS
+
+A local-first screen recorder and video editor built with [Native Shell 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0) and Apple's ScreenCaptureKit. It is an independent project inspired by Screen Studio's workflow, not a copy of its code or branding.
+
+Xem [tiến độ theo từng phase và việc cần làm tiếp](docs/PHASES.md).
+
+In 0.5.10, the editor indexes source and edited timestamps for timelines with at least 64 segments. Eligible multi-cut preview and export projects without masks use the same integer timestamp boundaries for frame selection and retiming, fixing incorrect frames at some cuts. Mask handling is unchanged.
+
+In 0.5.9, the default Swift tracker accepts a mask that reaches the end of a video stream starting after time zero. It still rejects verified out-of-range intervals and retains existing fallback behavior during uncertain motion. In 0.5.8, eligible late draft previews skip the unused video prefix after checking the decoder entry. The system audio and microphone are still read sequentially, and audio duration is checked before publication. A failed check or invalid fast result returns to sequential reading. The webcam stays on its original sequential timeline. This applies to single-segment previews of upright, zero-start H.264 screen video without masks, not to manual export. Set `STILLFRAME_FAST_DRAFT=0` in the launch environment to disable it, or `STILLFRAME_FAST_DRAFT_AUDIO=0` to disable it only for projects with audio. Set `STILLFRAME_FAST_DRAFT_CAMERA=0` to disable it only for projects with a webcam track. This is a source preview verified on Linux, not a prebuilt or notarized Mac app.
+
+## Run on a Mac
+
+**Target:** macOS 15 or newer, with an Xcode toolchain that includes the macOS 15 SDK or later. Install **Native Shell (the Longbridge CLI)**, **Node.js 22+**, **Python 3.9+**, and **FFmpeg 7+ with ffprobe, libx264 and libass**. Make sure all of them are on your PATH. The [Native Shell installation guide](https://nsh.dev/docs/installation/) and [setup notes](docs/SETUP.md) explain the tooling.
+
+Unzip Stillframe, open Terminal in its directory, then run:
+
+```sh
+bash scripts/setup.command
+bash scripts/run.command
+```
+
+On the first recording, macOS may ask for Screen & System Audio Recording, Microphone, or Camera access. Grant only the access for the sources you want. Start with a non-sensitive window and a short recording. The recorder has a visible Stop control; it does not capture keystrokes. Recordings and exports stay under `~/Movies/Stillframe` unless you choose another root via `STILLFRAME_DATA`.
+
+## Workflow
+
+1. Choose **Open demo** to try the editor with synthetic media without granting recording permissions, or choose a live source. Select a display, a window, or a rectangle on a display; optionally select a microphone and camera and enable system audio.
+2. Record and stop. Stillframe keeps the screen video, optional audio/camera tracks and pointer events separately for editing.
+3. Edit ranges, speed and framing. Customize zoom, webcam shape, border, background, pointer effects and audio. Choose **Highlight** or **Sensitive** and add a timed mask. For moving pixels in an existing recording, follow the local visual-tracking setup in `docs/MASKS.md`. Inspect the original or render an edited draft before export.
+4. Export H.264/AAC or HEVC/AAC MP4 with a quality preset, or a silent GIF. Edits and exports stay local. Masks do not alter the source recording. Blur and highlight are not redaction; inspect any sensitive export frame by frame before sharing.
+
+### Optional: generate local captions
+
+Install [whisper.cpp's `whisper-cli`](https://github.com/ggml-org/whisper.cpp/tree/master/examples/cli) and provide a **local multilingual** model file. The launcher does not download models or send audio to a service:
+
+```sh
+STILLFRAME_WHISPER_MODEL="$HOME/models/ggml-base.bin" bash scripts/run.command
+```
+
+Use the Captions controls after recording microphone audio. Review the text before export. If the binary is not on PATH, set `STILLFRAME_WHISPER` to its full path. The bridge also exposes local SRT import/export endpoints; see `docs/BRIDGE.md`.
+
+## How it fits together
+
+| Piece | Role |
+| --- | --- |
+| `UI/` | Native Shell TSX capture and editing interface |
+| `Capture/` | Swift ScreenCaptureKit / AVFoundation helper |
+| `Core/` | Pure JavaScript timeline, project validation and automatic zoom |
+| `Render/` | FFmpeg composition, preview and export |
+| `bridge.mjs` | Private, session-authenticated loopback process and local project management |
+| `scripts/` | Toolchain checks, app build/launch and tests |
+
+The bridge accepts requests only from loopback with a per-session token; it is not a public API. Recording content is never uploaded by the app.
+
+## Verification and limits
+
+Run `bash scripts/check.sh --require-nsh` for the bundle build and portable checks. Run `python3 -B tests/check-live-ui.py` for the headless Native Shell editor → authenticated loopback → FFmpeg path using only synthetic media. Run `python3 -B tests/benchmark-preview.py` for synthetic preview timings and timestamp cadence checks. See the checklist in `docs/` for the native recording and permission tests. Linux can validate the timeline, local bridge and real media rendering against generated sources. It **cannot** establish that ScreenCaptureKit, camera/microphone permissions, AppKit playback or the launch flow work on a physical Mac. This source bundle includes a local build script; it does not include a prebuilt or notarized Mac binary.
+
+Not full Screen Studio parity: this build does not include hosted sharing, USB iPhone/iPad capture, keystroke display, advanced transcript-based editing, or a notarized installer. See `docs/` for detailed coverage and known limits.
+
+## Current preview and export notes
+
+The edited draft prioritizes responsiveness at 30 fps and uses a smaller
+H.264 output; the original and the full export stay separate. MP4 export can
+produce 60 fps, but cannot reconstruct motion samples that were never
+captured. The mask preview uses source coordinates and is only a guide; use
+the rendered draft and verified final file to assess the actual effect.
+
+## Swift mask tracker
+
+The Swift tracker can run on Linux and is the default tracking helper in
+the macOS build scripts. It matches image features without OpenCV/NumPy.
+FFmpeg still decodes frames and the existing renderer handles exports.
+The optional Apple Vision experiment remains available; it has not been
+compiled or run here. See docs/SWIFT-TRACKER.md and docs/NATIVE-VISION.md.
+Linux UI tests do not verify physical macOS capture or AppKit.

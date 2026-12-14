@@ -1,0 +1,1058 @@
+import { batch, computed, effect, Scroll, signal, Text, untracked, Video, View, type VideoRef } from "nsh";
+import { Slider, Input } from "nsh/base";
+import {
+  buildPlaybackIndex, createHistory, cut, DEFAULT_STYLE, outputDuration, outputToSource,
+  PLAYBACK_INDEX_MIN_SEGMENTS, setSpeed, sourceToOutput,
+  addMask, MASK_DEFAULTS, MAX_MASKS, MAX_TRACK_SECONDS, MAX_TRACKED_MASKS, maskPositionAt, trackingWarnings,
+  removeMask, split, trim, updateMask, validateProject,
+  type Caption, type Mask, type MaskKind, type Project, type ProjectStyle, type Zoom,
+} from "../Core/timeline.mjs";
+import { Action, Adjust, C, clamp, clock, ColorField, field, Hint, Lane, MaskOverlay, mono,
+  pct, ring, row, Rule, Section, Toggle, track, type Area } from "./editor-controls";
+
+const swatches = ["#19253D", "#57488D", "#256463", "#9D4E44", "#E1D7C9", "#101115"];
+const aspects = ["16:9", "9:16", "1:1", "4:5", "4:3", "source"];
+const tabs = ["Frame", "Zoom", "Mask", "Mix", "Text"];
+type TrackingStatus = { state: string; index?: number; message?: string; lostCount?: number };
+const maskFields = (m: Area) => [m.x, m.y, m.width, m.height].map(v => String(Math.round(v * 10000) / 100));
+const inSpan = (m: Mask, t: number) => t >= m.start && t < m.end;
+const coordinates = ["Left %", "Top %", "Width %", "Height %"];
+const filters = ["none", "mono", "warm"] as const;
+const shapes = ["circle", "rounded", "square"] as const;
+const corners = ["top-left", "top-right", "bottom-left", "bottom-right"];
+const speeds = [0.5, 1, 1.5, 2, 4];
+const markers = [0, 0.25, 0.5, 0.75, 1];
+
+function fit(w: number, h: number, ratio: number) {
+  const width = Math.max(1, Math.min(w, h * ratio));
+  return { width, height: Math.max(1, width / ratio) };
+}
+function describe(a: number, b: number) { return clock(a) + " – " + clock(b); }
+function rounded(v: number) { return Math.round(v * 10000) / 10000; }
+
+export function Editor(props: any) {
+  // The shell remounts an Editor for each project. A rendered preview uses
+  // output seconds; everything else, including annotations, uses source time.
+  const first: Project = props.project();
+  const project = (): Project => props.project() ?? first;
+  const length = first.duration;
+  const job = (): TrackingStatus | undefined => props.tracking?.();
+  const tracking = () => job()?.state === "running";
+  const busy = () => !!props.busy?.() || tracking();
+  const style = computed(() => ({ ...DEFAULT_STYLE, ...project().style }));
+  const segments = computed(() => project().segments);
+  const playback = computed(() => {
+    const cuts = segments();
+    return cuts.length >= PLAYBACK_INDEX_MIN_SEGMENTS ? buildPlaybackIndex(cuts) : null;
+  });
+  const toSource = (t: number) => {
+    const index = playback();
+    return index ? index.toSource(t) : outputToSource(project(), t);
+  };
+  const toOutput = (t: number) => {
+    const index = playback();
+    return index ? index.toOutput(t) : sourceToOutput(project(), t);
+  };
+  const duration = computed(() => playback()?.duration ?? outputDuration(project()));
+  const zooms = () => project().zooms || [];
+  const captions = () => project().captions || [];
+  const paused = signal(true), playhead = signal(0), muted = signal(false);
+  const tab = signal("Frame");
+  const timeInput = signal("");
+  const start = signal(0), end = signal(length);
+  const selectedMask = signal(-1), maskValues = signal(["25", "25", "50", "20"]);
+  const kind = signal<MaskKind>("solid"), strength = signal<number>(MASK_DEFAULTS.strength);
+  const typedBox = signal(false);
+  const maskColor = signal<string>(MASK_DEFAULTS.solid);
+  const masks = () => project().masks || [];
+  const maskTrack = () => tab() === "Mask" || masks().length > 0;
+  const atLimit = () => selectedMask() < 0 && masks().length >= MAX_MASKS;
+  const mask = (): Mask | undefined => masks()[selectedMask()];
+  const sensitive = () => kind() !== "highlight";
+  const tracked = () => !!mask()?.tracking;
+  const forSelection = () => job()?.index == null || job()?.index === selectedMask();
+  const failed = () => job()?.state === "error" && forSelection();
+  const gaps = computed(() => trackingWarnings(project(), true));
+  const maskGaps = computed(() => gaps().filter(g => g.index === selectedMask()));
+  const nTracks = computed(() => masks().filter(m => !!m.tracking).length);
+  // Resolve only active masks at the current source time. A gap is not a
+  // frozen last position: protect the whole screen layer, or hide a highlight.
+  const activeMasks = computed(() => {
+    if (!masks().length || rendered()) return [];
+    const t = playhead();
+    const guides: Array<Area & {kind:string; color?:string; selected:boolean; lost?:boolean}> = [];
+    for (const m of masks()) {
+      if (!inSpan(m, t)) continue;
+      const rect = maskPositionAt(m, t);
+      if (rect) {
+        guides.push({ ...rect, kind:m.kind, color:m.color, selected:tab() === "Mask" && m === mask() });
+      } else if (m.kind !== "highlight") {
+        return [{ x:0, y:0, width:1, height:1, kind:"solid", color:"#000000", selected:false, lost:true }];
+      }
+    }
+    return guides;
+  });
+  const frame = signal({ width: 540, height: 310 });
+  const rawRatio = signal(16 / 9);
+  const previewMode = signal(false);
+  const previewURL = () => props.previewURL?.() || "";
+  const sourceURL = () => props.videoURL?.() || "";
+  const rendered = () => previewMode() && !!previewURL();
+  const src = () => rendered() ? previewURL() : sourceURL();
+  const mediaError = signal(false), loaded = signal(false);
+  const selectedZoom = signal(-1), selectedCaption = signal(-1);
+  const zoom = (): Zoom | undefined => zooms()[selectedZoom()];
+  const caption = (): Caption | undefined => captions()[selectedCaption()];
+  const captionInput = signal(""), hexInput = signal(""), srt = signal("");
+  const editingSrt = signal(false);
+  const position = computed(() => toOutput(playhead()));
+  const selection = () => ({ start: start(), end: end() });
+  const hasRange = () => end() > start();
+  const hasSelectedMedia = () => hasRange() && project().segments.some(s => s.end > start() && s.start < end());
+  const picked = () => project().segments.findIndex(s => s.start === start() && s.end === end());
+  const actualRate = computed(() => {
+    const parts = project().segments.filter(s => s.end > start() && s.start < end());
+    return parts.length && parts.every(s => s.rate === parts[0].rate) ? parts[0].rate : null;
+  });
+  const history = createHistory(first, 60);
+  const undoable = signal(false), redoable = signal(false);
+  const refresh = () => { undoable.set(history.canUndo); redoable.set(history.canRedo); };
+  let video: VideoRef | undefined;
+  let previousURL = previewURL();
+  let awaitingRender = false;
+  let refreshingDraft = false;
+  let chosePlayerDuringRender = false;
+
+  // New, server-generated zooms and imported / transcribed captions belong
+  // to the same undo history as direct edits.
+  effect(() => {
+    const current = project();
+    if (current !== history.current) history.commit(current);
+    refresh();
+  });
+  effect(() => {
+    const url = previewURL();
+    if (url && url !== previousURL && awaitingRender) {
+      awaitingRender = false;
+      untracked(() => {
+        const keepCurrentMode = refreshingDraft || chosePlayerDuringRender;
+        refreshingDraft = false;
+        chosePlayerDuringRender = false;
+        // The new draft is available, but don't interrupt someone who
+        // left the draft to watch or scrub the original while it rendered.
+        if (keepCurrentMode && !previewMode()) return;
+        paused.set(true);
+        if (!keepCurrentMode || position() === null) playhead.set(toSource(0));
+        previewMode.set(true);
+      });
+    } else if (!url) previewMode.set(false);
+    previousURL = url;
+  });
+  effect(() => {
+    src();
+    loaded.set(false);
+    mediaError.set(false);
+  });
+
+  function seek(sourceSeconds: number) {
+    paused.set(true);
+    const t = clamp(sourceSeconds, 0, length);
+    const out = toOutput(t);
+    // A deleted frame has no output timestamp. Switch to the original so
+    // users can still inspect a cut or restore content there.
+    if (rendered() && out === null) previewMode.set(false);
+    playhead.set(t);
+    video?.seek(rendered() && out !== null ? out : t);
+  }
+
+  // The timeline thumb tracks every movement; coalesce decoder seeks while
+  // dragging, then issue one precise seek at release. This never writes edits.
+  let lastSeek = -Infinity;
+  function scrub(t: number) {
+    const now = Date.now();
+    if (now - lastSeek >= 65 || now < lastSeek) {
+      lastSeek = now;
+      seek(t);
+    } else {
+      paused.set(true);
+      playhead.set(clamp(t, 0, length));
+    }
+  }
+
+  // Numeric timecodes are in the currently visible player's clock.
+  function nudge(delta: number) {
+    seek(rendered() ? toSource((position() ?? 0) + delta) : playhead() + delta);
+  }
+
+  function jump() {
+    const value = timeInput().trim().replace(",", ".");
+    const parts = value.split(":").map(Number);
+    const time = parts.reduce((acc, part) => acc * 60 + part, 0);
+    if (!/^(?:[0-9]+:){0,2}[0-9]+(?:[.][0-9]+)?$/.test(value) ||
+        parts.slice(1).some(n => n >= 60) || time > (rendered() ? duration() : length)) {
+      props.report("Enter seconds or hh:mm:ss.sss within the current video.");
+      return;
+    }
+    seek(rendered() ? toSource(time) : time);
+    timeInput.set("");
+  }
+
+  function mode(toDraft: boolean) {
+    if (awaitingRender) chosePlayerDuringRender = true;
+    paused.set(true);
+    previewMode.set(toDraft);
+    if (toDraft && position() === null) {
+      // Match forward seeking at a cut: take the next kept scene, or the
+      // draft endpoint for a removed tail. Do not rewind unrelated edits.
+      const next = segments().find(s => s.start > playhead());
+      playhead.set(next ? next.start : toSource(duration()));
+    }
+  }
+
+  function renderDraft() {
+    paused.set(true);
+    refreshingDraft = rendered();
+    chosePlayerDuringRender = false;
+    awaitingRender = true;
+    props.previewMedia?.();
+  }
+
+  function togglePlay() {
+    if (!src()) return;
+    if (paused()) {
+      const at = rendered() ? position() ?? 0 : playhead();
+      if (at >= (rendered() ? duration() : length) - 0.01) {
+        playhead.set(rendered() ? toSource(0) : 0);
+        video?.seek(0);
+      }
+    }
+    paused.set(!paused());
+  }
+
+  function commit(next: Project) {
+    if (busy()) { props.report("Wait until the current job finishes before editing."); return; }
+    try {
+      const valid = validateProject(next);
+      mode(false);
+      props.update(valid);
+    } catch (error) { props.report(String(error)); }
+  }
+
+  function historyStep(back: boolean) {
+    if (busy()) return;
+    const next = back ? history.undo() : history.redo();
+    batch(() => {
+      selectedZoom.set(-1); selectedCaption.set(-1); selectedMask.set(-1); typedBox.set(false);
+      hexInput.set(""); captionInput.set("");
+      commit(next);
+      refresh();
+    });
+  }
+
+  const appearance = (values: ProjectStyle) => commit({ ...project(), style: { ...style(), ...values } });
+  const setRange = (a: number, b: number) => {
+    batch(() => { start.set(clamp(a, 0, length)); end.set(clamp(b, 0, length)); });
+  };
+  function markIn() {
+    const t = playhead();
+    if (t < length) setRange(t, t < end() ? end() : length);
+  }
+  function markOut() {
+    const t = playhead();
+    if (t > 0) setRange(t > start() ? start() : 0, t);
+  }
+  function edit(kind: "cut" | "trim" | "speed" | "split", rate = 1) {
+    if (busy()) return;
+    try {
+      const p = project();
+      const next = kind === "trim" ? trim(p, start(), end()) :
+        kind === "cut" ? cut(p, start(), end()) : kind === "split" ? split(p, playhead()) :
+          setSpeed(p, start(), end(), rate);
+      commit(next);
+      if (kind === "split") {
+        const seg = next.segments.find(s => s.start === playhead());
+        if (seg) setRange(seg.start, seg.end);
+      } else if (kind === "cut" || kind === "trim") {
+        setRange(next.segments[0].start, next.segments[next.segments.length - 1].end);
+      }
+    } catch (error) { props.report(String(error)); }
+  }
+
+  function focusZoom(index: number, time?: number) {
+    const z = zooms()[index];
+    tab.set("Zoom");
+    mode(false);
+    selectedZoom.set(z ? index : -1);
+    if (z) setRange(z.start, z.end);
+    if (time != null || z) seek(time ?? (z.start + z.end) / 2);
+  }
+  function updateZoom(values: Partial<Zoom>) {
+    if (!zoom()) return;
+    const next = zooms().map((z, i) => i === selectedZoom() ? { ...z, ...values } : z);
+    commit({ ...project(), zooms: next });
+  }
+  function insertZoom() {
+    if (!hasSelectedMedia() || busy()) return;
+    // Earlier entries win when multiple zooms overlap. Manual focus therefore
+    // takes priority over an automatic zoom without destroying the latter.
+    commit({ ...project(), zooms: [{ ...selection(), x: 0.5, y: 0.5, scale: 1.75 }, ...zooms()] });
+    focusZoom(0);
+  }
+  function maskDefaults(k: MaskKind) {
+    kind.set(k);
+    maskColor.set(k === "highlight" ? MASK_DEFAULTS.highlight : MASK_DEFAULTS.solid);
+    strength.set(MASK_DEFAULTS.strength);
+  }
+  function selectMask(index: number, time?: number) {
+    tab.set("Mask");
+    mode(false);
+    const m = masks()[index];
+    selectedMask.set(m ? index : -1);
+    typedBox.set(false);
+    if (m) {
+      setRange(m.start, m.end);
+      maskValues.set(maskFields(m));
+      maskDefaults(m.kind);
+      strength.set(m.strength ?? MASK_DEFAULTS.strength);
+      if (m.color) maskColor.set(m.color);
+    } else {
+      maskValues.set(["25", "25", "50", "20"]);
+      maskDefaults("solid");
+    }
+    if (time != null || m) seek(time ?? m.start);
+  }
+  const formArea = computed((): Area | null => {
+    const m = mask();
+    // A displayed percentage may be rounded. Preserve every original bit
+    // when only changing color, blur intensity or category on a tracked box.
+    if (m && maskFields(m).every((value, i) => value === maskValues()[i])) {
+      return { x:m.x, y:m.y, width:m.width, height:m.height };
+    }
+    const fields = maskValues().map(v => v.trim().replace(",", "."));
+    if (!fields.every(v => /^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(v))) return null;
+    const [x, y, w, h] = fields.map(n => Math.round(Number(n) * 100));
+    if (w < 1 || h < 1 || x + w > 10000 || y + h > 10000) return null;
+    return { x:x/10000, y:y/10000, width:Math.min(1-x/10000,w/10000), height:Math.min(1-y/10000,h/10000) };
+  });
+  const motionDirty = computed(() => {
+    const m = mask(), area = formArea();
+    return !!m && (!area || area.x !== m.x || area.y !== m.y || area.width !== m.width ||
+      area.height !== m.height || start() !== m.start || end() !== m.end);
+  });
+  const dirtyMask = computed(() => {
+    const m = mask();
+    if (!m) return false;
+    const fallback = m.kind === "highlight" ? MASK_DEFAULTS.highlight : MASK_DEFAULTS.solid;
+    return motionDirty() || kind() !== m.kind ||
+      (m.kind !== "solid" && strength() !== (m.strength ?? MASK_DEFAULTS.strength)) ||
+      (m.kind !== "blur" && maskColor().toUpperCase() !== (m.color ?? fallback).toUpperCase());
+  });
+  // A typed box is not in the project until Add/Update. Never silently
+  // render an old redaction; a timeline selection alone is not a form edit.
+  const staged = computed(() => mask() ? dirtyMask() && (typedBox() ||
+    kind() !== mask()?.kind || strength() !== (mask()?.strength ?? MASK_DEFAULTS.strength)) : typedBox());
+  const motionBlocker = computed(() => {
+    const m = mask();
+    if (!m || !props.trackMask) return "Save a box on the source video first.";
+    if (dirtyMask()) return "Update the mask to apply your changes first.";
+    if (rendered()) return "Switch to Source and check alignment before tracking.";
+    if (!sourceURL() || mediaError()) return "Open a playable source video before tracking.";
+    if (m.end - m.start > MAX_TRACK_SECONDS) return "Shorten this mask to " + MAX_TRACK_SECONDS + " s or less.";
+    if (!m.tracking && nTracks() >= MAX_TRACKED_MASKS) return "Remove a motion path first. Limit: " + MAX_TRACKED_MASKS + ".";
+    if (!inSpan(m, playhead())) return "Move the playhead inside the selected mask.";
+    return "";
+  });
+  function startTracking() {
+    const m = mask();
+    if (!m || busy() || m.tracking || motionBlocker()) return;
+    // Pass the raw source timestamp, never an edited player's clock. The
+    // original box must match the actual reference frame chosen by the user.
+    paused.set(true);
+    props.trackMask(selectedMask(), playhead());
+  }
+  function clearTracking() {
+    const m = mask();
+    if (!m?.tracking || busy()) return;
+    const i = selectedMask(), t = playhead();
+    // A static box can be reseeded at the selected image; during a gap use
+    // the original geometry, never the full-frame fallback.
+    const area = maskPositionAt(m, t) ?? { x:m.x, y:m.y, width:m.width, height:m.height };
+    const next = updateMask(project(), i, { ...area, tracking:undefined });
+    commit(next);
+    selectMask(i, inSpan(m, t) ? t : m.start);
+  }
+  function reviewGap(onlySelected: boolean) {
+    const list = onlySelected ? maskGaps() : gaps();
+    if (!list.length) return;
+    const item = list.find(g => g.start > playhead()) ?? list[0];
+    selectMask(item.index, (item.start + item.end) / 2);
+  }
+
+  function saveMask(box: Area | null) {
+    if (busy() || !box || !hasSelectedMedia()) {
+      props.report("Choose a valid rectangle and a range containing video.");
+      return;
+    }
+    if (kind() !== "blur" && !/^#[0-9A-Fa-f]{6}$/.test(maskColor())) {
+      props.report("Use a six-digit mask color, e.g. #111827.");
+      return;
+    }
+    const entry: Mask = { ...selection(), ...box, kind:kind(), strength:strength(),
+      color: kind() === "blur" ? undefined : maskColor().toUpperCase() };
+    const i = mask() ? selectedMask() : masks().length;
+    try {
+      const next = mask() ? updateMask(project(), i, entry) : addMask(project(), entry);
+      commit(next);
+      const t = playhead();
+      selectMask(i, inSpan(entry, t) ? t : entry.start);
+    } catch (e) { props.report(String(e)); }
+  }
+  function deleteMask() {
+    if (!mask() || busy()) return;
+    commit(removeMask(project(), selectedMask()));
+    selectMask(-1);
+  }
+
+  function focusCaption(index: number, time?: number) {
+    const c = captions()[index];
+    tab.set("Text");
+    selectedCaption.set(c ? index : -1);
+    captionInput.set(c?.text || "");
+    if (c) setRange(c.start, c.end);
+    if (time != null || c) seek(time ?? c.start);
+  }
+  function saveCaption() {
+    const text = captionInput().trim();
+    if (!text || !hasSelectedMedia() || busy()) return;
+    const entry = { ...selection(), text };
+    const list = [...captions()];
+    if (caption()) list[selectedCaption()] = entry;
+    else list.push(entry);
+    list.sort((a, b) => a.start - b.start);
+    commit({ ...project(), captions: list });
+    focusCaption(list.indexOf(entry));
+  }
+  function useColor() {
+    const color = hexInput().trim();
+    if (/^#[a-f\d]{6}$/i.test(color)) {
+      appearance({ background: color.toUpperCase() });
+      hexInput.set("");
+    } else props.report("Enter a six-digit color such as #315670.");
+  }
+  function exportVideo(kind: "mp4" | "gif") {
+    paused.set(true);
+    props.exportMedia(kind);
+  }
+
+  const ratio = computed(() => {
+    const [w, h] = style().aspect.split(":").map(Number);
+    return w > 0 && h > 0 ? w / h : rawRatio();
+  });
+  const canvas = computed(() => fit(frame().width, frame().height, ratio()));
+  const sourceSize = computed(() => {
+    if (rendered()) return canvas();
+    const fraction = 1 - 2 * style().padding;
+    return fit(canvas().width * fraction, canvas().height * fraction, rawRatio());
+  });
+  const corner = () => rendered() ? 0 : Math.round(style().cornerRadius * Math.min(canvas().height, canvas().width) / 720);
+  const zoomEdit = () => tab() === "Zoom" && !!zoom() && !rendered();
+  // Typical transcripts contain hundreds of non-overlapping cues. Search
+  // them logarithmically without dropping support for overlaps in imported SRT.
+  const orderedCues = computed(() => captions().every((c,i,all) => !i || all[i-1].end <= c.start));
+  const captionAtTime = computed(() => {
+    if (rendered()) return "";
+    const t = playhead(), list = captions();
+    if (!orderedCues()) return list.find(c => c.start <= t && t < c.end)?.text ?? "";
+    let lo = 0, hi = list.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (list[mid].start <= t) lo = mid + 1; else hi = mid;
+    }
+    return lo && t < list[lo-1].end ? list[lo-1].text : "";
+  });
+
+  function hotkey(e: any) {
+    // Native text fields handle their own editing; NSH does not bubble typing.
+    if (e.modifiers?.platform || e.modifiers?.control) {
+      if (e.key.toLowerCase() === "z" && !e.repeat) historyStep(!e.modifiers.shift);
+      return;
+    }
+    if (e.modifiers?.alt) return;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      nudge((e.key === "ArrowLeft" ? -1 : 1) * (e.modifiers?.shift ? 1 : 1 / 30));
+    } else if (!e.repeat) {
+      switch (e.key.toLowerCase()) {
+        case "i": markIn(); break;
+        case "o": markOut(); break;
+        case "s": edit("split"); break;
+        case " ": togglePlay(); break;
+      }
+    }
+  }
+
+  return (
+    <View testID="editor" style={{ ...row, alignItems: "stretch", flex: 1, minHeight: 0, gap: 0, backgroundColor: C.page }}>
+      <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+        <View style={{ ...row, paddingHorizontal: 15, height: 47 }}>
+          <Action label="Source" id="source" selected={!rendered()} small run={() => mode(false)} />
+          <Action label="Draft" id="draft" disabled={!previewURL()} selected={rendered()} small run={() => mode(true)} />
+          <View style={{ flex: 1 }} />
+          <Input testID="timecode" accessibilityLabel="Go to time" autoCorrect={false} autoCapitalize="none"
+            placeholder="mm:ss.sss" selectTextOnFocus maxLength={15}
+            value={timeInput()} onChange={({ value }) => timeInput.set(value)} onSubmit={jump}
+            style={{ ...field, height: 27, width: 104, fontSize: 11, fontFamily: "monospace", paddingVertical: 3 }} />
+          <Action label="Go" id="jump" small disabled={!timeInput().trim()} run={jump} />
+          <View style={{ flex: 1 }} />
+          <Action label="Undo" id="undo" small disabled={!undoable() || busy()} run={() => historyStep(true)} />
+          <Action label="Redo" id="redo" small disabled={!redoable() || busy()} run={() => historyStep(false)} />
+          <Action id="render-preview" label={previewURL() ? "Refresh draft" : "Render preview"}
+            disabled={busy() || staged() || !props.previewMedia} run={renderDraft} />
+        </View>
+
+        {/* The raw player shows framing and caption guides. Only the rendered
+            video includes edits to timing, focus, pointer, camera and mix. */}
+        <View testID="stage" focusable onKeyDown={hotkey}
+          onLayout={({ bounds }) => frame.set({ width: Math.max(1, bounds.size.width - 32), height: Math.max(1, bounds.size.height - 8) })}
+          style={{ flex: 1, minHeight: 0, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+          <View style={{
+            ...canvas(), backgroundColor: rendered() ? "#000000" : style().background,
+            backgroundImage: !rendered() && style().backgroundGradient
+              ? "linear-gradient(160deg, " + style().background + " 0%, " + style().backgroundGradient + " 100%)" : "none",
+            alignItems: "center", justifyContent: "center", overflow: "hidden", borderRadius: 5,
+          }}>
+            <If when={!!src()} else={<Hint text="No local video source available." />}>
+              <View style={{ ...sourceSize(), borderRadius: corner(), overflow: "hidden", backgroundColor: "#07080a",
+                boxShadow: !rendered() && style().shadow ? "0 5px 14px #07080a55" : "none" }}>
+                <Video testID="player" ref={video} src={src()} paused={paused()} muted={muted()}
+                  progressUpdateInterval={50} style={{ flex: 1, objectFit: "contain" }}
+                  onLoad={(e) => {
+                    loaded.set(true);
+                    mediaError.set(false);
+                    if (!rendered() && e.size.width > 0 && e.size.height > 0) rawRatio.set(e.size.width / e.size.height);
+                    video?.seek(rendered() ? position() ?? 0 : playhead());
+                  }}
+                  onProgress={(e) => {
+                    if (!paused() && Number.isFinite(e.currentTime))
+                      playhead.set(rendered() ? toSource(e.currentTime) : clamp(e.currentTime, 0, length));
+                  }}
+                  onEnd={() => { paused.set(true); playhead.set(rendered() ? toSource(duration()) : length); }}
+                  onError={() => { mediaError.set(true); paused.set(true); }} />
+                <View testID="focus-canvas" focusable onPress={(e) => {
+                  if (zoomEdit()) updateZoom({
+                    x: rounded(clamp(e.position.x / sourceSize().width, 0, 1)),
+                    y: rounded(clamp(e.position.y / sourceSize().height, 0, 1)),
+                  });
+                  else togglePlay();
+                }} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, cursor: zoomEdit() ? "crosshair" : "pointer" }}>
+                  <If when={zoomEdit()}>
+                    <View style={{
+                      position: "absolute", pointerEvents: "none",
+                      left: pct(zoom()?.x ?? 0.5), top: pct(zoom()?.y ?? 0.5),
+                      marginLeft: -11, marginTop: -11, width: 22, height: 22,
+                      borderWidth: 2, borderColor: "#ffffff", borderRadius: 11,
+                      backgroundColor: "#ff7357be", alignItems: "center", justifyContent: "center",
+                    }}>
+                      <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: "#ffffff" }} />
+                    </View>
+                  </If>
+                </View>
+                <If when={!rendered() && style().borderWidth > 0}>
+                  <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0,
+                    borderRadius: corner(), borderWidth: Math.max(1, Math.round(style().borderWidth * Math.min(canvas().height, canvas().width) / 720)),
+                    borderColor: style().borderColor, pointerEvents: "none" }} />
+                </If>
+                <If when={!rendered() && maskTrack()}>
+                  <MaskOverlay editable={tab() === "Mask" && !busy() && !atLimit()} visible={activeMasks()}
+                    begin={() => paused.set(true)} finish={saveMask} />
+                </If>
+              </View>
+            </If>
+            <If when={!rendered() && activeMasks().some(item => item.lost)}>
+              <View testID="lost-screen" style={{ position:"absolute", backgroundColor:"#000000", borderRadius:6,
+                alignItems:"center", padding:9, pointerEvents:"none", maxWidth:"90%" }}>
+                <Text style={{ color:C.amber, fontSize:12, fontWeight:"600", textAlign:"center" }}>Tracking lost · screen hidden</Text>
+              </View>
+            </If>
+            <If when={!rendered() && !!captionAtTime()}>
+              <View style={{ position: "absolute", bottom: "7%", maxWidth: "88%", paddingHorizontal: 10, paddingVertical: 6,
+                borderRadius: 5, backgroundColor: "#0b0c10dc", pointerEvents: "none" }}>
+                <Text style={{ textAlign: "center", color: "#ffffff", fontSize: 14, fontWeight: "600", numberOfLines: 3 }}>{captionAtTime()}</Text>
+              </View>
+            </If>
+            <If when={mediaError()}>
+              <View style={{ position: "absolute", padding: 12, backgroundColor: C.field, borderRadius: 8, maxWidth: "84%" }}>
+                <Hint text="This video could not play. Try a new preview or export an MP4." />
+              </View>
+            </If>
+          </View>
+        </View>
+
+        <View style={{ ...row, paddingHorizontal: 16, height: 53 }}>
+          <Action id="back" hint="Back one second" label="−1 s" run={() => nudge(-1)} small />
+          <Action id="play" label={paused() ? "Play" : "Pause"} disabled={!src() || mediaError()} run={togglePlay} />
+          <Action id="forward" hint="Forward one second" label="+1 s" run={() => nudge(1)} small />
+          <Text style={{ ...mono, color: C.label, marginLeft: 6 }}>
+            {clock(rendered() ? position() ?? 0 : playhead()) + " / " + clock(rendered() ? duration() : length)}
+          </Text>
+          <View style={{ flex: 1 }} />
+          <Text style={{ color: !rendered() && masks().length ? C.warm : C.quiet, fontSize: 11 }}>
+            {rendered() ? "Rendered draft" : masks().length ? "Source · mask guides only" : "Source · frame guide"}
+          </Text>
+          <Action id="mute-player" label={muted() ? "Unmute" : "Mute"} selected={muted()} run={() => muted.set(!muted())} small />
+        </View>
+
+        <View testID="timeline" style={{ paddingHorizontal: 15, paddingVertical: 12, gap: 8, backgroundColor: C.panel, borderTopWidth: 1, borderColor: C.line }}>
+          <View style={{ ...row, gap: 7 }}>
+            <Action label="In" id="mark-in" small run={markIn} disabled={playhead() >= length} />
+            <Action label="Out" id="mark-out" small run={markOut} disabled={playhead() <= 0} />
+            <Text style={{ ...mono, color: C.warm }}>{describe(start(), end())}</Text>
+            <Action label="All" id="select-all" small tone="quiet" run={() => setRange(0, length)} />
+            <View style={{ flex: 1 }} />
+            <Action label="Split" id="split" small disabled={busy() || !project().segments.some(s => playhead() > s.start && playhead() < s.end)}
+              run={() => edit("split")} />
+            <Action label="Trim" id="trim" small disabled={busy() || !hasSelectedMedia()} run={() => edit("trim")} />
+            <Action label="Cut" id="cut" small tone="danger" disabled={busy() || !hasSelectedMedia() ||
+              !project().segments.some(s => s.start < start() || s.end > end())} run={() => edit("cut")} />
+          </View>
+          <View style={{ ...row, alignItems: "stretch", gap: 10 }}>
+            <View style={{ width: 48, gap: 4 }}>
+              <Text style={{ ...mono, height: 16 }}>TIME</Text>
+              <Text style={{ ...mono, height: 24, lineHeight: 24, color: C.blue }}>Video</Text>
+              <Text style={{ ...mono, height: 24, lineHeight: 24, color: C.lavender }}>Zoom</Text>
+              <Text style={{ ...mono, height: 24, lineHeight: 24, color: C.amber }}>Text</Text>
+              <If when={maskTrack()}><Text style={{ ...mono, height: 24, lineHeight: 24, color: "#71dfbe" }}>Mask</Text></If>
+            </View>
+            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+              <View style={{ ...row, height: 16, justifyContent: "space-between" }}>
+                <Each of={markers}>{(fraction) =>
+                  <Text style={{ ...mono, fontSize: 10 }}>{clock(length * fraction(), length < 8)}</Text>
+                }</Each>
+              </View>
+              <Lane id="clips" clips={project().segments} selected={picked()} length={length} tint={C.blue}
+                seek={(t, index) => {
+                  seek(t);
+                  const s = project().segments[index];
+                  if (s && project().segments.length > 1) setRange(s.start, s.end);
+                }} />
+              <Lane id="zooms" clips={zooms()} selected={selectedZoom()} length={length} tint={C.lavender}
+                seek={(t, i) => focusZoom(i, t)} />
+              <Lane id="captions" clips={captions()} selected={selectedCaption()} length={length} tint={C.amber}
+                seek={(t, i) => focusCaption(i, t)} />
+              <If when={maskTrack()}>
+                <Lane id="masks" clips={masks()} selected={selectedMask()} length={length} tint="#71dfbe"
+                  seek={(t, i) => selectMask(i, t)} />
+              </If>
+              <View style={{ position: "absolute", top: 17, bottom: 0, left: pct(start() / length), width: pct((end() - start()) / length),
+                pointerEvents: "none", backgroundColor: "#ff735710", borderLeftWidth: 1, borderRightWidth: 1, borderColor: "#ff7357ad" }} />
+              <View style={{ position: "absolute", top: 14, bottom: 0, left: pct(playhead() / length),
+                marginLeft: -1, width: 2, backgroundColor: "#ffffff", pointerEvents: "none" }}>
+                <View style={{ marginLeft: -3, width: 8, height: 7, borderRadius: 2, backgroundColor: "#ffffff" }} />
+              </View>
+            </View>
+          </View>
+          <View style={{ ...row, gap: 10 }}>
+            <Text style={{ ...mono, width: 48 }}>Seek</Text>
+            <Slider {...track} testID="scrubber" accessibilityLabel="Source playhead"
+              value={playhead()} min={0} max={length} step={0} onChange={(e) => {
+                if (typeof e.value === "number") scrub(e.value);
+              }} onChangeEnd={(e) => { if (typeof e.value === "number") seek(e.value); }} />
+          </View>
+          <View style={{ ...row, gap: 10 }}>
+            <Text style={{ ...mono, width: 48 }}>Range</Text>
+            <Slider {...track} testID="range" startAccessibilityLabel="In point" accessibilityLabel="Out point"
+              value={[start(), end()]} min={0} max={length} step={0} onChange={({ value }) => {
+                if (Array.isArray(value)) setRange(value[0], value[1]);
+              }} />
+          </View>
+          <View style={{ ...row, gap: 5 }}>
+            <Text style={{ ...mono, width: 53 }}>Speed</Text>
+            <Each of={speeds}>{(rate) => <Action id={"speed-" + rate()} small label={rate() + "×"} selected={actualRate() === rate()}
+              disabled={busy() || !hasSelectedMedia()} run={() => edit("speed", rate())} />}</Each>
+            <View style={{ flex: 1 }} />
+            <Text style={{ ...mono, color: C.label }}>{"Export  " + clock(duration())}</Text>
+          </View>
+        </View>
+      </View>
+
+      <View testID="inspector" style={{ width: 292, backgroundColor: C.panel, borderLeftWidth: 1, borderColor: C.line }}>
+        <View style={{ ...row, paddingHorizontal: 12, height: 49, gap: 3 }}>
+          <Each of={tabs}>{(name) => (
+            <Action id={"tab-" + name()} label={name()} selected={tab() === name()} grow tone="quiet" small
+              run={() => { tab.set(name()); if (name() === "Mask") mode(false); }} />
+          )}</Each>
+        </View>
+        <Rule />
+        <Scroll testID="inspector-scroll" style={{ flex: 1 }} contentStyle={{ padding: 16, gap: 18 }}>
+          <If when={tab() === "Frame"}>
+            <Section title="Canvas" note={style().aspect}>
+              <View style={{ ...row, flexWrap: "wrap" }}>
+                <Each of={aspects}>{(ratio) => (
+                  <View style={{ width: 81 }}>
+                    <Action id={"aspect-" + ratio()} label={ratio() === "source" ? "Original" : ratio()}
+                      selected={style().aspect === ratio()} run={() => appearance({ aspect: ratio() })} />
+                  </View>
+                )}</Each>
+              </View>
+            </Section>
+            <Rule />
+            <Section title="Background">
+              <View style={{ ...row, justifyContent: "space-between" }}>
+                <Each of={swatches}>{(color) => (
+                  <View role="button" testID={"swatch-" + color().slice(1)} accessibilityLabel={"Use " + color()}
+                    focusVisibleStyle={ring} hoverStyle={{ opacity: 0.78 }} onPress={() => {
+                      appearance({ background: color() }); hexInput.set("");
+                    }} style={{
+                      cursor: "pointer", width: 36, height: 32, borderRadius: 8, backgroundColor: color(),
+                      borderColor: style().background.toUpperCase() === color() ? C.label : C.mid,
+                      borderWidth: style().background.toUpperCase() === color() ? 2 : 1,
+                    }} />
+                )}</Each>
+              </View>
+              <View style={row}>
+                <Input testID="hex" style={{ ...field, flex: 1 }} placeholder={style().background}
+                  autoCorrect={false} autoCapitalize="none" maxLength={7} value={hexInput()}
+                  onChange={({ value }) => hexInput.set(value)} onSubmit={useColor} />
+                <Action label="Apply" id="set-hex" run={useColor} disabled={!hexInput().trim()} />
+              </View>
+              <Adjust label="Padding" id="padding" value={style().padding} min={0} max={0.35} step={0.01}
+                format="pct" change={(padding) => appearance({ padding })} />
+              <Adjust label="Corners" id="corners" value={style().cornerRadius} min={0} max={96} step={2}
+                format="px" change={(cornerRadius) => appearance({ cornerRadius })} />
+            </Section>
+            <Rule />
+            <Section title="Finish">
+              <Toggle id="shadow" label="Drop shadow" on={style().shadow} change={(shadow) => appearance({shadow})} />
+              <Toggle id="gradient" label="Two-color gradient" on={!!style().backgroundGradient}
+                change={(on) => appearance({backgroundGradient:on ? "#6357A9" : null})} />
+              <If when={!!style().backgroundGradient}>
+                <ColorField id="gradient-color" label="Second color" value={style().backgroundGradient || "#6357A9"}
+                  apply={(backgroundGradient) => appearance({backgroundGradient})} />
+              </If>
+              <Adjust id="frame-border" label="Border" value={style().borderWidth} min={0} max={64} step={1}
+                format="px" change={(borderWidth) => appearance({borderWidth})} />
+              <If when={style().borderWidth > 0}>
+                <ColorField id="border-color" label="Border color" value={style().borderColor} apply={(borderColor) => appearance({borderColor})} />
+              </If>
+              <View style={row}>
+                <Each of={filters}>{(f) =>
+                  <Action id={"filter-" + f()} label={f() === "none" ? "Natural" : f() === "mono" ? "Mono" : "Warm"}
+                    selected={style().effect === f()} grow small run={() => appearance({effect:f()})} />
+                }</Each>
+              </View>
+              <Hint text="Render a draft to check the color filter and exact border size." />
+            </Section>
+            <Rule />
+            <Section title="Pointer">
+              <If when={!!project().events} else={<Hint text="This video has no pointer track." />}>
+                <Toggle id="cursor" label="Show cursor" on={style().showCursor} change={(showCursor) => appearance({ showCursor })} />
+                <Toggle id="clicks" label="Click highlights" on={style().showClicks} change={(showClicks) => appearance({ showClicks })} />
+                <If when={style().showClicks}>
+                  <ColorField id="click-color" label="Click accent" value={style().clickColor} apply={(clickColor) => appearance({clickColor})} />
+                </If>
+                <Adjust label="Cursor size" id="cursor-size" value={style().cursorScale} min={0.25} max={4} step={0.25}
+                  change={(cursorScale) => appearance({ cursorScale })} />
+                <Adjust label="Smoothing" id="smoothing" value={style().cursorSmoothing} min={0} max={1} step={0.05}
+                  format="pct" change={(cursorSmoothing) => appearance({ cursorSmoothing })} />
+              </If>
+            </Section>
+            <Hint text="Render a draft to preview cuts, speed, zooms, pointer effects, camera and audio together." />
+          </If>
+
+          <If when={tab() === "Zoom"}>
+            <Section title="Focus" note={zooms().length + (zooms().length === 1 ? " zoom" : " zooms")}>
+              <Hint text="Drag the Range handles to mark a moment. Add a zoom, then click the source video to place its focus." />
+              <Action id="add-zoom" label="Add zoom to range" disabled={!hasSelectedMedia() || busy()} run={insertZoom} />
+              <View style={row}>
+                <Action id="auto-zoom" label="Auto from clicks" grow
+                  disabled={!props.regenerateZooms || !project().events || busy()}
+                  run={() => { paused.set(true); selectedZoom.set(-1); props.regenerateZooms(); }} />
+                <Action id="clear-zooms" label="Clear all" tone="danger"
+                  disabled={!zooms().length || busy()} run={() => { commit({ ...project(), zooms: [] }); selectedZoom.set(-1); }} />
+              </View>
+              <Hint text="Auto replaces all zooms. Undo restores your previous edits." />
+            </Section>
+            <If when={zooms().length > 0}>
+              <Rule />
+              <View style={row}>
+                <Action id="prev-zoom" label="Previous" small disabled={selectedZoom() <= 0}
+                  run={() => focusZoom(selectedZoom() - 1)} />
+                <View style={{ flex: 1, alignItems: "center" }}>
+                  <Text style={mono}>{zoom() ? (selectedZoom() + 1) + " / " + zooms().length : "Choose zoom"}</Text>
+                </View>
+                <Action id="next-zoom" label={zoom() ? "Next" : "First"} small
+                  disabled={!!zoom() && selectedZoom() >= zooms().length - 1} run={() => focusZoom(zoom() ? selectedZoom() + 1 : 0)} />
+              </View>
+              <If when={!!zoom()} else={<Hint text="Select a purple clip on the Zoom track or choose First above." />}>
+                <Section title="Selected zoom" note={describe(zoom()?.start ?? 0, zoom()?.end ?? 0)}>
+                  <Adjust label="Magnification" id="zoom-scale" value={zoom()?.scale ?? 1.75} min={1} max={8} step={0.25}
+                    change={(scale) => updateZoom({ scale })} />
+                  <Adjust label="Horizontal focus" id="zoom-x" value={zoom()?.x ?? 0.5} min={0} max={1} step={0.01}
+                    format="pct" change={(x) => updateZoom({ x })} />
+                  <Adjust label="Vertical focus" id="zoom-y" value={zoom()?.y ?? 0.5} min={0} max={1} step={0.01}
+                    format="pct" change={(y) => updateZoom({ y })} />
+                  <View style={row}>
+                    <Action id="zoom-range" grow label="Use current range" disabled={!hasSelectedMedia() || busy()}
+                      run={() => updateZoom(selection())} />
+                    <Action id="remove-zoom" label="Delete" tone="danger" disabled={busy()}
+                      run={() => { commit({ ...project(), zooms: zooms().filter((_, i) => i !== selectedZoom()) }); selectedZoom.set(-1); }} />
+                  </View>
+                </Section>
+              </If>
+            </If>
+          </If>
+
+          <If when={tab() === "Mask"}>
+            <View style={{ gap:10 }}>
+              <View style={{...row, padding:3, gap:4, borderRadius:10, backgroundColor:C.field}}>
+                <Action id="mask-highlight" label="Highlight" selected={!sensitive()} grow
+                  run={() => { if (sensitive()) maskDefaults("highlight"); }} />
+                <Action id="mask-sensitive" label="Sensitive" selected={sensitive()} grow
+                  run={() => { if (!sensitive()) maskDefaults("solid"); }} />
+              </View>
+              <If when={sensitive()} else={<Hint text="Outline a detail without obscuring it." />}>
+                <View style={row}>
+                  <Action id="mask-solid" label="Solid" selected={kind() === "solid"} small grow
+                    run={() => { if (kind() !== "solid") maskDefaults("solid"); }} />
+                  <Action id="mask-blur" label="Blur" selected={kind() === "blur"} small grow
+                    run={() => { if (kind() !== "blur") maskDefaults("blur"); }} />
+                </View>
+                <If when={kind() === "blur"} else={<Hint text="Opaque cover for sensitive details. Verify the export before sharing." />}>
+                  <Text testID="blur-warning" style={{color:C.amber, fontSize:12, lineHeight:16}}>
+                    Blur is not reliable redaction. Use Solid for private information.
+                  </Text>
+                </If>
+              </If>
+              <If when={kind() !== "solid"}>
+                <Adjust id="mask-strength" label={kind() === "blur" ? "Blur intensity" : "Line weight"} value={strength()}
+                  min={0} max={1} step={0.05} format="pct" change={(v) => strength.set(v)} />
+              </If>
+              <View style={{ ...row, justifyContent:"space-between" }}>
+                <Text style={{fontSize:12,fontWeight:"600",color:C.label}}>{mask() ? "Edit mask" : "New mask"}</Text>
+                <Text style={{...mono,fontSize:10}}>{describe(start(),end())}</Text>
+              </View>
+              <If when={!rendered()} else={<Action id="mask-source" label="Switch to source to edit" run={() => mode(false)} />}>
+                <Hint text={tracked() ? "Reshaping the box or changing its timing clears the motion path." :
+                  mask() ? "Drag on the source to reshape. Release to save." : "Set a range, then drag on the source. Release to save."} />
+              </If>
+              <View style={row}>
+                <Each of={coordinates}>{(name, i) =>
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text style={{ color:C.quiet, fontSize:11 }}>{name()}</Text>
+                    <Input testID={"mask-field-" + i()} selectTextOnFocus autoCorrect={false} maxLength={6}
+                      accessibilityLabel={name()} value={maskValues()[i()]} style={{ ...field, height:30, paddingHorizontal:5, paddingVertical:3, fontSize:12 }}
+                      onChange={({value}) => { typedBox.set(true); maskValues.set(maskValues().map((v,j) => j===i() ? value : v)); }} />
+                  </View>
+                }</Each>
+              </View>
+              <If when={atLimit()}><Hint text={"Limit: " + MAX_MASKS + " masks. Select one to edit or remove it."} /></If>
+              <If when={!formArea()}><Hint text="Use positive sizes and keep the rectangle within 100%." /></If>
+              <If when={kind() !== "blur"}>
+                <View style={row}>
+                  <Text style={{ flex:1, color:C.label, fontSize:12 }}>{kind() === "solid" ? "Fill color" : "Line color"}</Text>
+                  <View style={{ width:22, height:22, backgroundColor:/^#[a-f0-9]{6}$/i.test(maskColor()) ? maskColor() : C.mid, borderRadius:5 }} />
+                  <Input testID="mask-color" accessibilityLabel="Mask color" autoCorrect={false} autoCapitalize="none" selectTextOnFocus maxLength={7}
+                    style={{ ...field, width:96, fontFamily:"monospace", height:30 }} value={maskColor()}
+                    onChange={({value}) => { typedBox.set(true); maskColor.set(value); }} />
+                </View>
+              </If>
+              <View style={row}>
+                <Action id="save-mask" label={mask() ? "Update mask" : "Add mask"} grow tone="primary"
+                  disabled={!formArea() || busy() || atLimit() || !hasSelectedMedia()} run={() => saveMask(formArea())} />
+                <If when={!!mask()}>
+                  <Action id="new-mask" label="New" disabled={busy()} run={() => selectMask(-1)} />
+                  <Action id="remove-mask" label="Delete" tone="danger" disabled={busy()} run={deleteMask} />
+                </If>
+              </View>
+              <If when={!!mask() && (!!props.trackMask || tracked())}>
+                <Rule />
+                <View style={{...row,justifyContent:"space-between"}}>
+                  <Text style={{fontSize:12,color:C.label,fontWeight:"700"}}>Motion tracking</Text>
+                  <Text style={mono}>{tracked() ? "Path saved" : "Local"}</Text>
+                </View>
+                <If when={!!failed()}>
+                  <Text testID="tracking-error" style={{color:C.warm,fontSize:12,lineHeight:16}}>
+                    {"Tracking failed. " + (job()?.message || "Check the box and retry.") + " Review the export."}
+                  </Text>
+                </If>
+                <If when={!!tracked()} else={
+                  <View style={{gap:8}}>
+                    <View style={row}>
+                      <Action id="track-mask" label={tracking() && forSelection() ? "Tracking…" : "Track motion"} grow
+                        disabled={busy() || !!motionBlocker()} run={startTracking} />
+                      <Action id="mask-start" label="Go to start" small disabled={busy()} run={() => { mode(false); seek(mask()?.start ?? 0); }} />
+                    </View>
+                    <If when={!!motionBlocker()} else={
+                      <Hint text={tracking() && forSelection() ? "Following visible details locally…" :
+                        (!loaded() ? "Wait for the picture. " : "") + "Align the box at " + clock(playhead()) +
+                        ". Follow visible content as it scrolls or a window moves."} />
+                    }>
+                      <Hint text={motionBlocker()} />
+                    </If>
+                  </View>
+                }>
+                  <View style={row}>
+                    <Action id="review-motion" label="Render draft" grow
+                      disabled={busy() || !props.previewMedia || dirtyMask()} run={renderDraft} />
+                    <Action id="clear-tracking" label="Clear path" small tone="danger"
+                      disabled={busy() || dirtyMask()} run={clearTracking} />
+                  </View>
+                  <If when={!!dirtyMask()}><Hint text="Update the mask to apply your changes." /></If>
+                  <If when={maskGaps().length > 0} else={<Hint text="Review the rendered draft for drift, especially after scrolling or window changes." />}>
+                    <Text testID="mask-gaps" style={{color:C.amber,fontSize:12,lineHeight:16}}>
+                      {maskGaps().length + (maskGaps().length === 1 ? " tracking gap. " : " tracking gaps. ") +
+                        (mask()?.kind === "highlight" ? "The highlight disappears there." : "The entire screen layer is hidden there.")}
+                    </Text>
+                    <Action id="mask-review-gap" label="Inspect next gap" small disabled={busy()} run={() => reviewGap(true)} />
+                  </If>
+                </If>
+                <Hint text={sensitive() ? "On lost tracking the full screen layer is hidden, not camera, audio or captions." :
+                  "Highlights vanish when the target is lost. They do not conceal details."} />
+              </If>
+              <If when={masks().length > 0}>
+                <View style={row}>
+                  <Action id="prev-mask" label="Previous" small disabled={selectedMask() <= 0 || busy()} run={() => selectMask(selectedMask()-1)} />
+                  <View style={{ flex:1, alignItems:"center" }}>
+                    <Text style={mono}>{mask() ? (selectedMask()+1) + " / " + masks().length : masks().length + " total"}</Text>
+                  </View>
+                  <Action id="next-mask" label={mask() ? "Next" : "First"} small
+                    disabled={busy() || (!!mask() && selectedMask() >= masks().length - 1)} run={() => selectMask(mask() ? selectedMask()+1 : 0)} />
+                </View>
+              </If>
+              <Hint text="Use Add or Update after typing. Source shows guides only. Check the entire export; the original is unchanged." />
+            </View>
+          </If>
+
+          <If when={tab() === "Mix"}>
+            <Section title="Camera" note={project().camera ? "Picture in picture" : "No camera"}>
+              <If when={!!project().camera} else={<Hint text="Enable a camera before recording to add a presenter here." />}>
+                <Toggle id="camera-visible" label="Show camera" on={style().showCamera} change={(showCamera) => appearance({ showCamera })} />
+                <Toggle id="mirror" label="Mirror camera" on={style().mirrorCamera} change={(mirrorCamera) => appearance({ mirrorCamera })} />
+                <Adjust label="Camera size" id="camera-size" value={style().cameraScale} min={0.05} max={1} step={0.01}
+                  format="pct" change={(cameraScale) => appearance({ cameraScale })} />
+                <View style={{ ...row, flexWrap: "wrap" }}>
+                  <Each of={corners}>{(corner) => (
+                    <View style={{ width: 124 }}>
+                      <Action id={"cam-" + corner()} label={corner().replace("-", " ")} selected={style().cameraPosition === corner()}
+                        run={() => appearance({ cameraPosition: corner() })} />
+                    </View>
+                  )}</Each>
+                </View>
+              </If>
+            </Section>
+            <Rule />
+            <Section title="Audio mix">
+              <Adjust id="system" label="System audio" value={style().systemVolume}
+                min={0} max={2} step={0.05} format="pct" change={(systemVolume) => appearance({ systemVolume })} />
+              <If when={!!project().mic} else={<Hint text="No separate microphone track was recorded." />}>
+                <Adjust id="mic" label="Microphone" value={style().micVolume}
+                  min={0} max={2} step={0.05} format="pct" change={(micVolume) => appearance({ micVolume })} />
+              </If>
+              <If when={!!project().mic}>
+                <Toggle id="denoise-mic" label="Reduce microphone noise" on={style().micNoiseReduction}
+                  change={(micNoiseReduction) => appearance({micNoiseReduction})} />
+              </If>
+              <Toggle id="normalize-audio" label="Normalize audio" on={style().normalizeAudio}
+                change={(normalizeAudio) => appearance({normalizeAudio})} />
+              <Hint text="These levels affect recorded tracks in the rendered draft and MP4. GIFs have no audio." />
+            </Section>
+          </If>
+
+            <If when={tab() === "Mix" && !!project().camera}>
+              <Rule />
+              <Section title="Camera finish">
+                <View style={row}>
+                  <Each of={shapes}>{(shape) =>
+                    <Action id={"camera-" + shape()} label={shape() === "circle" ? "Circle" : shape() === "rounded" ? "Rounded" : "Square"}
+                      small grow selected={style().cameraShape === shape()} run={() => appearance({cameraShape:shape()})} />
+                  }</Each>
+                </View>
+                <Adjust id="camera-border" label="Camera border" value={style().cameraBorderWidth} min={0} max={32} step={1}
+                  format="px" change={(cameraBorderWidth) => appearance({cameraBorderWidth})} />
+                <If when={style().cameraBorderWidth > 0}>
+                  <ColorField id="camera-color" label="Border color" value={style().cameraBorderColor}
+                    apply={(cameraBorderColor) => appearance({cameraBorderColor})} />
+                </If>
+                <If when={!!project().events}>
+                  <Toggle id="camera-avoid" label="Move away from clicks" on={style().cameraAvoidClicks}
+                    change={(cameraAvoidClicks) => appearance({cameraAvoidClicks})} />
+                </If>
+              </Section>
+            </If>
+
+          <If when={tab() === "Text"}>
+            <Section title="Captions" note={captions().length + (captions().length === 1 ? " cue" : " cues")}>
+              <If when={!!props.transcribe && !!props.canTranscribe?.() && !captions().length}>
+                <Action id="transcribe" label="Transcribe locally" disabled={busy() || !project().mic}
+                  run={() => { paused.set(true); props.transcribe(); }} />
+              </If>
+              <If when={captions().length > 0}>
+                <View style={row}>
+                  <Action id="prev-caption" label="Previous" small disabled={selectedCaption() <= 0} run={() => focusCaption(selectedCaption() - 1)} />
+                  <View style={{ flex: 1, alignItems: "center" }}>
+                    <Text style={mono}>{caption() ? (selectedCaption() + 1) + " / " + captions().length : "New cue"}</Text>
+                  </View>
+                  <Action id="next-caption" label={caption() ? "Next" : "First"} small
+                    disabled={!!caption() && selectedCaption() >= captions().length - 1}
+                    run={() => focusCaption(caption() ? selectedCaption() + 1 : 0)} />
+                </View>
+              </If>
+              <Hint text={"Source range: " + describe(start(), end())} />
+              <Input testID="caption-input" accessibilityLabel="Caption text" multiline
+                style={{ ...field, height: 72 }} value={captionInput()} placeholder="Write a caption for this range"
+                onChange={({ value }) => captionInput.set(value)} />
+              <View style={row}>
+                <Action id="save-caption" grow label={caption() ? "Update cue" : "Add cue"} disabled={busy() || !hasSelectedMedia() || !captionInput().trim()}
+                  run={saveCaption} />
+                <If when={!!caption()}>
+                  <Action id="new-caption" label="New" run={() => focusCaption(-1)} />
+                  <Action id="remove-caption" label="Delete" tone="danger" disabled={busy()}
+                    run={() => { commit({ ...project(), captions: captions().filter((_, i) => i !== selectedCaption()) }); focusCaption(-1); }} />
+                </If>
+              </View>
+              <Hint text="Set In and Out on the source, then add or update a cue. Click a gold clip to edit it." />
+            </Section>
+            <If when={!!props.importSRT || !!props.exportSRT}>
+              <Rule />
+              <Section title="Subtitles">
+                <View style={row}>
+                  <Action id="paste-srt" label={editingSrt() ? "Close" : "Paste SRT"} grow disabled={!props.importSRT}
+                    run={() => editingSrt.set(!editingSrt())} />
+                  <Action id="export-srt" label="Export SRT" grow disabled={!props.exportSRT || !captions().length || busy()}
+                    run={() => props.exportSRT()} />
+                </View>
+                <If when={editingSrt()}>
+                  <Input testID="srt-input" style={{ ...field, fontFamily: "monospace", fontSize: 11, height: 90 }}
+                    accessibilityLabel="SRT contents" placeholder="Paste SRT in source time" multiline autoCorrect={false}
+                    value={srt()} onChange={({ value }) => srt.set(value)} />
+                  <Action id="import-srt" label="Import from text" disabled={!srt().trim() || busy()} run={() => {
+                    focusCaption(-1); props.importSRT(srt());
+                  }} />
+                </If>
+                <Hint text="Import uses original timestamps. Export applies cuts and speed changes." />
+              </Section>
+            </If>
+          </If>
+        </Scroll>
+        <Rule />
+        <If when={staged()}>
+          <View style={{...row,paddingHorizontal:14,paddingTop:8}}>
+            <Text style={{flex:1,fontSize:11,color:C.amber}}>Apply edits in Mask first</Text>
+            <Action id="discard-mask" label="Discard" small disabled={busy()} run={() => selectMask(selectedMask(),playhead())} />
+          </View>
+        </If>
+        <If when={gaps().length > 0}>
+          <View style={{...row, paddingHorizontal:14, paddingTop:8}}>
+            <Text style={{flex:1, fontSize:11, color:C.amber}}>
+              {gaps().length + (gaps().length === 1 ? " tracking gap" : " tracking gaps")}
+            </Text>
+            <Action id="review-gap" label="Review" small disabled={busy()} run={() => reviewGap(false)} />
+          </View>
+        </If>
+        <View style={{ ...row, padding: 14 }}>
+          <Action id="export-mp4" tone="primary" label="Export MP4" grow disabled={busy() || staged()} run={() => exportVideo("mp4")} />
+          <Action id="export-gif" label="GIF" disabled={busy() || staged()} run={() => exportVideo("gif")} />
+        </View>
+      </View>
+    </View>
+  );
+}

@@ -1,0 +1,666 @@
+#!/usr/bin/env python3
+"""Stillframe: local, non-destructive render to MP4 or GIF using FFmpeg 7+."""
+import argparse
+from fractions import Fraction
+import json
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+import art
+import visuals
+import tracked
+import av_enhance
+import draft_seek
+from motion import (Cut, Motion, Zoom, cursor_tracks, number as fmt,
+                    path_expression, source_runs, tree)
+
+
+def binary(name):
+    explicit = os.environ.get("STILLFRAME_" + name.upper())
+    if explicit:
+        path = shutil.which(explicit)
+        if not path:
+            raise ValueError("Cannot find configured " + name)
+        return str(Path(path).absolute())
+    for prefix in ("/opt/homebrew", "/usr/local"):
+        exe = Path(prefix) / "opt" / "ffmpeg-full" / "bin" / name
+        if exe.is_file():
+            return str(exe)
+    exe = shutil.which(name)
+    if not exe:
+        raise ValueError(f"{name} not found. Install FFmpeg 7+ (on macOS: brew install ffmpeg-full).")
+    return str(Path(exe).absolute())
+
+
+def probe(path):
+    args = [binary("ffprobe"), "-v", "error", "-protocol_whitelist", "file",
+            "-show_entries", "stream=codec_type,codec_name,width,height,avg_frame_rate,start_time,nb_frames,start_pts,duration_ts,time_base,sample_rate:stream_tags=rotate:stream_side_data=side_data_type,displaymatrix,rotation:format=duration",
+            "-of", "json", str(path)]
+    proc = subprocess.run(args, capture_output=True, timeout=45)
+    if proc.returncode:
+        raise ValueError("Cannot read " + path.name + ": " + proc.stderr.decode(errors="replace")[-500:])
+    meta = json.loads(proc.stdout)
+    streams = {}
+    for stream in meta.get("streams", []):
+        streams.setdefault(stream["codec_type"], stream)
+    return streams, meta.get("format", {}).get("duration")
+
+
+def draft_decoder_threads(source, *, preview_draft, has_masks):
+    """Bound screen decoder memory on the measured class of high-rate drafts."""
+    if (not preview_draft or has_masks or
+            os.environ.get("STILLFRAME_LIMIT_DRAFT_DECODER", "1") != "1" or
+            source.get("codec_name") != "h264"):
+        return 0
+    try:
+        if (source["width"] * source["height"] >= 3840 * 2160 and
+                Fraction(source["avg_frame_rate"]) >= 50 and mask_source_upright(source)):
+            return 4
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        pass
+    return 0
+
+
+def fast_draft_audio_valid(stream, expected_duration):
+    """Verify the presented AAC interval, independent of the video/container duration."""
+    try:
+        if stream["codec_name"] != "aac" or int(stream["sample_rate"]) != 48000:
+            return False
+        step = Fraction(stream["time_base"])
+        start = int(stream["start_pts"]) * step
+        actual = int(stream["duration_ts"]) * step
+        # AAC packets can span 1024 samples; an MP4 edit list can round that
+        # presentation boundary by a further millisecond.
+        return (0 < step <= 1 and abs(start) <= Fraction(1,1000) and actual > 0 and
+                abs(actual-expected_duration) <= Fraction(25,1000))
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        return False
+
+
+def mask_source_upright(stream):
+    """Only allow transforms that preserve the stored mask coordinate system.
+
+    FFmpeg may autorotate video before filters but reports coded dimensions.
+    Reject ambiguous transforms before creating an edited output.
+    """
+    legacy = stream.get("tags", {}).get("rotate")
+    if legacy is not None:
+        try:
+            if not math.isfinite(float(legacy)) or float(legacy) % 360 != 0:
+                return False
+        except (TypeError, ValueError):
+            return False
+    for info in stream.get("side_data_list", []):
+        if info.get("side_data_type") != "Display Matrix":
+            continue
+        text = info.get("displaymatrix")
+        if not isinstance(text, str):
+            return False
+        try:
+            entries = [int(n) for row in text.strip().splitlines() for n in row.split(":",1)[1].split()]
+        except (IndexError, ValueError):
+            return False
+        if entries != [65536, 0, 0, 0, 65536, 0, 0, 0, 1073741824]:
+            return False
+    return True
+
+
+def numeric(value, name, lo, hi):
+    if type(value) not in (int, float) or not math.isfinite(value) or not lo <= value <= hi:
+        raise ValueError(f"{name} must be a number in [{lo}, {hi}].")
+    return float(value)
+
+
+def start_time(stream, duration):
+    # AVAssetWriter can put an empty edit before late camera / audio tracks.
+    # FFmpeg rebases separate files; restore the original host-clock offset.
+    delay = float(stream.get("start_time", 0) or 0)
+    if not math.isfinite(delay):
+        raise ValueError("Invalid media stream offset.")
+    return fmt(max(0, min(delay, duration)))
+
+
+def asset(base, filename):
+    if not isinstance(filename, str) or not filename or Path(filename).is_absolute():
+        raise ValueError("Media must be a relative project path.")
+    path = (base / filename).resolve()
+    if not path.is_relative_to(base) or not path.is_file():
+        raise ValueError("Missing or external project asset: " + filename)
+    return path
+
+
+def spans(items, duration):
+    if not isinstance(items, list):
+        raise ValueError("Expected a list of edits.")
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("Invalid edit.")
+        a = numeric(item["start"], "start", 0, duration)
+        b = numeric(item["end"], "end", 0, duration)
+        if b <= a:
+            raise ValueError("An edit ends before or at its start.")
+        yield a, b, item
+
+
+def edits(p, duration):
+    cuts, zooms, subtitles = [], [], []
+    default = [{"start": 0, "end": duration}]
+    for a, b, seg in spans(p.get("segments", default), duration):
+        if cuts and a < cuts[-1].end:
+            raise ValueError("Video segments must not overlap or be out of order.")
+        rate = numeric(seg.get("rate", 1), "rate", .125, 16)
+        cuts.append(Cut(a, b, rate, cuts[-1].stop if cuts else 0))
+    if not cuts:
+        raise ValueError("Keep at least one segment.")
+    for a, b, z in spans(p.get("zooms", []), duration):
+        zooms.append(Zoom(a, b, numeric(z["x"], "zoom x", 0, 1),
+                          numeric(z["y"], "zoom y", 0, 1), numeric(z["scale"], "zoom scale", 1, 8)))
+    for a, b, row in spans(p.get("captions", []), duration):
+        text = row["text"]
+        if not isinstance(text, str) or not text.strip() or "\0" in text:
+            raise ValueError("Caption text cannot be empty or contain NUL.")
+        subtitles.append((a, b, text))
+    return cuts, zooms, subtitles
+
+
+def events(path):
+    obj = json.loads(path.read_text(encoding="utf8"))
+    result = []
+    for e in obj["events"]:
+        if not isinstance(e, dict):
+            continue
+        try:
+            kind = e["kind"]
+            if kind not in ("click", "move", "hide", "down", "up", "mousedown", "drag"):
+                continue
+            t = numeric(e["t"], "event time", 0, 1e8)
+            x = numeric(e.get("x", 0), "event x", 0, 1)
+            y = numeric(e.get("y", 0), "event y", 0, 1)
+            result.append((t, x, y, kind))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return sorted(result, key=lambda v: v[0])
+
+
+def even(x):
+    return max(2, round(x / 2) * 2)
+
+
+def dimensions(style, source_w, source_h, args, gif):
+    aspect = style.get("aspect", "16:9")
+    if aspect in ("source", "original", "auto"):
+        ratio = source_w / source_h
+    elif isinstance(aspect, str) and re.fullmatch(r"[1-9]\d{0,4}:[1-9]\d{0,4}", aspect):
+        x, y = map(int, aspect.split(":"))
+        ratio = x / y
+    else:
+        raise ValueError("Aspect must be W:H or source.")
+    w, h = args.width, args.height
+    if w is not None and h is None:
+        h = even(w / ratio)
+    elif h is not None and w is None:
+        w = even(h * ratio)
+    elif w is None:
+        source_aspect = aspect in ("source", "original", "auto")
+        # The bridge leaves very thin sources to the renderer. Bound the
+        # draft and pad only the output canvas, never the source geometry.
+        thin_draft = (source_aspect and max(ratio, 1/ratio) > 15
+                      and getattr(args, "preview_job", False))
+        edge = 960 if gif or thin_draft else 1920
+        w, h = (edge, even(edge/ratio)) if ratio >= 1 else (even(edge*ratio), edge)
+        if source_aspect:
+            w, h = max(64, w), max(64, h)
+    if any(n % 2 or not 64 <= n <= 4096 for n in (w, h)):
+        raise ValueError("Width and height must be even, from 64 to 4096 px.")
+    return w, h
+
+
+def tempo(rate):
+    while rate > 2:
+        yield "atempo=2"
+        rate /= 2
+    while rate < .5:
+        yield "atempo=0.5"
+        rate *= 2
+    if abs(rate-1) > 1e-8:
+        yield "atempo=" + fmt(rate)
+
+
+class Graph:
+    def __init__(self, tmp, fps, cuts):
+        self.tmp, self.fps, self.cuts = tmp, fps, cuts
+        self.duration = cuts[-1].stop
+        self.frames = max(1, round(self.duration * fps))
+        self.inputs, self.lines, self.count = [], [], 0
+        self.masks, self.draft = [], False
+        self.seek_seconds, self.allow_seek = 0, False
+
+    def input(self, path, still=False, seek=0, decoder_threads=0):
+        label = str(self.count)
+        self.count += 1
+        if still:
+            self.inputs += ["-framerate", str(self.fps)]
+        if seek:
+            self.inputs += draft_seek.seek_args(seek)
+        if decoder_threads:
+            # Input option only. Do not change the encoder or other streams.
+            self.inputs += ["-threads:v", str(decoder_threads)]
+        self.inputs += ["-protocol_whitelist", "file", "-i", str(path)]
+        return label
+
+    def graphic(self, name):
+        return "[" + self.input(self.tmp/name, True) + ":v:0]"
+
+    def add(self, text):
+        self.lines.append(text)
+
+    def video(self, index, label, stream, style=None):
+        # Keep source timestamps until after cutting. A single ordered select
+        # avoids buffering a separate decoded copy of the video for every cut.
+        end = fmt(self.cuts[-1].end)
+        delay = start_time(stream, self.cuts[-1].end)
+        covers = visuals.source_covers(self.masks, stream) if label == "screen" else ""
+        # A same-rate touching split adds no video cut. Keep the original
+        # sampling path intact whenever a source mask is present.
+        cuts = self.cuts
+        if not self.masks and len(cuts)>1:
+            runs = source_runs(cuts)
+            if len(runs)<len(cuts):
+                cuts = [Cut(start, end, rate, offset) for start, end, rate, offset, _ in runs]
+        cut = cuts[0]
+        tracking = label == "screen" and any(m.tracking for m in self.masks)
+        if len(cuts) == 1 and cut.start == 0 and cut.rate == 1 and not covers and not tracking:
+            self.add(f"[{index}:v:0]setpts=PTS-STARTPTS+{delay}/TB,"
+                     f"tpad=stop_mode=clone:stop=1,fps={self.fps}:start_time=0:eof_action=pass,"
+                     f"tpad=stop_mode=clone:stop={self.frames},trim=end_frame={self.frames},"
+                     f"settb=1/{self.fps},setpts=N,setsar=1[{label}]")
+            return
+        seek = self.seek_seconds if label == "screen" else 0
+        restore_pts = "" if seek else f"setpts=PTS-STARTPTS+{delay}/TB,"
+        chain = (f"[{index}:v:0]{restore_pts}"
+                 f"tpad=stop_mode=clone:stop=1,fps=60:start_time={seek},"
+                 f"tpad=stop_mode=clone:stop_duration={end},"
+                 f"trim=end_frame={math.ceil(self.cuts[-1].end*60)-seek*60},settb=AVTB")
+        selections, clocks = [], []
+        # AVTB has integer microsecond PTS. Compare the same tick edges when
+        # selecting source frames and when choosing their output clock. The
+        # seconds variables can round a frame just below its own cut boundary.
+        # Keep the original path for masks and sub-microsecond edit boundaries.
+        integer_cuts = not self.masks and len(cuts)>1 and all(
+            abs(t*1_000_000-round(t*1_000_000))<1e-7
+            for cut in cuts for t in (cut.start,cut.end))
+        for c in cuts:
+            # The sample covering the exact in-point may have started a
+            # fraction of a frame earlier. Keep that sample for short edits.
+            start = math.floor(c.start * 60 + 1e-7) / 60
+            if selections:
+                start = max(start, selections[-1][0])
+            start = round(start, 6)
+            selections.extend([(start, "1"), (c.end, "0")])
+            clocks.append((start, f"({fmt(c.offset)}+max(0,T-{fmt(c.start)})/{fmt(c.rate)})"))
+        if selections[0][0] > 0:
+            selections.insert(0, (0, "0"))
+        if integer_cuts:
+            selections = [(round(t*1_000_000),expr) for t,expr in selections]
+            clocks = [(round(t*1_000_000),expr) for t,expr in clocks]
+        chain += f",select='{tree(selections,'pts' if integer_cuts else 't')}'{covers}"
+        if tracking:
+            self.add(chain + "[source60]")
+            src = tracked.compose(self, "source60", style, stream["width"], stream["height"])
+            chain = f"[{src}]"
+        else:
+            chain += ","
+        clock = f"({tree(clocks,'PTS' if integer_cuts else 'T')})/TB"
+        self.add(chain + f"setpts='{clock}',"
+                 f"fps={self.fps}:start_time=0:eof_action=pass,tpad=stop_mode=clone:stop={self.frames},"
+                 f"trim=end_frame={self.frames},settb=1/{self.fps},setpts=N,setsar=1[{label}]")
+
+    def audio(self, index, label, gain, stream, clean=False):
+        # Concatenate a precise sample count, padding minor codec/atempo tails.
+        end = fmt(self.cuts[-1].end)
+        runs = source_runs(self.cuts)
+        n = len(runs)
+        delay = start_time(stream, self.cuts[-1].end)
+        self.add(f"[{index}:a:0]asetpts=PTS-STARTPTS+{delay}/TB,aresample=48000:async=1:first_pts=0,"
+                 f"aformat=sample_fmts=fltp:channel_layouts=stereo,apad=whole_dur={end},"
+                 f"asplit={n}" + "".join(f"[{label}in{i}]" for i in range(n)))
+        final = []
+        for i, (begin, finish, rate, offset, stop) in enumerate(runs):
+            samples = round(stop*48000) - round(offset*48000)
+            if samples <= 0:
+                self.add(f"[{label}in{i}]anullsink")
+                continue
+            parts = [f"atrim=start={fmt(begin)}:end={fmt(finish)}", "asetpts=PTS-STARTPTS",
+                     *tempo(rate), f"apad=whole_len={samples}", f"atrim=end_sample={samples}",
+                     "asetpts=N/SR/TB"]
+            self.add(f"[{label}in{i}]" + ",".join(parts) + f"[{label}o{i}]")
+            final.append(f"[{label}o{i}]")
+        if not final:
+            raise ValueError("Audio edit is too short.")
+        filters = av_enhance.mic_cleanup(round(self.duration * 48000)) if clean else ""
+        self.add("".join(final) + f"concat=n={len(final)}:v=0:a=1,{filters}volume={fmt(gain)}[{label}]")
+        return f"[{label}]"
+
+    def mask(self, src, dest, w, h, corner):
+        name = dest + ".pgm"
+        art.mask(self.tmp/name, w, h, corner)
+        self.add(f"[{src}]{self.graphic(name)}alphamerge[{dest}]")
+
+    def overlay(self, base, src, dest, x, y):
+        self.add(f"[{base}]{src}overlay=x='{x}':y='{y}':eval=frame[{dest}]")
+
+    def pointer(self, style, records, motion, w, h, edge):
+        visible = style.get("showCursor", True)
+        clicks = style.get("showClicks", True)
+        if not records or not (visible or clicks):
+            return "content"
+        scale = numeric(style.get("cursorScale", 1), "cursorScale", .1, 5)
+        smoothing = numeric(style.get("cursorSmoothing", .45), "cursorSmoothing", 0, 1)
+        pointer, halo, phase = cursor_tracks(records, self.cuts, motion, self.frames,
+                                             w, h, smoothing)
+        def move(src, dst, graphic, track, dx, dy):
+            x = path_expression([a - dx for a, _ in track])
+            y = path_expression([b - dy for _, b in track])
+            self.overlay(src, graphic, dst, x, y)
+        base = "content"
+        if clicks and any(x > -9000 for x, _ in halo):
+            side = even(min(256, max(24, edge * .072 * scale)))
+            art.rings(self.tmp/"ring.pam", side, style.get("clickColor", "#3CC8FF"))
+            tile = path_expression(phase, offset=0, tol=.05)
+            self.add(f"{self.graphic('ring.pam')}loop=loop=-1:size=1:start=0,"
+                     f"settb=1/{self.fps},setpts=N,trim=end_frame={self.frames},"
+                     f"crop={side}:{side}:'round({tile})*{side}':0[ring]")
+            move(base, "glow", "[ring]", halo, side/2, side/2)
+            base = "glow"
+        if visible:
+            size = even(min(256, max(12, edge * .036 * scale)))
+            art.arrow(self.tmp/"arrow.pam", size)
+            move(base, "mouse", self.graphic("arrow.pam"), pointer, size*3/32, size*2/32)
+            base = "mouse"
+        return base
+
+    def compose(self, assets, streams, style, zooms, subtitles, w, h, gif):
+        edge = min(w, h)
+        bg = style.get("background", "#19253D")
+        visuals.validate_style(style)
+        border = numeric(style.get("borderWidth", 0), "borderWidth", 0, 64)
+        pad = numeric(style.get("padding", .08), "padding", 0, .45)
+        radius = numeric(style.get("cornerRadius", 16), "cornerRadius", 0, 4096)
+        source = streams["screen"]["video"]
+        sx, sy = source["width"], source["height"]
+        ratio = min(w / sx, h / sy) * (1 - 2*pad)
+        sw, sh = even(sx*ratio), even(sy*ratio)
+        # Drafts only: require a verified decoder entry or read sequentially.
+        # The audio decoder always stays on the sequential timeline.
+        have_audio = "mic" in assets or "audio" in streams["screen"]
+        fast_audio_drafts = os.environ.get("STILLFRAME_FAST_DRAFT_AUDIO", "1") == "1"
+        # The camera decoder also stays on its independent sequential timeline.
+        allow_camera = "camera" not in assets or os.environ.get("STILLFRAME_FAST_DRAFT_CAMERA", "1") == "1"
+        if (self.allow_seek and os.environ.get("STILLFRAME_FAST_DRAFT", "1") == "1" and self.draft and
+                not self.masks and allow_camera and (not have_audio or fast_audio_drafts) and
+                source.get("codec_name") == "h264" and
+                source.get("start_time") == "0.000000" and
+                assets["screen"].suffix.lower() in {".mp4", ".mov"} and
+                draft_seek.eligible_cut_pattern(len(self.cuts), self.cuts[0].start, source) and
+                mask_source_upright(source)):
+            seek = math.floor(self.cuts[0].start)-4
+            if draft_seek.verified(binary, assets["screen"], seek):
+                self.seek_seconds = seek
+        preview_draft = (self.draft and self.allow_seek and
+                         assets["screen"].suffix.lower() in {".mp4", ".mov"})
+        threads = draft_decoder_threads(source, preview_draft=preview_draft, has_masks=bool(self.masks))
+        index = self.input(assets["screen"], seek=self.seek_seconds, decoder_threads=threads)
+        self.video(index, "screen", source, style)
+        motion = Motion(self.cuts, zooms, self.fps)
+        if any(m.tracking for m in self.masks):
+            source_layer = tracked.output_guard(self, "screen", sx, sy)
+        else:
+            source_layer = visuals.apply(self, "screen", style, sx, sy)
+        transform = motion.filter(sw, sh)
+        if self.draft:
+            # Do not convert every 4K source pixel to 4:4:4 for a small
+            # preview. Masks are already baked in at full source resolution.
+            if len(motion.starts) > 1 and sx > 2*sw and sy > 2*sh:
+                transform = f"scale={sw*2}:{sh*2}:flags=fast_bilinear," + transform
+            elif len(motion.starts) == 1:
+                transform = f"scale={sw}:{sh}:flags=fast_bilinear"
+        self.add(f"[{source_layer}]{transform},setsar=1[content]")
+        show_camera = "camera" in assets and style.get("showCamera", True)
+        needs_events = (style.get("showCursor", True) or style.get("showClicks", True)
+                        or (show_camera and style.get("cameraAvoidClicks", False)))
+        # Stored pointer recordings can be large. Auto zooms come from the
+        # project; only visible pointer effects or camera avoidance use raw events.
+        rec = events(assets["events"]) if "events" in assets and needs_events else []
+        face = self.pointer(style, rec, motion, sw, sh, edge)
+        if border:
+            paint = style.get("borderColor", "#FFFFFF")[1:]
+            art.outline(self.tmp/"stroke.pgm", sw, sh, radius, border)
+            self.add(f"color=c=0x{paint}:s={sw}x{sh}:r={self.fps},trim=end_frame=1[ink]")
+            self.add(f"[ink]{self.graphic('stroke.pgm')}alphamerge[stroke]")
+            self.overlay(face, "[stroke]", "outlined", 0, 0)
+            face = "outlined"
+        if radius:
+            self.mask(face, "rounded", sw, sh, radius)
+            face = "rounded"
+        if not radius and sw == w and sh == h:
+            base = face
+        else:
+            art.backdrop(self.tmp/"base.ppm", bg, w, h, sw, sh, radius,
+                         style.get("backgroundGradient"), style.get("shadow", True))
+            self.add(f"{self.graphic('base.ppm')}scale={w}:{h}:flags=bicubic,setsar=1,"
+                     f"format=yuv420p,loop=loop=-1:size=1:start=0,settb=1/{self.fps},"
+                     f"setpts=N,trim=end_frame={self.frames}[canvas]")
+            self.overlay("canvas", "[" + face + "]", "framed", (w-sw)//2, (h-sh)//2)
+            base = "framed"
+        if show_camera:
+            self.video(self.input(assets["camera"]), "cam", streams["camera"]["video"])
+            side = even(edge * numeric(style.get("cameraScale", .23), "cameraScale", .05, 1))
+            flip = ",hflip" if style.get("mirrorCamera", True) else ""
+            self.add(f"[cam]scale={side}:{side}:force_original_aspect_ratio=increase,"
+                     f"crop={side}:{side},setsar=1{flip}[camSquare]")
+            base = av_enhance.composite_camera(self, base, style, rec, motion, w, h, sw, sh, side)
+        if subtitles and art.captions(self.tmp/"text.ass", subtitles, self.cuts, w, h):
+            self.add(f"[{base}]ass=filename=text.ass[captioned]")
+            base = "captioned"
+        if gif:
+            self.add(f"[{base}]format=rgb24,split=2[c1][c2]")
+            self.add("[c1]palettegen=stats_mode=single[palette]")
+            self.add("[c2][palette]paletteuse=new=1:dither=bayer:bayer_scale=4[out]")
+            return False
+        self.add(f"[{base}]format=yuv420p[out]")
+        mix = []
+        for kind, volume in (("screen", "systemVolume"), ("mic", "micVolume")):
+            gain = numeric(style.get(volume, 1), volume, 0, 2)
+            if gain and "audio" in streams.get(kind, {}):
+                # A second demuxer reads all audio packets but doesn't decode unused video.
+                # The first input's input-side seek is applied only to screen video.
+                idx = index if kind == "screen" and not self.seek_seconds else self.input(assets[kind])
+                clean = kind == "mic" and av_enhance.enabled(style, "micNoiseReduction")
+                mix.append(self.audio(idx, "a" + kind, gain, streams[kind]["audio"], clean))
+        if mix:
+            master = av_enhance.master_filter(style, self.duration)
+            self.add("".join(mix) + f"amix=inputs={len(mix)}:normalize=0:duration=longest,{master}[audio]")
+        return bool(mix)
+
+
+# CRF scales are encoder-specific. Keep the original H.264 encoding for
+# balanced, the default for existing projects and callers.
+MP4_PRESETS = {
+    "draft":    ("superfast", {"h264": 26, "hevc": 30}),
+    "balanced": ("veryfast",  {"h264": 17, "hevc": 22}),
+    "high":     ("medium",    {"h264": 13, "hevc": 17}),
+}
+
+
+def mp4_options(ffmpeg, quality, codec):
+    preset, rates = MP4_PRESETS[quality]
+    args = ["-c:v", {"h264": "libx264", "hevc": "libx265"}[codec],
+            "-preset", preset, "-crf", str(rates[codec]),
+            "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-threads", "4"]
+    if codec == "hevc":
+        available = subprocess.run([ffmpeg, "-nostdin", "-hide_banner", "-encoders"],
+                                   capture_output=True, timeout=15)
+        if available.returncode or not re.search(rb"\s+libx265\s+", available.stdout):
+            raise ValueError("HEVC requires FFmpeg with libx265. Install ffmpeg-full "
+                             "or explicitly choose H.264 for this export.")
+        # Use Apple's preferred sample entry and bound x265's own worker pool.
+        args += ["-tag:v", "hvc1", "-x265-params", "pools=4:frame-threads=2:log-level=error"]
+    return args
+
+
+def encode(graph, audio, gif, dest, progress, *, quality="balanced", codec="h264"):
+    (graph.tmp/"graph.txt").write_text(";\n".join(graph.lines), encoding="utf8")
+    args = [binary("ffmpeg"), "-nostdin", "-loglevel", "error", "-y", "-filter_complex_threads", "4"]
+    if progress:
+        args += ["-progress", "pipe:1", "-nostats"]
+    if graph.seek_seconds:
+        args += ["-copyts", "-xerror"]
+    args += graph.inputs + ["-/filter_complex", "graph.txt", "-map", "[out]"]
+    if audio:
+        args += ["-map", "[audio]", "-c:a", "aac", "-b:a", "192k"]
+    else:
+        args += ["-an"]
+    if gif:
+        args += ["-loop", "0", "-final_delay", str(max(1, round(100 / graph.fps)))]
+    else:
+        args += mp4_options(args[0], quality, codec)
+    args += ["-r", str(graph.fps), "-fps_mode", "cfr", "-map_metadata", "-1", "-t", fmt(graph.frames/graph.fps), str(dest)]
+    with (graph.tmp/"stderr").open("w+b") as log:
+        proc = subprocess.Popen(args, cwd=graph.tmp, stderr=log,
+                                stdout=subprocess.PIPE if progress else subprocess.DEVNULL)
+        try:
+            if progress:
+                for line in proc.stdout:
+                    if line.startswith(b"frame="):
+                        fraction = min(.999, int(line.split(b"=")[1]) / graph.frames)
+                        print(json.dumps({"progress": round(fraction, 4)}), flush=True)
+            code = proc.wait()
+            if code in (-signal.SIGTERM, -signal.SIGINT):
+                raise KeyboardInterrupt
+            if code:
+                log.seek(max(0, log.tell()-2500))
+                why = log.read().decode(errors="replace")
+                if "No such filter" in why and "ass" in why:
+                    why = "Captions require FFmpeg with libass (brew install ffmpeg-full)."
+                raise ValueError("FFmpeg failed: " + why.strip())
+        except BaseException:
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+            raise
+
+
+def render(args):
+    project = args.project.resolve()
+    out = args.output.absolute()
+    suffix = out.suffix.lower()
+    if suffix not in (".mp4", ".gif"):
+        raise ValueError("Output name must end in .mp4 or .gif.")
+    gif = suffix == ".gif"
+    p = json.loads(project.read_text(encoding="utf8"))
+    if not isinstance(p, dict) or not isinstance(p.get("style", {}), dict):
+        raise ValueError("Invalid project/style.")
+    assets = {k: asset(project.parent, p[k]) for k in ("screen", "mic", "camera", "events")
+              if k == "screen" or p.get(k) is not None}
+    if out.resolve() in [project, *assets.values()] or out.is_symlink():
+        raise ValueError("Cannot replace an original asset or symlink.")
+    streams = {}
+    for kind in ("screen", "camera", "mic"):
+        if kind not in assets:
+            continue
+        streams[kind], raw_duration = probe(assets[kind])
+        expected = "audio" if kind == "mic" else "video"
+        if expected not in streams[kind]:
+            raise ValueError(f"{kind} has no {expected} stream.")
+        if kind == "screen":
+            seconds = float(raw_duration or 0)
+    duration = numeric(p.get("duration", seconds), "duration", .0001, max(.5, seconds+2))
+    cuts, zooms, subtitles = edits(p, duration)
+    style = p.get("style", {})
+    source = streams["screen"]["video"]
+    if p.get("masks") and not mask_source_upright(source):
+        raise ValueError("Masked output requires upright source pixels. Normalize the rotated or mirrored recording, then reselect its masks.")
+    w, h = dimensions(style, source["width"], source["height"], args, gif)
+    fps = args.fps if args.fps is not None else (15 if gif else 30)
+    if not 1 <= fps <= 60:
+        raise ValueError("FPS must be 1–60.")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    for allow_seek in (True, False):
+        with tempfile.TemporaryDirectory(prefix=".stillframe-", dir=out.parent) as tmp:
+            graph = Graph(Path(tmp), fps, cuts)
+            graph.allow_seek = allow_seek and getattr(args, "preview_job", False)
+            graph.draft = not gif and getattr(args, "quality", None) == "draft"
+            graph.masks = visuals.parse_masks(spans(p.get("masks", []), duration))
+            audio = graph.compose(assets, streams, style, zooms, subtitles, w, h, gif)
+            dest = Path(tmp)/("output" + suffix)
+            try:
+                # Do not publish progress from an attempt that may be discarded.
+                encode(graph, audio, gif, dest, args.progress and not graph.seek_seconds,
+                       quality=args.quality, codec=args.codec)
+                actual, duration = probe(dest)
+                expected_codec = "gif" if gif else args.codec
+                if (actual.get("video", {}).get("width") != w or actual["video"]["height"] != h or
+                        actual["video"].get("codec_name") != expected_codec or
+                        bool("audio" in actual) != audio or not dest.stat().st_size):
+                    raise ValueError("Output did not pass media validation.")
+                if graph.seek_seconds and (
+                        str(actual["video"].get("nb_frames")) != str(graph.frames) or
+                        not math.isclose(float(duration or 0), graph.frames/fps, abs_tol=.002)):
+                    raise ValueError("Fast draft did not contain the entire requested interval.")
+                if graph.seek_seconds and audio:
+                    expected = min(Fraction(graph.frames, fps), Fraction(round(graph.duration*48000),48000))
+                    if not fast_draft_audio_valid(actual["audio"], expected):
+                        raise ValueError("Fast draft returned an incomplete audio interval.")
+            except (ValueError, OSError, subprocess.TimeoutExpired):
+                if not graph.seek_seconds:
+                    raise
+                # Leave this attempt's temp directory before rebuilding from zero.
+                continue
+            dest.chmod(0o600)
+            os.replace(dest, out)
+            return {"output": str(out), "width": w, "height": h, "fps": fps,
+                    "codec": expected_codec, "quality": None if gif else args.quality,
+                    "duration": float(duration or graph.duration), "frames": graph.frames, "audio": audio}
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--project", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--width", type=int)
+    parser.add_argument("--height", type=int)
+    parser.add_argument("--fps", type=int)
+    parser.add_argument("--quality", choices=tuple(MP4_PRESETS), default="balanced",
+                        help="MP4 compression profile (default: balanced). Ignored for GIF.")
+    parser.add_argument("--codec", choices=("h264", "hevc"), default="h264",
+                        help="MP4 video codec (default: h264). HEVC needs libx265. Ignored for GIF.")
+    parser.add_argument("--progress", action="store_true", help="Print progress JSON lines before the result.")
+    parser.add_argument("--preview-job", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    def cancel(*_):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, cancel)
+    try:
+        print(json.dumps(render(args)))
+        return 0
+    except KeyboardInterrupt:
+        print("Export cancelled.", file=sys.stderr)
+        return 130
+    except (OSError, ValueError, KeyError, TypeError, OverflowError, subprocess.SubprocessError) as e:
+        print("Export failed:", e, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

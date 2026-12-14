@@ -1,0 +1,222 @@
+# Stillframe maintenance
+
+The working source is separate from a user's local Movies/Stillframe data. Never use a real recording to benchmark without explicit permission. The included demo is synthetic.
+
+Start and end each iteration with [PHASES.md](PHASES.md). Keep its verified release, unresolved issues, and next concrete step current. Unchanged checks go in Activity; keep prior releases immutable.
+
+## Checks
+
+```sh
+bash scripts/check.sh --require-nsh
+python3 -B tests/check-live-ui.py
+python3 -B tests/benchmark-preview.py
+# With optional OpenCV and NumPy in the current Python:
+python3 -B tests/check-mask-motion.py
+python3 -B tests/check-live-ui.py --track
+```
+
+The benchmark verifies exact CFR presentation timestamps for a timed mask/effects fixture, records median synthetic preview/export time, and writes no project data. It is not a proxy for ScreenCaptureKit or AppKit playback. Repeat on a quiet machine before concluding performance changed. A 60 fps export of the demo preserves 60 fps presentation cadence but cannot add new motion detail to the 30 fps input. Actual capture quality, dropped frames, A/V synchronization, and scrubbing latency need a Mac.
+
+For baseline draft-render cost versus edit location, use an existing synthetic 1080p/60 recording about 10 minutes long (never a real recording):
+
+```sh
+python3 -B tests/benchmark-long-draft.py /path/to/synthetic.mp4
+```
+
+The benchmark compares equal six-second edits at 12 and 552 seconds with alternating order; it validates decoded cadence and reports wall time, CPU time and per-process peak RSS. This measures draft rendering, not interactive scrubbing. Adjust `--late` for shorter fixtures.
+
+To compare the Swift tracker from two builds on exactly the same synthetic
+1080p/60 source, without timing the exporter:
+
+```sh
+python3 -B tests/benchmark-tracker.py --tracker /tmp/tracker-old --tracker /tmp/tracker-new
+```
+
+For a VFR seek-safety differential at a long gap, including an input
+with different container and video start times:
+
+```sh
+python3 -B tests/check-seek-gap.py --tracker /tmp/stillframe-track-swift --probe-seek
+```
+
+Run on a quiet host. This prints wall time, CPU time, a per-process memory
+high-water mark (not combined app RAM), and checks that positions and
+lost intervals are identical. Add `--project-seconds 600 --start 540`
+to measure a 60-second mask late in a 10-minute project.
+
+For each maintenance pass: review automated output, select one narrow improvement if evidence warrants, test the actual affected route and rerun the regression check. Keep the last known-good source ZIP immutable. Build a new source ZIP only for tested changes:
+
+```sh
+python3 -B tests/source-release.py 0.2.0 /path/to/new-filename.zip
+```
+
+Do not conflate a source bundle with a signed installer or a native smoke-test result. See `QA.md` for Mac checks. Potential follow-ups: real native frame-drop triage, long project export/scrub performance, mask precision under different display scales, codec support and audio sync. Prefer measured regressions over speculative rewrites.
+
+
+## Guarded late draft checks (0.5.6)
+
+```sh
+python3 -B tests/check-draft-fallback.py
+python3 -B tests/check-bridge-draft-fallback.py --headless
+python3 -B tests/check-draft-seek.py /path/to/synthetic-1080p60-10min.mp4 --matrix
+```
+
+Use only generated media. The benchmark compares the same render with and without guarded seeking and compares all decoded frame hashes and timestamps. To force sequential Draft previews, launch with `STILLFRAME_FAST_DRAFT=0`. Actual manual export is always on its previous path. Correct behavior on actual macOS capture devices remains a separate checklist.
+
+To isolate the cost of individual media tracks in a late draft, run:
+
+```sh
+python3 -B tests/benchmark-draft-ingredients.py /path/to/synthetic-1080p60-10min.mp4
+```
+
+This profiles the sequential path for identical 6-second edits, then checks exact video timestamps and which exports contain audio. The extra tracks are generated, and reports separate wall time, CPU, and per-process peak RSS. The mask is static Solid; the benchmark does not measure tracking or masking safety. It does not measure native playback.
+
+
+## Audio-aware guarded drafts (0.5.7)
+
+```sh
+python3 -B tests/check-av-draft-seek.py --long-source /path/to/synthetic-1080p60-10min.mp4
+python3 -B tests/check-bridge-draft-fallback.py --av --headless
+python3 -B tests/check-draft-fallback.py --av
+```
+
+Use only synthetic inputs. The A/B test uses `STILLFRAME_FAST_DRAFT_AUDIO=0` for the sequential reference; the candidate uses the default. It compares decoded frame hashes, audio samples and both presentation clocks. Camera, masks and manual export still use the old path, and native Mac capture remains unverified.
+
+## Webcam-aware guarded drafts (0.5.8)
+
+```sh
+python3 -B tests/check-camera-draft-seek.py --long-source /path/to/synthetic-1080p60-10min.mp4
+python3 -B tests/check-bridge-draft-fallback.py --camera --headless
+```
+
+The webcam A/B baseline sets `STILLFRAME_FAST_DRAFT_CAMERA=0`; the candidate uses the default. Check that only screen video seeks and compare composed decoded frames and timestamps, audio samples and audio presentation clocks. The audio switch still applies to projects with both audio and webcam. Masks and manual export do not seek. Test media must be synthetic.
+
+## Delayed 1080p video and tracked masks (0.5.9)
+
+With NumPy, OpenCV and a freshly compiled portable Swift tracker:
+
+```sh
+python3 -B tests/check-vfr-mask-hd.py --tracker /path/to/track
+python3 -B tests/check-vfr-mask-hd.py --offset 0.375 --tracker /path/to/track
+python3 -B tests/check-live-late-mask.py --tracker /path/to/track
+python3 -B tests/check-live-late-mask.py --tracker /path/to/track --format-end-includes-gap
+```
+
+The fixture skips frames on a rapidly scrolling and dragged synthetic window. An identical nearby patch causes a loss of confidence. The positive control has no mask. Verify the visible marker, predicted full-screen fallback and exact frame times independently. With the older tracker, `--expect-rejection` reproduces the incorrect rejection in the live UI.
+
+## Do not infer object identity from a frame gap
+
+```sh
+python3 -B tests/check-vfr-decoy-switch.py --tracker /path/to/default-swift-tracker
+```
+
+The original marked object changes appearance while an identical decoy moves to the position that a valid fast continuation would predict. The clock can prove that one input frame was missing; it cannot prove that the visually identical object is the same. The negative-control experiment exposed four synthetic marker frames. Use the zero-leak baseline as the release gate; keep the experiment out of the release. The working-tree check was added after the immutable 0.5.9 archive.
+
+## Many-cut timeline and visual checks
+
+```sh
+node tests/benchmark-playback-index.mjs
+python3 -B tests/check-live-indexed-timeline.py
+python3 -B tests/check-live-indexed-timeline.py --direct --fps 60
+python3 -B tests/check-live-indexed-timeline.py --direct --mixed
+python3 -B tests/check-live-indexed-timeline.py --direct --mixed --fractional --fps 60
+python3 -B tests/check-touching-cuts.py
+# Report the known old render mismatch; this option is not a release gate.
+python3 -B tests/check-live-indexed-timeline.py --root /path/to/0.5.9 --diagnose
+```
+
+The live regression stages 96 kept intervals in a private synthetic source. It checks the UI seeks in source and draft modes, rate changes and undo/redo, then verifies decoded per-cut colors and exact presentation times in the complete preview and MP4. Red in the output means a frame from a discarded interval entered the render. Keep the strict visual check for any future cut-clock change. The module benchmark only measures the timestamp lookup, not responsive playback.
+
+The touching-cut oracle labels individual output samples with binary frame IDs through adjacent cuts, checks that sentinel frames in discarded source gaps never appear, and checks one-frame 30 fps slices. A valid count and cadence alone are not sufficient. Keep the source-selection and output-clock tree comparisons on the same integer AVTB ticks: changing only one tree can misroute entire spans. Single-cut edits, projects with any mask, and edits whose boundaries cannot be represented on that clock retain the original path.
+
+## Several late cuts (guarded draft preview)
+
+```sh
+python3 -B tests/check-multi-draft-seek.py
+python3 -B tests/check-multi-draft-seek.py --perf /path/to/synthetic-1080p60-60s.mp4
+python3 -B tests/check-multi-draft-seek.py --perf /path/to/synthetic-1080p60-600s.mp4 --perf-av
+python3 -B tests/check-bridge-draft-fallback.py --multi --camera --headless
+python3 -B tests/check-multi-draft-threshold.py /path/to/synthetic-1080p60-60s.mp4
+python3 -B tests/benchmark-multi-draft-static.py
+```
+
+The new route accepts two to eight kept intervals starting at or after 40 seconds, coded pixel area at least 1920 × 1080 (either orientation), and average source cadence at least 30000/1001 fps. The old single-cut gate is unchanged. The source must still be upright, zero-start avc1/H.264 MP4 or MOV without masks, and the existing decoder-entry and output checks must pass. Do not change the mask gate, sequential webcam/audio clocks, or the manual-export path. Review decoded image hashes, PCM and exact presentation timestamps against forced sequential rendering; keep failure/cancellation checks. The VFR+A/V case proves parity, not a speed claim. The lightweight counterexample stays sequential. A mostly static 1080p/30 case with a fourteen-second closed GOP, webcam, mic, and system audio verifies a usable entry at 28 seconds and a nearby rejected entry that must fall back. Measure total preview latency (including entry/output proof and fallback), aggregate CPU, and peak individual-process memory; the latter is not total app memory.
+
+## Preview-ready status path
+
+The preview action does not replace the renderer or media validation. The localhost bridge advertises an optional authenticated status wait while a preview is running. Up to four simultaneous waiters get the completed (or rejected) preview immediately after publication or get regular status after at most 600 ms. Ordinary status requests, idle polling, recording, and manual export retain their prior behavior. If the wait is unavailable, the editor falls back to ordinary status for that session. An edited project still invalidates the old draft; never publish a URL for an obsolete revision.
+
+Repeat `python3 -B tests/check-bridge-draft-fallback.py --camera --headless --wait-status` to cover authenticated/local status, bounded held waits, encoder and audio recovery, and stale masked drafts. UI tests cover no extra waiting for idle/manual export and the fallback when a bridge cannot wait. To measure visible status latency, log click, spawn, validated output publication, the first terminal status response, and the editor’s ready message. Keep separate render and notification figures and compare with identical synthetic inputs; none of these checks proves native playback or recording latency on macOS.
+
+## Screen decoder budget for high-rate drafts
+
+Only the screen video input of an upright, unmasked, H.264 MP4/MOV draft may use four decoder threads, from 3,840 × 2,160 coded pixel area and 50 fps average source cadence. The manual export, camera/audio streams, seek-entry proof and output validation stay on their existing paths. A failed fast attempt rebuilds with the normal decoder. Set `STILLFRAME_LIMIT_DRAFT_DECODER=0` to force the ordinary decoder size; this is separate from the seek toggle.
+
+```sh
+python3 -B tests/check-draft-decoder-budget.py --rounds 4 /path/to/synthetic-1080p60-60s.mp4
+python3 -B tests/check-bridge-draft-fallback.py --multi --camera --headless --wait-status
+```
+
+The differential generates an additional synthetic 4K source and compares alternating runs with decoded frame hashes, PCM and audio/video clocks. Peak RSS is maximum for a single process, not aggregate app memory. Keep the bridge checks that no decoder cap applies in HD previews, masked previews, manual exports or seek-failure fallback. A native macOS measurement remains separate.
+
+## Title persistence and preview validity
+
+A project title is library/editor metadata, not an input to video, sound, source selection, captions or export filenames. Persisted edits still advance the full project revision; only a title-only change leaves the separate preview-content revision unchanged. Any other field, including a mask edit, invalidates the preview; reopening a project keeps the existing reload behavior rather than reusing a previous session's draft. The authenticated title endpoint accepts only a project ID and title, then applies the title to current server contents. Other editor actions remain disabled while a preview is rendering. Older bridges that do not advertise this feature keep the previous behavior.
+
+```sh
+python3 -B tests/check-title-preview.py --headless
+python3 -B tests/check-title-preview.py --diagnose --root /path/to/0.5.13
+```
+
+The real synthetic bridge test holds the renderer at a deterministic barrier and changes the title, then repeats with opaque-mask content changed. Verify both persisted metadata and the current draft URL, exact decoded A/V, invalidation of obsolete URLs, and no duplicate renderer. The headless UI adds in-flight rename and position/play state assertions; it does not establish native display timing.
+
+## Source-to-draft navigation at a removed span
+
+Opening a draft from a source point removed by a cut picks the next retained source segment; if only a removed tail remains, it lands at the draft endpoint. Kept points keep their existing mapping, and navigating a deleted frame while already in the draft can still leave the draft to inspect the original. No timeline structure or mask changes. The headless 96-cut test asserts the source/draft clocks and separately verifies actual decoded preview/export outputs. It does not measure native displayed frame or playback timing.
+
+Refreshing an existing draft while remaining in draft mode keeps the current playable position; a first render still starts at the beginning. The live indexed test covers this independently from cut-boundary navigation.
+
+If the user is watching Source after leaving a draft that is refreshing, a new draft URL updates availability only; it does not pause source playback, change the source clock or switch players. An explicitly selected player mode during a render takes priority over automatic opening. An ordinary first render still opens the draft at its start. The real title/preview harness holds the renderer during a mode switch and checks the source clock and paused/playing state after publication, then opens the new draft manually. This is a headless state test, not native Mac playback verification.
+
+## Draft files after a failed refresh (0.5.17)
+
+The active bridge retires the previous draft URL as soon as a refresh begins. If the encoder then fails, the old scratch preview must not accumulate on disk or be accessible through the job. The 0.5.17 bridge removes only the exact previous bridge-generated draft on job completion, whether the new encode succeeded or failed during normal operation. A shutdown interruption intentionally preserves the last completed draft. No directory sweep, no manual-export/source deletion and no changes to draft authorization, rendering or mask behavior.
+
+`python3 -B tests/check-bridge-draft-fallback.py --camera --headless --wait-status` reproduces and checks the two-failure path after exercising stale mask invalidation. The old bridge left two generated drafts (43,707 bytes each in this fixture); the candidate left none when only the current draft should remain. Rendered mask output and audio are unchanged, and the test verifies original files and a synthetic manual export by SHA-256. Real macOS runtime and crash leftovers are outside this result.
+
+Extended Linux verification: the bridge integration test and the 1080p60 multi-cut + webcam/mic recovery matrix with status waiting also passed. The complete Linux integration suite also passed before packaging.
+
+When a refresh fails, the editor clears its now-invalid draft URL and returns to Source without moving the source playhead. The real editor test (`check-title-preview.py --headless`) deliberately fails the refresh while viewing the draft at 1.20 s, checks the Draft control is disabled and Source remains at 1.20 s, then verifies a retry reopens a working draft.
+
+## Normal quit draft retention (0.5.18)
+
+Linux synthetic runs across three completed-draft quit/reopen cycles retained 1, 2, and 3 temporary drafts before the change, and 0 after it. The exact current bridge-owned draft is retired only when there is a completed draft at normal quit; quitting during a render preserves the last completed draft (and existing all-current safety checks). No search for other files, no hard-kill or crash cleanup. `python3 -B tests/check-session-draft-retention.py` also verifies SHA-256 of the source, project and a manual export through all three cycles. The held-FFmpeg quit case confirms both encoder processes stop and restart can recreate identical output. This validation is not for macOS.
+
+The Linux range regression (`python3 -B tests/check-paused-playback-range.py "$PWD" quit`, then `refresh`) holds the client after the first 4 KiB of a synthetic draft range. The fixture pads a valid synthetic MP4 with a legal free box to exceed socket buffers. A normal quit explicitly cancels active media responses; a refresh failure while still running may finish the open response byte-for-byte. The normal playback path and byte ranges are unchanged before quit. The regression also confirms restart and input/manual-export bytes.
+
+## Pointer metadata demand
+
+A render needs raw pointer events only for visible cursor/click effects or a visible camera that avoids clicks. Existing saved zoom edits do not depend on parsing pointer events during render. The selective read changes no draw or path math; a malformed optional log is ignored only when no feature needs it. To compare decoded outputs (and timings), use `python3 -B tests/check-pointer-event-demand.py --baseline /path/to/0.5.18 --rounds 5`; add `--full-length` for a synthetic 20-minute source. The fixture has no actual user recordings. Both the short render test with the full event log and the 20-minute source A/B are reported separately; the first is not a capture-duration benchmark.
+
+## Backdrop geometry parity
+
+Generate the same PPM raster with less work: emit solid rows as one byte run, reuse the horizontal distance, and calculate the hypotenuse only outside both sides of a rounded rectangle. Run `python3 -B tests/check-backdrop-parity.py /path/to/0.5.19` for 50 deterministic byte comparisons and `python3 -B tests/check-backdrop-render.py /path/to/0.5.19` for decoded draft/export checks. The Linux per-asset timings are separate from whole-preview timing, not native macOS measurements.
+
+## Caption interval lookup parity
+
+Render edit validation guarantees sorted non-overlapping cuts. For each cue, bisect the sorted cut ends then visit only intersecting cuts in original order; continue escaping ASS characters before emitting text. Use `python3 -B tests/check-caption-index.py /path/to/0.5.20` for exact ASS bytes across cut boundaries, Unicode, unsorted cue rows and variable rates, and `python3 -B tests/check-caption-render-parity.py /path/to/0.5.20` for exact decoded preview/export outputs. Stage timing is not a full-render benchmark.
+
+## Transparent audio splits
+
+For audio stretching only, coalesce adjacent source intervals when their endpoints and playback rates are exactly equal. Real gaps, even sub-frame ones, and rate changes remain separate. Group sample counts use the original accumulated output endpoints. Video, masks, captions and project cuts are not rewritten. Exercise tests/check-split-audio-continuity.py against 0.5.21 and compare tests/check-joined-audio-performance.py on synthetic fixtures. A constant-rate run may still have its own tempo-transient behavior; the change removes additional restart seams only.
+
+The 96-way stress comparison uses video decode passthrough (no extra decoder-side vsync insertion) and compares all frame record timestamps/hash plus exact mixed PCM reference; five Linux paired runs were 3.441 → 2.107 s median for this particular adjacent 0.5× fixture. The wider set also covers delayed mic, mono pitch-preserving changes, normalization/noise reduction and tiny real gaps.
+
+## Transparent video splits without masks
+
+For plain source/camera video, normalize only touching equal-rate intervals before the source-frame selection clock. Keep the original cut objects for pointer/zoom/captions, and bypass this video normalization entirely if any project mask is present. Run `python3 -B tests/check-fractional-split-visual.py "$PWD" /path/to/0.5.22` to compare same-rate splits on 60000/1001 fps media, actual-gap/rate-change controls, exact masked output and delayed-camera preview/export. This tests output equivalence, not native playback latency.
+
+
+## Very thin source canvas
+
+In automatic source-aspect sizing only, add background margin when the shorter output edge would be below 64 px; the source layer retains its normal fit and the mask is still applied before compositing. Source-aspect drafts above 15:1 keep the 960 px long-edge budget (the bridge does not request a width when reported source metadata is beyond 15:1). Explicit requested dimensions retain existing validation. Run `python3 -B tests/check-live-thin-source.py` for genuine Linux headless draft/MP4/GIF from a horizontal 32:1 source, portrait 1:32 with opaque coverage, and decoded cadence. No native screen capture or display performance is proven by this fixture.

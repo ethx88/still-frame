@@ -1,0 +1,3 @@
+This five-second example is a synthetic mock app screen. No screen or user input was recorded. The .mov is a static original raster design and the JSON supplies simulated pointer motion and clicks. `generate.py` recreates the raster and events where Pillow and DejaVu Sans are available; the prebuilt assets do not require Pillow.
+
+The optional five-second camera track is a drawn avatar, not a recording of a person. You can regenerate it from the bundled PNG with `ffmpeg -y -loop 1 -i Demo/camera.png -t 5 -r 30 -c:v libx264 -pix_fmt yuv420p -movflags +faststart Demo/camera.mov`. The demo has no mic or system audio.

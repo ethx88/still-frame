@@ -1,0 +1,249 @@
+import { signal, Text, View, type JSX, type GestureResponderEvent } from "nsh";
+import { Slider, Input } from "nsh/base";
+
+export const C = {
+  page: "#101115", panel: "#191a20", line: "#30323b", key: "#292b34", field: "#111217",
+  label: "#edf0f6", quiet: "#acafbc", accent: "#ff7357", warm: "#ffad9a",
+  amber: "#efbe78", blue: "#80c7f1", lavender: "#bcb3ff", mid: "#494d5b",
+};
+export const row = { flexDirection: "row", alignItems: "center", gap: 6 } as const;
+export const mono = { fontFamily: "monospace", fontSize: 11, color: C.quiet } as const;
+export const field = {
+  backgroundColor: C.field, color: C.label, fontSize: 13, borderWidth: 1,
+  borderColor: C.line, borderRadius: 7, paddingHorizontal: 9, paddingVertical: 8,
+  placeholderColor: "#838694",
+} as const;
+export const ring = { outlineWidth: 2, outlineOffset: 2, outlineColor: C.warm } as const;
+export const track = {
+  style: { flex: 1, minWidth: 0, paddingHorizontal: 6 },
+  trackStyle: { height: 22, justifyContent: "center", cursor: "ew-resize" },
+  indicatorStyle: { backgroundColor: C.mid, height: 4, borderRadius: 2 },
+  rangeStyle: { backgroundColor: C.accent, borderRadius: 2 },
+  thumbStyle: { width: 12, height: 12, borderRadius: 6, backgroundColor: "#fafafa" },
+} as const;
+export const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(n, high));
+export const pct = (n: number): `${number}%` => `${clamp(n, 0, 1) * 100}%`;
+
+// Floor instead of rounding at clip boundaries, so 59.99 cannot show as 00:60.
+export function clock(seconds: number, detail = true) {
+  const n = Math.max(0, Math.floor(seconds * 100 + 0.0001));
+  const hours = Math.floor(n / 360000);
+  const two = (x: number) => String(x).padStart(2, "0");
+  return (hours ? hours + ":" : "") + two(Math.floor(n / 6000) % 60) + ":" +
+    two(Math.floor(n / 100) % 60) + (detail ? "." + two(n % 100) : "");
+}
+
+export function Action(props: {
+  label: string; run: () => void; id?: string; hint?: string; disabled?: boolean;
+  tone?: "primary" | "quiet" | "danger"; selected?: boolean; grow?: boolean; small?: boolean;
+}) {
+  const primary = () => props.tone === "primary";
+  return (
+    <View testID={props.id} role="button" accessibilityLabel={props.hint || props.label}
+      disabled={!!props.disabled}
+      onPress={() => { if (!props.disabled) props.run(); }}
+      hoverStyle={{ opacity: 0.82 }} activeStyle={{ opacity: 0.6 }}
+      focusVisibleStyle={ring}
+      style={{
+        flex: props.grow ? 1 : undefined, minWidth: 0, height: props.small ? 25 : 31,
+        justifyContent: "center", alignItems: "center", borderRadius: 7,
+        paddingHorizontal: props.small ? 7 : 10, cursor: props.disabled ? "default" : "pointer",
+        opacity: props.disabled ? 0.4 : 1,
+        backgroundColor: primary() ? C.accent : props.selected ? "#55332f" :
+          props.tone === "quiet" ? "transparent" : C.key,
+      }}>
+      <Text style={{
+        fontSize: props.small ? 11 : 12, fontWeight: "600", numberOfLines: 1,
+        color: primary() ? "#260f0c" : props.selected || props.tone === "danger" ? C.warm :
+          props.tone === "quiet" ? C.quiet : C.label,
+      }}>{props.label}</Text>
+    </View>
+  );
+}
+
+export function Toggle(props: { id: string; label: string; on: boolean; change: (on: boolean) => void }) {
+  return (
+    <View role="switch" testID={props.id} accessibilityLabel={props.label}
+      accessibilityState={{ checked: props.on }} onPress={() => props.change(!props.on)}
+      style={{ ...row, cursor: "pointer", height: 27 }} focusVisibleStyle={ring}>
+      <Text style={{ flex: 1, color: C.label, fontSize: 13 }}>{props.label}</Text>
+      <View style={{
+        width: 30, height: 18, borderRadius: 9, padding: 3, backgroundColor: props.on ? C.accent : C.mid,
+        alignItems: props.on ? "flex-end" : "flex-start",
+      }}>
+        <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: "#ffffff" }} />
+      </View>
+    </View>
+  );
+}
+
+// Preview the slider's readout as it moves. Commit once on release so drag
+// gestures produce one history entry, not hundreds of individual edits.
+export function Adjust(props: {
+  id: string; label: string; value: number;
+  min: number; max: number; step: number; format?: "pct" | "scale" | "px";
+  change: (value: number) => void;
+}) {
+  const dragging = signal<number | undefined>(undefined);
+  const n = () => dragging() ?? props.value;
+  const valueLabel = () => props.format === "pct" ? Math.round(n() * 100) + "%" :
+    props.format === "px" ? Math.round(n()) + " px" : Number(n().toFixed(2)) + "×";
+  const end = (v: number) => {
+    dragging.set(undefined);
+    const next = clamp(Number(v.toFixed(4)), props.min, props.max);
+    if (next !== props.value) props.change(next);
+  };
+  return (
+    <View style={{ gap: 1 }}>
+      <View style={row}>
+        <Text style={{ flex: 1, color: C.label, fontSize: 13 }}>{props.label}</Text>
+        <Text style={{ ...mono, color: C.label }}>{valueLabel()}</Text>
+      </View>
+      <View style={row}>
+        <Action id={props.id + "-minus"} hint={"Decrease " + props.label} label="−" small
+          disabled={n() <= props.min} run={() => end(n() - props.step)} />
+        <Slider {...track} testID={props.id} value={n()} min={props.min} max={props.max} step={props.step}
+          accessibilityLabel={props.label}
+          onChange={(e) => { if (typeof e.value === "number") dragging.set(e.value); }}
+          onChangeEnd={(e) => { if (typeof e.value === "number") end(e.value); }} />
+        <Action id={props.id + "-plus"} hint={"Increase " + props.label} label="+" small
+          disabled={n() >= props.max} run={() => end(n() + props.step)} />
+      </View>
+    </View>
+  );
+}
+
+export function Section(props: { title: string; note?: string; children: JSX.Element }) {
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={{ ...row, justifyContent: "space-between" }}>
+        <Text style={{ fontSize: 12, fontWeight: "700", color: C.label }}>{props.title}</Text>
+        <If when={!!props.note}><Text style={mono}>{props.note}</Text></If>
+      </View>
+      {props.children}
+    </View>
+  );
+}
+
+export function Hint(props: { text: string }) {
+  return <Text style={{ fontSize: 12, lineHeight: 17, color: C.quiet }}>{props.text}</Text>;
+}
+
+export function Rule() {
+  return <View style={{ height: 1, backgroundColor: C.line }} />;
+}
+
+type Clip = { start: number; end: number; rate?: number; scale?: number; text?: string; kind?: string };
+export function Lane(props: {
+  id: string; clips: Clip[]; tint: string; length: number; selected: number;
+  seek: (time: number, index: number) => void;
+}) {
+  const width = signal(1);
+  const seek = (x: number) => {
+    const time = clamp(x / width(), 0, 1) * props.length;
+    const index = props.clips.findIndex(item => item.start <= time && time < item.end);
+    props.seek(time, index);
+  };
+  const label = (clip: Clip) => clip.rate ? clip.rate + "×" :
+    clip.scale ? clip.scale.toFixed(2) + "×" : (clip.text || clip.kind || "").replace(/\s+/g, " ").slice(0, 36);
+  return (
+    <View testID={props.id} onLayout={(e) => width.set(Math.max(1, e.bounds.size.width))}
+      style={{ height: 24, backgroundColor: C.field, borderRadius: 4, cursor: "crosshair", overflow: "hidden" }}
+      onPress={(e) => seek(e.position.x)}>
+      <Each of={props.clips} key="index">{(clip, i) => (
+        <View style={{
+          pointerEvents: "none", position: "absolute", top: 0, bottom: 0, justifyContent: "center",
+          left: pct(clip().start / props.length), width: pct((clip().end - clip().start) / props.length),
+          borderRadius: 4, borderWidth: 1, borderColor: i() === props.selected ? props.tint : C.field,
+          backgroundColor: props.tint + (i() === props.selected ? "52" : "2b"), overflow: "hidden",
+        }}>
+          <If when={(clip().end - clip().start) / props.length * width() > 46}>
+            <Text style={{ fontSize: 11, paddingHorizontal: 7, color: props.tint, fontWeight: "600", numberOfLines: 1 }}>
+              {label(clip())}
+            </Text>
+          </If>
+        </View>
+      )}</Each>
+    </View>
+  );
+}
+
+export function ColorField(props: { id: string; label: string; value: string; apply: (color: string) => void }) {
+  const typing = signal("");
+  const valid = () => /^#[0-9a-f]{6}$/i.test(typing().trim());
+  const save = () => {
+    if (!valid()) return;
+    props.apply(typing().trim().toUpperCase());
+    typing.set("");
+  };
+  return (
+    <View style={{ gap: 5 }}>
+      <Text style={{ color: C.label, fontSize: 12 }}>{props.label}</Text>
+      <View style={row}>
+        <View style={{ width: 24, height: 24, borderRadius: 6, backgroundColor: props.value, borderColor: C.mid, borderWidth: 1 }} />
+        <Input testID={props.id} accessibilityLabel={props.label} style={{ ...field, flex: 1, fontFamily: "monospace", height: 30 }}
+          autoCapitalize="none" autoCorrect={false} maxLength={7} placeholder={props.value}
+          value={typing()} onChange={({ value }) => typing.set(value)} onSubmit={save} />
+        <Action small id={props.id + "-apply"} label="Apply" disabled={!valid()} run={save} />
+      </View>
+    </View>
+  );
+}
+
+export type Area = { x: number; y: number; width: number; height: number };
+const extent = (a: Area) => ({ left: pct(a.x), top: pct(a.y), width: pct(a.width), height: pct(a.height) });
+
+// This overlay is exactly the size of the source picture, never its padding
+// or letterbox. The views below it are guides only, not privacy redactions.
+export function MaskOverlay(props: {
+  editable: boolean;
+  visible: Array<Area & { kind: string; color?: string; selected: boolean; lost?: boolean }>;
+  begin: () => void;
+  finish: (box: Area) => void;
+}) {
+  const transient = signal<Area | null>(null);
+  let w = 1, h = 1;
+  let anchor: {x:number; y:number} | null = null;
+  const point = (e: GestureResponderEvent) => ({
+    x: clamp(e.locationX / w, 0, 1), y: clamp(e.locationY / h, 0, 1),
+  });
+  const region = (e: GestureResponderEvent) => {
+    if (!anchor || !props.editable) return null;
+    const p = point(e);
+    const x = Math.min(anchor.x, p.x), y = Math.min(anchor.y, p.y);
+    const width = Math.abs(anchor.x - p.x), height = Math.abs(anchor.y - p.y);
+    if (width * w < 2 || height * h < 2) return null;
+    // Round the outline outwards, never inwards, at 0.01% precision.
+    const left = Math.floor(x * 10000), top = Math.floor(y * 10000);
+    const right = Math.min(10000, Math.ceil(Math.max(anchor.x, p.x) * 10000));
+    const bottom = Math.min(10000, Math.ceil(Math.max(anchor.y, p.y) * 10000));
+    return { x: left / 10000, y: top / 10000,
+      width: Math.min(1 - left / 10000, (right - left) / 10000),
+      height: Math.min(1 - top / 10000, (bottom - top) / 10000) };
+  };
+  const clear = () => { anchor = null; transient.set(null); };
+  return (
+    <View testID="mask-plane" accessibilityLabel="Mask guide on original video"
+      style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, overflow: "hidden",
+        pointerEvents: props.editable ? "auto" : "none", cursor: props.editable ? "crosshair" : "default" }}
+      onLayout={({ bounds }) => { w = Math.max(1, bounds.size.width); h = Math.max(1, bounds.size.height); }}
+      onStartShouldSetResponder={() => props.editable}
+      onResponderGrant={(e) => { if (props.editable) { props.begin(); anchor = point(e); } return true; }}
+      onResponderMove={(e) => transient.set(region(e))}
+      onResponderRelease={(e) => { const box = region(e); clear(); if (box) props.finish(box); }}
+      onResponderTerminate={clear}>
+      <Each of={props.visible} key="index">{(mask, i) => (
+        <View testID={"guide-" + i()} style={{
+          ...extent(mask()), position: "absolute", pointerEvents: "none",
+          borderWidth: mask().lost ? 0 : mask().selected ? 2 : 1, borderStyle: "dashed",
+          borderColor: mask().selected ? C.accent : mask().kind === "highlight" ? mask().color || C.amber : "#ffffff",
+          backgroundColor: mask().kind === "solid" ? mask().color || "#111827" : "#ffffff16",
+        }} />
+      )}</Each>
+      <If when={transient()}>{(box) =>
+        <View style={{ ...extent(box()), position: "absolute", pointerEvents: "none",
+          borderWidth: 2, borderColor: "#ffffff", backgroundColor: "#ff735739" }}/>
+      }</If>
+    </View>
+  );
+}

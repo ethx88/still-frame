@@ -1,0 +1,70 @@
+{
+  "name": "Stillframe",
+  "id": "com.stillframe.studio",
+  "entry": "main.tsx",
+  "version": "0.5.24",
+  "build": 6,
+  "nsh": ">=0.9.0, <0.10.0",
+  "appearance": "dark",
+  "application": {
+    "quitMode": "lastWindowClosed"
+  },
+  "window": {
+    "title": "Stillframe",
+    "defaultSize": {
+      "width": 1180,
+      "height": 748
+    },
+    "minSize": {
+      "width": 1000,
+      "height": 660
+    }
+  },
+  "macos": {
+    "infoPlist": {
+      "LSMinimumSystemVersion": "15.0",
+      "NSAppTransportSecurity": {
+        "NSAllowsLocalNetworking": true
+      }
+    }
+  },
+  "capabilities": {
+    "application": true,
+    "audio": true,
+    "clipboard": true,
+    "windows": {
+      "kinds": [
+        "normal"
+      ],
+      "max": 1
+    },
+    "network": {
+      "http": [
+        {
+          "host": "127.0.0.1",
+          "port": 7462,
+          "schemes": [
+            "http"
+          ],
+          "methods": [
+            "GET",
+            "POST"
+          ],
+          "pathPrefix": "/api/"
+        },
+        {
+          "host": "127.0.0.1",
+          "port": 7462,
+          "schemes": [
+            "http"
+          ],
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
+          "pathPrefix": "/media/"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,41 @@
+"""The draft decoder budget never changes masks, manual exports or unsupported sources."""
+import unittest
+from unittest.mock import patch
+from render import draft_decoder_threads
+
+
+def screen(**kwargs):
+    return {"codec_name": "h264", "width": 3840, "height": 2160, "avg_frame_rate": "60000/1001", **kwargs}
+
+
+class DecoderBudget(unittest.TestCase):
+    def budget(self, src=None, *, draft=True, masked=False):
+        return draft_decoder_threads(screen() if src is None else src,
+                                     preview_draft=draft, has_masks=masked)
+
+    @patch.dict("os.environ", {"STILLFRAME_LIMIT_DRAFT_DECODER": "1"})
+    def test_measured_geometry_and_cadence(self):
+        self.assertEqual(self.budget(), 4)
+        self.assertEqual(self.budget(screen(width=3840, height=2160, avg_frame_rate="60/1")), 4)
+        self.assertEqual(self.budget(screen(width=2160, height=3840)), 4)
+        self.assertEqual(self.budget(screen(width=1920, height=1080)), 0)
+        self.assertEqual(self.budget(screen(avg_frame_rate="2997/100")), 0)
+        self.assertEqual(self.budget(screen(avg_frame_rate="0/0")), 0)
+        self.assertEqual(self.budget(screen(avg_frame_rate="49999/1000")), 0)
+        self.assertEqual(self.budget(screen(avg_frame_rate="50/1")), 4)
+        self.assertEqual(self.budget(screen(codec_name="hevc")), 0)
+        self.assertEqual(self.budget(screen(tags={"rotate":"90"})), 0)
+
+    @patch.dict("os.environ", {"STILLFRAME_LIMIT_DRAFT_DECODER": "1"})
+    def test_other_routes(self):
+        self.assertEqual(self.budget(masked=True), 0)
+        self.assertEqual(self.budget(draft=False), 0)
+        self.assertEqual(self.budget({}), 0)
+
+    @patch.dict("os.environ", {"STILLFRAME_LIMIT_DRAFT_DECODER": "0"})
+    def test_opt_out(self):
+        self.assertEqual(self.budget(), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

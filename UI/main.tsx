@@ -1,0 +1,513 @@
+import { Clipboard, Scroll, Text, View, cleanup, computed, effect, keymap, mount, signal } from "nsh";
+import { AlertDialog, Input } from "nsh/base";
+import { Application, GlobalShortcut, Window } from "nsh/desktop";
+import { bridgePort, bridgeToken } from "./connection";
+import { Action, Label, Picker, clockText, ink, soft, edge, accent, row, panel } from "./controls";
+import { Recorder, type Sources, type StartRequest } from "./capture";
+import { Editor } from "./editor";
+
+type Page = "record"|"library"|"edit"|"live";
+type Phase = "idle"|"starting"|"recording"|"stopping"|"editing"|"error";
+type Job = { state:"idle"|"running"|"done"|"error"; url?:string; path?:string;
+  progress?:number; available?:boolean; message?:string; index?:number; lostCount?:number; backend?:"vision"|"swift"|"opencv" };
+type Status = { phase:Phase; projectId?:string; project?:any; error?:string; warning?:string|null; sourceUrl?:string;
+  export:Job; preview:Job; waitPreview?:boolean; previewTitleStable?:boolean; transcription?:Job; tracking?:Job };
+type ProjectItem = { id:string; title?:string; updatedAt:string; duration:number };
+const origin="http://127.0.0.1:"+bridgePort;
+const STOP_KEY="mod+shift+2";
+const active = (phase?:Phase) => phase==="starting" || phase==="recording" || phase==="stopping";
+const rendering = (s:Status|null) =>
+  s?.export?.state==="running" || s?.preview?.state==="running" || s?.transcription?.state==="running" || s?.tracking?.state==="running";
+
+async function request(path:string, payload?:object) {
+  const post=payload!==undefined;
+  const res=await fetch(origin+"/api/"+path,{
+    method:post?"POST":"GET",
+    headers:{"X-Stillframe":bridgeToken, "Content-Type":"application/json"},
+    ...(post ? {body:JSON.stringify(payload)} : {}),
+    signal:AbortSignal.timeout(path==="sources"?30000:12000)
+  });
+  let data:any;
+  try { data=await res.json(); } catch { throw Error("Unexpected response from the local recorder."); }
+  if (!res.ok) throw Error(data?.error || "Local recorder error: "+res.status);
+  return data;
+}
+function media(url?:string) {
+  return typeof url==="string" && url.startsWith(origin+"/media/") ? url : "";
+}
+function problem(e:any) {
+  return String(e?.message ?? e ?? "Operation failed").split(bridgeToken).join("…").replace(/\s+/g," ").slice(0,560);
+}
+function outputSize(kind:"mp4"|"gif",aspect:string,resolution:string,fps:string) {
+  const rate=kind==="gif"?15:Number(fps);
+  if(aspect==="source") return {kind,fps:rate};
+  const pixels=Math.min(Number(resolution),kind==="gif"?1080:2160);
+  const [a,b]=aspect.split(":").map(Number);
+  const scale = a>0 && b>0 ? Math.min(pixels/Math.min(a,b),4096/Math.max(a,b)) : 0;
+  const even=(n:number)=>Math.max(64,Math.round(n/2)*2);
+  return scale ? { kind, fps:rate, width:even(a*scale), height:even(b*scale) } : {kind,fps:rate};
+}
+function progress(prefix:string, job?:Job) {
+  return prefix + (typeof job?.progress==="number" ? "  "+Math.round(Math.max(0,Math.min(1,job.progress))*100)+"%" : "…");
+}
+function localDate(text:string) {
+  const d=new Date(text);
+  if (isNaN(d.getTime())) return "";
+  const n=(x:number)=>String(x).padStart(2,"0");
+  return d.getFullYear()+"-"+n(d.getMonth()+1)+"-"+n(d.getDate())+"   "+n(d.getHours())+":"+n(d.getMinutes());
+}
+
+function App() {
+  const page=signal<Page>("record"), state=signal<Status|null>(null), sources=signal<Sources|null>(null);
+  const projects=signal<ProjectItem[]>([]), project=signal<any>(null), id=signal("");
+  const pending=signal(""), message=signal(""), failure=signal(""), offline=signal(false);
+  const file=signal(""), dirty=signal(false), contentDirty=signal(false), previewURL=signal(""), sourceURL=signal("");
+  const delay=signal(0), elapsed=signal(0), summary=signal(""), hotkey=signal(false);
+  // Output preferences belong to the session, never to the immutable source.
+  const resolution=signal("1080"), fps=signal("30");
+  const quality=signal("balanced"), codec=signal("h264");
+  const exporting=signal("Exporting");
+  function exportMedia(kind:"mp4"|"gif") {
+    if (!canEdit()) return;
+    const size=outputSize(kind,project()?.style?.aspect ?? "16:9",resolution(),fps());
+    const dimensions=size.width && size.height ? size.width+" × "+size.height : "Source aspect";
+    exporting.set("Exporting "+(kind==="gif"?"GIF":codec()==="hevc"?"MP4 / HEVC":"MP4 / H.264")+" · "+dimensions);
+    // Defaults are the bridge's H.264/Balanced. GIFs have neither a video codec
+    // nor an MP4 quality setting, regardless of the last video export.
+    editorAction("export",kind==="gif"?size:{
+      ...size, ...(quality()!=="balanced"?{quality:quality()}:{}), ...(codec()!=="h264"?{codec:codec()}:{})
+    });
+  }
+  const phase=computed(()=>state()?.phase ?? "idle");
+  const busy=computed(()=>!!pending() || rendering(state()) || !!delay() || active(phase()));
+  const canEdit=()=>page()==="edit" && !!project() && !busy();
+  function canRename() {
+    if (canEdit()) return true;
+    const s=state();
+    return page()==="edit" && !!project() && s?.previewTitleStable===true &&
+      s.preview.state==="running" && !pending() && !delay() && !active(phase()) && !contentDirty() &&
+      s.export?.state!=="running" && s.tracking?.state!=="running" && s.transcription?.state!=="running";
+  }
+  const canSave=()=>canEdit() || (canRename() && !contentDirty());
+  let mounted=true, polling=false, epoch=0, saveTimer=0, delayTimer=0;
+  let began=0, closing=false, quitWhenFinished=false, waitPreviewDisabled=false;
+
+  function report(note:string) { message.set(String(note)); failure.set(""); file.set(""); }
+  function fail(error:any) { failure.set(problem(error)); message.set(""); file.set(""); }
+  function savedPath(path:string) { report("Saved"); file.set(path); }
+  async function copyPath() {
+    try {
+      if (await Clipboard.writeText(file()) === "failed") throw Error("Copy failed. Select the path in the status bar instead.");
+      message.set("Path copied");
+    } catch(e) { fail(e); }
+  }
+  function replaceProject(s:Status) {
+    if (!s.project || !s.projectId) throw Error("No editable project was returned.");
+    id.set(s.projectId); project.set(s.project); dirty.set(false); contentDirty.set(false); sourceURL.set(media(s.sourceUrl));
+    previewURL.set(""); page.set("edit");
+  }
+  function adopt(s:Status, forceProject=false) {
+    if (!mounted) return;
+    const old=state();
+    state.set(s); offline.set(false);
+    if(active(s.phase)) {
+      page.set("live");
+      if (s.phase==="recording" && old?.phase!=="recording") {
+        began=Date.now(); elapsed.set(0);
+      }
+    } else if(s.phase==="error" && (old?.phase!=="error" || old.error!==s.error)) {
+      page.set("record"); fail(s.error || "Recording did not finish.");
+    } else if (s.project && s.projectId && (forceProject || s.projectId!==id() || active(old?.phase))) {
+      replaceProject(s);
+      report(active(old?.phase)?"Recording saved.":"");
+    } else if(page()==="live" && !delay()) page.set("record");
+
+    if (s.tracking?.state==="done" && old?.tracking?.state==="running") {
+      replaceProject(s); report(s.tracking.message || "Mask tracking finished. Review the rendered preview.");
+    }
+    if (s.transcription?.state==="done" && old?.transcription?.state==="running") {
+      replaceProject(s); report("Captions ready. Review the transcript before export.");
+    }
+    if (s.preview?.state==="done" && old?.preview?.state==="running") {
+      previewURL.set(media(s.preview.url)); report("Edited preview ready.");
+    }
+    if (s.export?.state==="done" && s.export.path && old?.export?.state==="running") savedPath(s.export.path);
+    for (const name of ["preview","export","transcription","tracking"] as const) {
+      if (s[name]?.state==="error" && old?.[name]?.state!=="error") {
+        // The previous draft URL is no longer served after a failed refresh.
+        // Keep the source clock and let the editor return to the original.
+        if (name==="preview") previewURL.set("");
+        fail(s[name]?.message || "Processing failed.");
+      }
+    }
+    if(s.warning && s.warning!==old?.warning) fail("Recording warning: "+s.warning);
+    if(quitWhenFinished && !active(s.phase)) {
+      quitWhenFinished=false;
+      if(s.phase!=="error") Application.quit();
+    }
+  }
+  function canWaitPreview() {
+    const current=state();
+    return !waitPreviewDisabled && current?.waitPreview === true && current.preview?.state === "running";
+  }
+  // An old /status response may not undo a more recent mutation.
+  async function poll() {
+    if (polling || pending() || delay() || !mounted) return;
+    const ticket=epoch;
+    polling=true;
+    try {
+      const wait=canWaitPreview();
+      let response:Status;
+      try {
+        response=await request(wait?"status?wait=preview":"status");
+      } catch(e) {
+        if(!wait || ticket!==epoch || !mounted) throw e;
+        // A partial bridge upgrade or unavailable HTTP wait must not
+        // prevent ordinary status checks for the remainder of this session.
+        waitPreviewDisabled=true;
+        response=await request("status");
+      }
+      if(ticket===epoch && mounted) adopt(response);
+    } catch { if(ticket===epoch && mounted) offline.set(true); }
+    finally { polling=false; }
+  }
+  async function work(label:string,job:()=>Promise<void>) {
+    if(pending()) return;
+    epoch++; pending.set(label); report("");
+    try { await job(); }
+    catch(e) { if(mounted) fail(e); }
+    finally {
+      if(mounted) {
+        pending.set("");
+        if (canWaitPreview()) void poll();
+      }
+    }
+  }
+  async function persist() {
+    if (!project() || !id() || !dirty()) return;
+    const copy=project();
+    const titleOnly=state()?.previewTitleStable===true && !contentDirty();
+    const reply=titleOnly
+      ? await request("project-title",{projectId:id(),title:copy.title ?? ""})
+      : await request("project",{project:copy,projectId:id()});
+    if (project()===copy) { dirty.set(false); contentDirty.set(false); }
+    adopt(reply);
+  }
+  function save() {
+    if(!canSave() || !dirty()) return;
+    void work("Saving",async()=>{
+      await persist();
+      if(!message() && !failure()) report("Project saved.");
+    });
+  }
+  function update(next:any) {
+    if (!canEdit() || !next || next===project()) return;
+    project.set(next); dirty.set(true); contentDirty.set(true); previewURL.set(""); report("");
+    clearTimeout(saveTimer);
+    saveTimer=setTimeout(save,1100);
+  }
+  function renameTitle(title:string) {
+    if(!canRename() || title===(project()?.title ?? "")) return;
+    const next={...project(),title};
+    if(state()?.previewTitleStable!==true) { update(next); return; }
+    project.set(next); dirty.set(true); report("");
+    clearTimeout(saveTimer);
+    saveTimer=setTimeout(save,1100);
+  }
+  function library() {
+    if(busy()) return;
+    void work("Loading projects",async()=>{
+      await persist();
+      const list=await request("projects");
+      projects.set(list.projects || []); page.set("library");
+    });
+  }
+  function openProject(projectId?:string) {
+    if (busy()) return;
+    void work(projectId?"Opening project":"Preparing demo",async()=>{
+      await persist();
+      adopt(await request(projectId?"open":"demo",projectId?{id:projectId}:{}),true);
+    });
+  }
+  function newRecording() {
+    if(busy()) return;
+    void work("Preparing recorder",async()=>{
+      await persist(); page.set("record"); sources.set(null);
+    });
+  }
+  function loadSources() {
+    if(busy()) return;
+    void work("Reading sources",async()=>{
+      try { sources.set(await request("sources")); offline.set(false); }
+      catch(e) { sources.set(null); throw e; }
+    });
+  }
+  function start(requestBody:StartRequest,seconds:number,source:string) {
+    if(busy() || offline() || page()!=="record") return;
+    elapsed.set(0); report("");
+    const mic = sources()?.microphones.find(item=>item.id===requestBody.mic)?.name;
+    const camera = sources()?.cameras.find(item=>item.id===requestBody.camera)?.name;
+    summary.set([source, requestBody.fps+" fps", requestBody.mic ? "Mic: "+(mic || "default"):null,
+      requestBody.camera?"Camera: "+(camera || "default"):null, requestBody.systemAudio?"System audio":null].filter(Boolean).join("   ·   "));
+    const launch=()=>{
+      clearInterval(delayTimer); delay.set(0);
+      void work("Starting recorder",async()=>{
+        try { adopt(await request("start",requestBody)); }
+        catch(e) {
+          // A timeout need not mean a failed start. Query the helper before allowing a retry.
+          try { adopt(await request("status")); } catch { offline.set(true); }
+          if(!active(phase())) page.set("record");
+          throw e;
+        }
+      });
+    };
+    epoch++; delay.set(seconds); page.set("live");
+    if(!seconds) {launch(); return;}
+    delayTimer=setInterval(()=>{
+      if(delay()<=1) launch(); else delay.set(delay()-1);
+    },1000);
+  }
+  function cancel() {
+    if(!delay()) return;
+    clearInterval(delayTimer); delay.set(0); page.set("record"); report("Countdown cancelled.");
+  }
+  function stop() {
+    if(!active(phase()) || phase()==="stopping" || pending()) return;
+    void work("Stopping recorder",async()=>{
+      try { adopt(await request("stop",{})); }
+      catch(e) {
+        quitWhenFinished=false;
+        try { adopt(await request("status")); } catch { offline.set(true); }
+        if(phase()!=="editing") throw e;
+      }
+    });
+  }
+  function editorAction(action:"export"|"preview"|"transcribe"|"autozooms"|"captions/import"|"captions/export"|"track-mask",args:object={}) {
+    if(!canEdit()) return;
+    void work("Updating project",async()=>{
+      await persist();
+      const s=await request(action,args);
+      if(action==="captions/export") { savedPath(s.path); return; }
+      adopt(s, action==="autozooms" || action==="captions/import");
+      if(action==="autozooms") report("Rebuilt zooms from recorded clicks.");
+      if(action==="captions/import") report("Captions imported.");
+    });
+  }
+  async function importSRT(srt:string) {
+    if (!canEdit()) return;
+    const prior=id();
+    try {
+      if(project().captions?.length) {
+        const answer=await AlertDialog.show({ title:"Replace captions?", description:"The SRT file will replace this project's existing captions.",
+          actions:[{id:"cancel",label:"Cancel",role:"cancel"},{id:"replace",label:"Replace",role:"destructive"}] });
+        if(answer.action!=="replace" || prior!==id()) return;
+      }
+      editorAction("captions/import",{srt});
+    } catch(e) { fail(e); }
+  }
+  async function requestQuit() {
+    if(closing) return;
+    closing=true;
+    try {
+      if(delay()) cancel();
+      if(active(phase())) {
+        const choice=await AlertDialog.show({title:"Stop and quit?",description:"Finish this recording and save it before closing Stillframe.",
+          actions:[{id:"stay",label:"Keep recording",role:"cancel"},{id:"quit",label:"Stop and quit"}]});
+        if(choice.action==="quit") {
+          if(active(phase())) {quitWhenFinished=true;stop();}
+          else Application.quit();
+        }
+        return;
+      }
+      if(pending()) { fail("Wait for the current request to finish, then quit again."); return; }
+      if(rendering(state())) {
+        const choice=await AlertDialog.show({title:"Cancel processing and quit?",description:"Processing is still in progress. The current job will be interrupted.",
+          actions:[{id:"stay",label:"Keep working",role:"cancel"},{id:"quit",label:"Quit",role:"destructive"}]});
+        if(choice.action!=="quit") return;
+      }
+      if(dirty()) {
+        epoch++; pending.set("Saving");
+        try { await persist(); }
+        catch(e){
+          const answer=await AlertDialog.show({title:"Changes could not be saved.",description:problem(e),
+            actions:[{id:"stay",label:"Keep editing",role:"cancel"},{id:"discard",label:"Discard changes",role:"destructive"}]});
+          if(answer.action!=="discard") return;
+        } finally {pending.set("");}
+      }
+      Application.quit();
+    } catch(e) { fail(e); }
+    finally {closing=false;}
+  }
+
+  cleanup(Application.on("quitRequest",requestQuit));
+  keymap.bind("mod+s",save);
+  keymap.bind("mod+o",library);
+  keymap.bind("escape",cancel,{when:"notEditing"});
+  effect(()=>{
+    if(phase()!=="recording") return;
+    let alive=true;
+    GlobalShortcut.register(STOP_KEY,stop).then(ok=>{ if(alive) hotkey.set(ok); else if(ok) GlobalShortcut.unregister(STOP_KEY); }).catch(()=>{});
+    const timer=setInterval(()=>elapsed.set((Date.now()-began)/1000),500);
+    return ()=>{alive=false;clearInterval(timer); hotkey.set(false); GlobalShortcut.unregister(STOP_KEY);};
+  });
+  const timer=setInterval(()=>{
+    if(offline() || active(phase()) || rendering(state()) || !state()) void poll();
+  },750);
+  cleanup(()=>{mounted=false;clearInterval(timer);clearInterval(delayTimer);clearTimeout(saveTimer);});
+  void poll();
+
+  const statusLine=computed(()=>{
+    const s=state();
+    if(offline()) return "Local recorder unavailable. Retrying…";
+    if(failure()) return failure();
+    if(pending()) return pending()+"…";
+    if(s?.export?.state==="running") return progress(exporting(),s.export);
+    if(s?.preview?.state==="running") return progress("Rendering preview",s.preview);
+    if(s?.tracking?.state==="running") return s.tracking.backend==="vision" ? "Following mask with Apple Vision…" : s.tracking.backend==="swift" ? "Following mask with Swift…" : "Following mask target locally…";
+    if(s?.transcription?.state==="running") return "Transcribing microphone audio locally…";
+    if(message()) return message();
+    if(dirty()) return "Unsaved changes";
+    if(page()==="edit") return "All changes saved";
+    return state() ? "On this Mac" : "Connecting to local recorder…";
+  });
+  const jobProgress=computed(()=>{
+    const s=state();
+    const job=s?.export?.state==="running"?s.export:s?.preview?.state==="running"?s.preview:null;
+    return typeof job?.progress==="number"?Math.max(0,Math.min(job.progress,1)):null;
+  });
+  const title=()=>project()?.title || (id()?"Recording "+id().slice(0,8):"");
+  const liveTitle=()=>delay()?"Recording starts in":phase()==="recording"?"Recording":phase()==="stopping"?"Saving recording…":"Starting recorder…";
+  const sourceSize=()=>project()?.style?.aspect==="source";
+  return (
+    <Window id="main" title="Stillframe" closeOnPress={false} onClosePress={requestQuit}
+      defaultSize={{width:1180,height:748}} minSize={{width:1000,height:660}}>
+      <View style={{flex:1,backgroundColor:"#101115"}}>
+        <View style={{...row,gap:8,paddingHorizontal:16,height:60,borderBottomWidth:1,borderColor:"#272831"}}>
+          <View style={{height:22,width:22,borderRadius:7,borderWidth:2,borderColor:ink,alignItems:"center",justifyContent:"center"}}>
+            <View style={{height:10,width:10,borderRadius:5,backgroundColor:accent}}/>
+          </View>
+          <Text style={{fontWeight:650,fontSize:17,letterSpacing:-.4,color:ink}}>Stillframe</Text>
+          <If when={page()==="edit"}>
+            <View style={{flex:1,marginLeft:10}}>
+              <Input testID="project-title" accessibilityLabel="Project title" placeholder="Recording title"
+                autoCorrect={false} readonly={!canRename()} maxLength={80}
+                value={project()?.title || ""} onChange={({value})=>renameTitle(value)}
+                style={{fontSize:13,fontWeight:550,color:ink,height:32,paddingHorizontal:10,backgroundColor:"#1d1e24",borderRadius:7}}/>
+            </View>
+            <Action label="Save" testID="save" disabled={!canSave() || !dirty()} run={save}/>
+            <View style={{width:1,height:22,backgroundColor:edge,marginHorizontal:2}}/>
+            <If when={!sourceSize()} else={<Label text="Source aspect"/>}>
+              <Picker testID="resolution" label="Export resolution" width={96} value={resolution()} onChange={resolution.set} disabled={busy()}
+                items={[{title:"720p",value:"720"},{title:"1080p",value:"1080"},{title:"2160p",value:"2160"}]}/>
+            </If>
+            <Picker testID="export-fps" label="MP4 frame rate" width={92} value={fps()} onChange={fps.set} disabled={busy()}
+              items={[{title:"24 fps",value:"24"},{title:"30 fps",value:"30"},{title:"60 fps",value:"60"}]}/>
+            <Picker testID="export-codec" label="MP4 video codec" width={92} value={codec()} onChange={codec.set} disabled={busy()}
+              items={[{title:"H.264",value:"h264"},{title:"HEVC",value:"hevc"}]}/>
+            <Picker testID="export-quality" label="MP4 quality" width={114} value={quality()} onChange={quality.set} disabled={busy()}
+              items={[{title:"Draft",value:"draft"},{title:"Balanced",value:"balanced"},{title:"High",value:"high"}]}/>
+            <View style={{width:1,height:22,backgroundColor:edge,marginHorizontal:2}}/>
+          </If>
+          <If when={page()!=="edit"}><View style={{flex:1}}/></If>
+          <If when={page()!=="live"}>
+            <If when={page()==="record" || page()==="library"}>
+              <Action label="Open demo" testID="demo" run={()=>openProject()} disabled={busy()} hint="Open a synthetic recording without capturing your screen."/>
+            </If>
+            <If when={page()!=="library"}>
+              <Action label="Projects" run={library} disabled={busy()} testID="projects"/>
+            </If>
+            <If when={page()!=="record"}>
+              <Action label="New recording" run={newRecording} disabled={busy()}/>
+            </If>
+          </If>
+        </View>
+        <If when={page()==="record" || page()==="live"}>
+          <View style={{flex:1,display:page()==="record" ? "flex":"none"}}>
+            <Recorder sources={sources()} disabled={busy() || !state() || offline()} loadSources={loadSources} start={start}/>
+          </View>
+        </If>
+        <If when={page()==="library"}>
+          <View style={{flex:1,width:"100%",maxWidth:900,alignSelf:"center",padding:24,gap:18}}>
+            <View style={{...row,justifyContent:"space-between"}}>
+              <Text role="header" style={{fontSize:23,fontWeight:650,color:ink}}>Projects</Text>
+              <Action label="Refresh" run={library} disabled={busy()}/>
+            </View>
+            <Scroll style={{flex:1}} contentStyle={{gap:8,paddingBottom:18}}>
+              <If when={!projects().length}>
+                <Text style={{color:soft,fontSize:14}}>No projects yet. Start a recording or open the demo.</Text>
+              </If>
+              <Each of={projects()} key={item=>item.id}>{(item)=>
+                <View style={{...panel,...row,padding:16,gap:20}}>
+                  <View style={{flex:1,gap:6}}>
+                    <Text style={{color:ink,fontSize:15,fontWeight:600,numberOfLines:1}}>{item().title || "Recording "+item().id.slice(0,8)}</Text>
+                    <Label text={localDate(item().updatedAt)+"   ·   "+item().id.slice(0,8)}/>
+                  </View>
+                  <Text style={{color:soft,fontVariant:"tabular-nums",fontSize:13}}>{clockText(item().duration)}</Text>
+                  <Action label="Open" testID={"open-"+item().id} run={()=>openProject(item().id)} disabled={busy()}/>
+                </View>
+              }</Each>
+            </Scroll>
+          </View>
+        </If>
+        <If when={page()==="live"}>
+          <View style={{flex:1,gap:24,alignItems:"center",justifyContent:"center",paddingHorizontal:40}}>
+            <View style={{...row,gap:10}}>
+              <View style={{width:10,height:10,borderRadius:5,backgroundColor:phase()==="recording"?accent:"#c1c5d3"}}/>
+              <Text role="header" style={{color:ink,fontSize:20,fontWeight:600}}>{liveTitle()}</Text>
+            </View>
+            <Text role="timer" style={{fontSize:62,fontWeight:620,fontVariant:"tabular-nums",color:ink}}>{delay()?String(delay()):clockText(elapsed())}</Text>
+            <Text style={{fontSize:15,numberOfLines:2,textAlign:"center",color:soft}}>{summary()}</Text>
+            <If when={delay()>0} else={
+              <Action testID="stop" label="Stop recording" run={stop} strong large disabled={!!pending() || !active(phase()) || phase()==="stopping"}/>
+            }>
+              <Action testID="cancel" label="Cancel countdown" large run={cancel}/>
+            </If>
+            <If when={phase()==="recording"}>
+              <Label text={hotkey()?"Stop from any app with "+keymap.label(STOP_KEY)+" or the menu bar.":"You can also stop from the menu bar."}/>
+              <Action label="Minimize window" run={()=>Window.get("main")?.minimize()}/>
+            </If>
+          </View>
+        </If>
+        <If when={page()==="edit" && !!project()}>
+          <Each of={id()?[id()]:[]}>{()=>
+            <Editor project={project} report={report} update={update} busy={busy}
+              videoURL={sourceURL} previewURL={previewURL} previewMedia={()=>editorAction("preview")}
+              exportMedia={exportMedia}
+              trackMask={(index:number,anchor?:number)=>editorAction("track-mask",{index,anchor,projectId:id()})}
+              tracking={()=>state()?.tracking || {state:"idle"}}
+              regenerateZooms={()=>editorAction("autozooms")}
+              canTranscribe={()=>!!project()?.mic && !!state()?.transcription?.available}
+              transcribe={()=>editorAction("transcribe",{language:"auto"})}
+              importSRT={importSRT} exportSRT={()=>editorAction("captions/export")} />
+          }</Each>
+        </If>
+        <If when={jobProgress()!==null}>
+          <View testID="render-progress" role="progressbar" accessibilityLabel="Render progress"
+            style={{height:3,backgroundColor:edge}}>
+            <View style={{height:3,backgroundColor:accent,width:(String((jobProgress()??0)*100)+"%") as `${number}%`}}/>
+          </View>
+        </If>
+        <View style={{...row,gap:10,paddingHorizontal:20,minHeight:39,borderTopWidth:1,borderColor:edge}}>
+          <View style={{width:7,height:7,borderRadius:4,backgroundColor:offline() || failure()?accent:busy()?"#eec272":state()?"#66cfab":soft}}/>
+          <Text testID="status" accessibilityLiveRegion="polite"
+            style={{fontSize:12,color:offline() || failure()?"#ffb09d":soft,flex:1,numberOfLines:2,userSelect:"text"}}>
+            {statusLine()+(file()?"   "+file():"")}
+          </Text>
+          <If when={!!file()}><Action label="Copy path" run={copyPath}/></If>
+          <If when={!!failure() && failure().length>88}>
+            <Action label="Details" run={()=>{void AlertDialog.show({title:"Stillframe",description:failure(),actions:[{id:"close",label:"OK"}]}).catch(()=>{});}}/>
+          </If>
+          <If when={page()==="edit" && !file() && !failure() && !busy()}>
+            <Text style={{fontSize:11,color:soft}}>
+              {(codec()==="hevc"?"HEVC requires libx265.   ":"")+"MP4: "+(codec()==="hevc"?"HEVC":"H.264")+" · "+quality()+"   /   GIF: 15 fps · silent"}
+            </Text>
+          </If>
+          <If when={page()==="record" && !!project() && !busy()}>
+            <Action label="Back to editor" run={()=>{report("");page.set("edit");}} hint={title()}/>
+          </If>
+        </View>
+      </View>
+    </Window>
+  );
+}
+mount(App);
