@@ -380,3 +380,11 @@ switch modes until release. Verify clearing pending work on player and
 project replacement, playback, cancellation or unmount. Range drags
 must not gain seek requests. Report browser callback timing separately
 from display latency on macOS.
+
+## Selection update work in the subtitle lane (0.5.56)
+
+Use gapped cue lists (48, 500 and 1,000) as well as adjacent cues that
+merge visually. Check Next/Previous, deselection and remount with the
+same colors, clock and mounted node count. Current caption edits must
+remain pending until applied or explicitly discarded. Trace NSH style
+operations separately from timing and memory; do not infer Mac FPS.

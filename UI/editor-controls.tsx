@@ -192,21 +192,25 @@ export function Lane(props: {
     <View testID={props.id} onLayout={(e) => width.set(Math.max(1, e.bounds.size.width))}
       style={{ height: 24, backgroundColor: C.field, borderRadius: 4, cursor: "crosshair", overflow: "hidden" }}
       onPress={(e) => seek(e.position.x)}>
-      <Each of={blocks()} key="index">{(clip, i) => (
-        <View style={{
+      <Each of={blocks()} key="index">{(clip, i) => {
+        // Most cues stay unselected on Next / Previous. Only send a new
+        // block style when its own selection changes, even across gaps.
+        const matches = () => selected(clip(), i());
+        const active = props.id === "captions" ? computed(matches) : matches;
+        return <View style={{
           pointerEvents: "none", position: "absolute", top: 0, bottom: 0, justifyContent: "center",
           left: pct(clip().start / props.length), width: pct((clip().end - clip().start) / props.length),
           borderRadius: thinVideo(clip()) ? 0 : 4, borderWidth: thinVideo(clip()) ? 0 : 1,
-          borderColor: selected(clip(), i()) ? props.tint : C.field,
-          backgroundColor: props.tint + (selected(clip(), i()) ? "52" : "2b"), overflow: "hidden",
+          borderColor: active() ? props.tint : C.field,
+          backgroundColor: props.tint + (active() ? "52" : "2b"), overflow: "hidden",
         }}>
           <If when={!clip().cluster && (clip().end - clip().start) / props.length * width() > 46}>
             <Text style={{ fontSize: 11, paddingHorizontal: 7, color: props.tint, fontWeight: "600", numberOfLines: 1 }}>
               {label(clip().index === undefined ? clip() : (props.clips[clip().index!] ?? clip()))}
             </Text>
           </If>
-        </View>
-      )}</Each>
+        </View>;
+      }}</Each>
       <If when={chosen()}>{(clip) => <View testID={props.id+"-selected-cue"} style={{
         pointerEvents: "none", position: "absolute", top: 0, bottom: 0,
         left: pct(clip().start / props.length), width: pct((clip().end - clip().start) / props.length),
