@@ -14,6 +14,7 @@ node --test tests/render-quit.test.mjs tests/storage-bridge.test.mjs
 python3 -B Render/test_encoder_storage.py
 # Paired headless profiling of background edits with large captions:
 # python3 -B tests/benchmark-caption-history.py /path/to/extracted-baseline --pairs 6
+# python3 -B tests/benchmark-validation.py /path/to/extracted-baseline --pairs 6
 python3 -B tests/benchmark-preview.py
 # With optional OpenCV and NumPy in the current Python:
 python3 -B tests/check-mask-motion.py

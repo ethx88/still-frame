@@ -27,9 +27,12 @@ const validRecord = obj => obj !== null && typeof obj === 'object' && !Array.isA
 function check(ok, reason) {
   if (!ok) throw new TypeError(reason);
 }
+// Avoid building error strings for every successful numeric check. Keep
+// coercion order for non-number bounds supplied by direct JS callers.
 function number(n, lo, hi, label) {
-  check(Number.isFinite(n) && n >= lo && n <= hi,
-    label + ' must be a finite number in [' + lo + ', ' + hi + '].');
+  const ok = Number.isFinite(n) && n >= lo && n <= hi;
+  if (ok && typeof lo === 'number' && typeof hi === 'number') return;
+  check(ok, label + ' must be a finite number in [' + lo + ', ' + hi + '].');
 }
 function durationOf(obj) {
   check(validRecord(obj) && Number.isFinite(obj.duration) && obj.duration > 0,
@@ -37,8 +40,9 @@ function durationOf(obj) {
   return obj.duration;
 }
 function span(start, end, duration, name) {
-  check(Number.isFinite(start) && Number.isFinite(end) && 0 <= start && start < end && end <= duration,
-    name + ' must have 0 ≤ start < end ≤ ' + duration + '.');
+  const ok = Number.isFinite(start) && Number.isFinite(end) && 0 <= start && start < end && end <= duration;
+  if (ok && typeof duration === 'number') return;
+  check(ok, name + ' must have 0 ≤ start < end ≤ ' + duration + '.');
 }
 function color(value, label) {
   check(typeof value === 'string' && /^#[a-fA-F0-9]{6}$/.test(value),
@@ -148,7 +152,7 @@ export function validateProject(p) {
     check(Array.isArray(p[type]), type + ' must be an array.');
     if (type === 'masks') check(p.masks.length <= MAX_MASKS, 'Keep at most ' + MAX_MASKS + ' masks per project.');
     for (const clip of p[type]) {
-      check(validRecord(clip), 'Expected an object in ' + type + '.');
+      if (!validRecord(clip)) throw new TypeError('Expected an object in ' + type + '.');
       span(clip.start, clip.end, duration, type);
       if (type === 'zooms') {
         check(unit(clip.x) && unit(clip.y), 'Zoom x/y must lie in [0, 1].');
