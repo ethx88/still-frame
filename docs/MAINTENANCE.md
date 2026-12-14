@@ -286,3 +286,7 @@ After a focused keyboard action disables its own Split, Cut, Undo or Redo contro
 ## Giảm phần đọc trước cho nháp nhiều đoạn
 
 The first eligible preview attempt groups neighboring audio branches without resetting timestamps. A one-second margin protects the unchanged per-run sample trim and retiming. Both AAC tracks, cut boundaries and workload must meet the gates; masks, manual exports and ordinary retries keep the flat graph. STILLFRAME_DRAFT_AUDIO_GROUPS=0 disables this path independently. Only an identified grouped-filter failure or eligible draft output validation failure permits a flat retry; do not retry storage errors or cancellation. See Render/test_draft_audio_groups.py. Linux evidence does not establish performance or timing on Mac.
+
+## Giữ Draft khi thao tác không đổi timeline
+
+Guard the current range speed, redundant trim and unsplittable keyboard Split before moving Range, updating history or saving. Mixed-rate selections and real Trim, Split and speed edits still follow the existing commit path. Tests compare preview mode, Range, playback, project writes and subsequent edit history on synthetic 96- and 200-segment timelines. No renderer, model or mask changes.

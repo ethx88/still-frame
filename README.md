@@ -1,8 +1,10 @@
-# Stillframe 0.5.42 source preview for macOS
+# Stillframe 0.5.43 source preview for macOS
 
 A local-first screen recorder and video editor built with [Native Shell 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0) and Apple's ScreenCaptureKit. It is an independent project inspired by Screen Studio's workflow, not a copy of its code or branding.
 
 Xem [tiến độ theo từng phase và việc cần làm tiếp](docs/PHASES.md).
+
+In 0.5.43, choosing the current range speed, trimming a range that already contains all retained media, or pressing S at an unsplittable edit edge no longer invalidates the draft or writes the project. Real edits still save normally.
 
 In 0.5.42, eligible many-cut draft previews can group the existing audio cuts before splitting them. This does not change manual export or mask processing. Set STILLFRAME_DRAFT_AUDIO_GROUPS=0 to keep the original draft path. See the phase notes for eligibility and Linux measurements.
 

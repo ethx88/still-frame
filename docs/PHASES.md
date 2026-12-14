@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.42 preview.**
+**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.43 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -264,3 +264,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** Ba cặp Linux nháp 320 × 180/30, 96 đoạn từ nguồn 480 giây: trung vị 42,54 → 18,33 giây, CPU 47,97 → 21,22 giây, RAM đỉnh tiến trình 126,12 → 125,69 MiB. MP4, 648 khung và 1.037.312 mẫu AAC giải mã mỗi kênh trùng. Đối chứng 48 giây, VFR đủ điều kiện, webcam và API giữ đầu ra; trường hợp chỉ có mic/cắt nửa mẫu đi đường cũ. Đã kiểm dựng lại một lần khi lỗi bộ lọc; không thử lại khi hủy hoặc hết dung lượng. Không phải số đo chung cho mọi nháp hoặc trên Mac.
 
 **Còn lại:** Đo trên Mac và các kiểu project khác trước khi nới điều kiện. Ở ca VFR mép cắt lẻ, bản cũ có thể lệch PTS AAC khoảng 5 ms so với đếm mẫu; bản này không chỉnh đồng hồ.
+
+**14/12 · Phase 4, 0.5.43 preview:** Giữ bản nháp, mốc phát và Range nếu thao tác không đổi nội dung: chọn lại tốc độ đang dùng trong vùng, Trim khi vùng đã chứa hết phần giữ, hoặc phím S ngay tại mép không cắt được. Đổi tốc độ thật, cắt hoặc Trim có thay đổi vẫn lưu như trước.
+
+**Đã kiểm:** 96 và 200 đoạn trên NSH/Linux với kéo hai đầu Range đảo chiều, thả và hủy; sáu ca hồi quy. Trong luồng Web với bridge và MP4 tổng hợp thật, ba lệnh không đổi giảm từ 3 xuống 0 yêu cầu lưu và giữ Draft ở 2,00 giây. Đổi 2×, Undo và Trim thật mỗi thao tác đúng một lần lưu, không đổi tệp nguồn. Chưa kiểm trên macOS.
+
+**Tiếp theo:** Kiểm tính đáp ứng khi sửa liên tục trên thiết bị Mac; phần Core, dựng và mask không đổi.
