@@ -464,3 +464,13 @@ Compare separated Zoom lists of 48 and 500 against the same 96/512 cuts.
 Check selecting each direction, deselection and remount: visual styles,
 hit targets and seek count must match, with no project POST. Compare
 NSH trace work separately from native timing and memory.
+
+## Recovery guidance for a capture source that changed (0.5.66)
+
+Preserve the original error. Check a locally acknowledged Start that moves
+from starting to error, with the matching display/window/region and only the
+exact helper source-preflight messages. Use Refresh sources manually and
+select a valid source or reset an invalid crop. Verify the UI never adds a
+new request, retries, changes the source itself, or guesses that permissions
+or unavailable devices are a stale capture source. A Web fixture does not
+validate ScreenCaptureKit or recording permission behavior.
