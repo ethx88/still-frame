@@ -4,11 +4,11 @@ import type {Segment} from "../Core/timeline.mjs";
 
 const origin="http://127.0.0.1:"+bridgePort;
 const api=origin+"/api/";
-async function editor(duration:number,segments:Segment[]) {
+async function editor(duration:number,segments:Segment[],platform:"linux"|"macos"="macos") {
   const source={phase:"editing",projectId:"sample",project:{screen:"screen.mov",duration,segments,
     style:{},captions:[],zooms:[]},sourceUrl:origin+"/media/source/sample.mov",export:{state:"idle"}};
   let preview=false;
-  const app=await open("./main.tsx",{platform:"macos",width:1000,height:660,clock:{},network:{
+  const app=await open("./main.tsx",{platform,width:1000,height:660,clock:{},network:{
     [api+"status"]:()=>({body:{...source,preview:preview?
       {state:"done",url:origin+"/media/preview/sample.mp4"}:{state:"idle"}}}),
     ["POST "+api+"preview"]:()=>{preview=true;return {body:{...source,preview:{state:"running"}}};}
@@ -141,4 +141,71 @@ test("200 clips: thin Video hits keep their source spans and half-open gaps thro
   }
   expect(app.enabled("undo")).toBe(false);
   expect(app.requests().length).toBe(before);
+});
+
+// Linux dispatches raw arrow keys in NSH tests. Check Tab separately on the macOS fixture.
+for(const draft of [false,true]) {
+  test("Keyboard cut boundaries and Go return to the player in "+(draft?"Draft":"Source"),async()=>{
+    const count=draft?512:96;
+    const app=await editor(count*.5,Array.from({length:count},(_,i)=>({
+      start:i*.5,end:i*.5+.25,rate:[.5,1,2,4][i%4]
+    })),"linux");
+    await jump(app,2); await app.press("mark-in"); await jump(app,26); await app.press("mark-out");
+    if(draft){ await app.press("render-preview"); await app.waitFor("Rendered draft"); }
+    const ready=app.requests().length;
+    const suffix=draft?" / 02:00.00":" / 00:48.00";
+    const key=(name:string)=>app.keyboard.press(name);
+    const tabs=async(time:number,n:number)=>{
+      await jump(app,time); await app.clear("timecode");
+      for(let i=0;i<n;i++) await key("tab");
+    };
+    // The first press must leave focus on the still-enabled button.
+    await tabs(draft ? .75 : 1,4); // preview, stage, canvas, Prev cut
+    await key("enter"); await key("enter");
+    at(app,"00:00.00"+suffix,draft);
+    expect(app.enabled("prev-cut")).toBe(false);
+    await key("tab"); await key("shift+tab"); await key("right");
+    expect(app.shows("00:00.03"+suffix)).toBe(true);
+
+    await tabs(draft?119.5625:46.5,8); // ... back, play, forward, Next cut
+    await key("space"); await key("space");
+    at(app,(draft?"01:59.93":"00:47.50")+suffix,draft);
+    expect(app.enabled("next-cut")).toBe(false);
+    await key("left");
+    expect(app.shows((draft?"01:59.90":"00:47.46")+suffix)).toBe(true);
+
+    await app.type("timecode","2"); await key("tab"); await key("enter"); // Go
+    expect(app.enabled("jump")).toBe(false);
+    await key("right");
+    expect(app.shows("00:02.03"+suffix)).toBe(true);
+    expect(app.shows("00:02.00 – 00:26.00")).toBe(true);
+    expect(app.shows("Play")).toBe(true);
+    expect(app.requests().length).toBe(ready);
+  });
+}
+
+test("Pointer cut and Go, text submit and invalid time do not hand off keyboard controls",async()=>{
+  const app=await editor(4,[{start:0,end:1,rate:1},{start:2,end:3,rate:1}],"linux");
+  const before=app.requests().length;
+  const press=(key:string)=>app.keyboard.press(key);
+  await jump(app,1); await press("right");
+  expect(app.shows("00:01.00 / 00:04.00")).toBe(true);
+  await app.press("prev-cut"); await press("right"); at(app,"00:00.00 / 00:04.00",false);
+  await app.press("next-cut"); await press("left"); at(app,"00:02.00 / 00:04.00",false);
+  await app.type("timecode","3"); await app.press("jump"); await press("right");
+  expect(app.shows("00:03.00 / 00:04.00")).toBe(true);
+  await app.type("timecode","8"); await press("tab"); await press("enter"); await press("left");
+  expect(app.enabled("jump")).toBe(true);
+  expect(app.value("timecode")).toBe("8");
+  expect(app.shows("00:03.00 / 00:04.00")).toBe(true);
+  expect(app.requests().length).toBe(before);
+});
+
+test("macOS fixture: Tab from the player after reaching the last cut",async()=>{
+  const app=await editor(4,[{start:0,end:1,rate:1},{start:2,end:3,rate:1}]);
+  await jump(app,.5); await app.clear("timecode");
+  for(let i=0;i<8;i++) await app.keyboard.press("tab");
+  await app.keyboard.press("enter"); at(app,"00:02.00 / 00:04.00",false);
+  await app.keyboard.press("tab"); await app.keyboard.press("tab"); // canvas, Prev cut
+  await app.keyboard.press("enter"); at(app,"00:00.00 / 00:04.00",false);
 });
