@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.51 preview.**
+**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.52 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -318,3 +318,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** Trong NSH Web/Linux, bốn nút có nhãn riêng, tìm không dấu, mở đúng ID, làm mới sau khi đổi tên, và tải thêm hàng. Hai ảnh so với 0.5.50 trước/sau lọc trùng từng byte. Chưa thử VoiceOver trên macOS.
 
 **Tiếp theo:** Kiểm VoiceOver và phím Tab trên macOS khi có môi trường phù hợp. Không đổi bộ dựng hoặc phần che ở bản này.
+
+**15/12 · Phase 4, 0.5.52 preview:** Khi kích hoạt Show more bằng bàn phím, thư viện đưa nút Open của dự án đầu tiên vừa thêm vào tầm nhìn và chuyển tiêu điểm tới đó. Bấm bằng chuột không ép cuộn hay chuyển tiêu điểm. Tìm kiếm, thứ tự và số yêu cầu mạng không đổi.
+
+**Đã kiểm:** NSH Web/Linux 1000 × 660 với 55 dự án, lọc còn 52: Enter đến hàng 25, Tab/Shift+Tab đi đúng hai hàng cạnh nhau, Space tải tới hàng 49 và Enter sau đó mở đúng dự án. Kiểm thêm 24 kết quả, đổi tìm kiếm trong lúc Refresh và giữ nguyên vị trí khi dùng chuột. Chưa kiểm VoiceOver hay AppKit trên macOS.
+
+**Tiếp theo:** Kiểm bàn phím và tiêu điểm trên macOS; không đổi bộ dựng, phần che hay dữ liệu dự án.

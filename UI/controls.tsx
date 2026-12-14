@@ -1,4 +1,4 @@
-import { Text, View } from "nsh";
+import { Text, View, type ViewRef } from "nsh";
 import { Button, Select, type SelectItem } from "nsh/base";
 
 export const ink = "#f8f9fb", soft = "#a6acb9", accent = "#ff7357", edge = "#32343c";
@@ -10,10 +10,10 @@ export const panel = {
 
 export function Action(p: {
   label: string; run: () => void; disabled?: boolean; strong?: boolean;
-  testID?: string; large?: boolean; selected?: boolean; hint?: string; accessibilityLabel?: string
+  testID?: string; large?: boolean; selected?: boolean; hint?: string; accessibilityLabel?: string; buttonRef?: (node: ViewRef) => void
 }) {
   return (
-    <Button testID={p.testID} accessibilityLabel={p.accessibilityLabel ?? p.label} accessibilityHint={p.hint}
+    <Button ref={node=>p.buttonRef?.(node)} testID={p.testID} accessibilityLabel={p.accessibilityLabel ?? p.label} accessibilityHint={p.hint}
       disabled={!!p.disabled} selected={!!p.selected} onPress={() => p.run()}
       hoverStyle={{ backgroundColor: p.strong ? "#ff9279" : "#40434e" }}
       activeStyle={{ opacity: 0.75 }} disabledStyle={{ opacity: 0.45 }} focusVisibleStyle={focus}

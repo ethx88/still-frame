@@ -1,4 +1,4 @@
-import { Clipboard, Scroll, type ScrollRef, Text, View, cleanup, computed, effect, keymap, mount, signal } from "nsh";
+import { Clipboard, Scroll, type ScrollRef, type ViewRef, Text, View, cleanup, computed, effect, inputModality, keymap, mount, signal } from "nsh";
 import { AlertDialog, Input } from "nsh/base";
 import { Application, GlobalShortcut, Window } from "nsh/desktop";
 import { bridgePort, bridgeToken } from "./connection";
@@ -245,7 +245,22 @@ function App() {
     if(query().trim()) return n===1 ? "1 match" : n+" matches";
     return n===1 ? "1 project" : n+" projects";
   }
+  // Tab should continue into newly added rows, not beyond the list.
+  let focusProject:ProjectItem|undefined;
+  function moreProjects() {
+    const count=visibleCount();
+    focusProject=inputModality()==="keyboard" && !busy() ? matches()[count] : undefined;
+    visibleCount.set(count+PROJECT_BATCH);
+  }
+  function openMounted(item:ProjectItem,button:ViewRef) {
+    if(focusProject!==item) return;
+    focusProject=undefined;
+    if(page()!=="library" || busy() || inputModality()!=="keyboard") return;
+    button.focus();
+    button.reveal({vertical:"center",animated:false});
+  }
   function searchProjects(value:string) {
+    focusProject=undefined;
     visibleCount.set(PROJECT_BATCH); query.set(value);
     if(page()==="library") projectList?.scrollTo({y:0,animated:false});
   }
@@ -531,11 +546,11 @@ function App() {
                   </View>
                   <Text style={{color:soft,fontVariant:"tabular-nums",fontSize:13}}>{clockText(item().duration)}</Text>
                   <Action label="Open" accessibilityLabel={openLabel(item())} testID={"open-"+item().id}
-                    run={()=>openProject(item().id)} disabled={busy()}/>
+                    buttonRef={button=>openMounted(item(),button)} run={()=>openProject(item().id)} disabled={busy()}/>
                 </View>
               }</Each>
               <If when={matches().length>visibleCount()}>
-                <Action label="Show more" testID="more-projects" run={()=>visibleCount.update(n=>n+PROJECT_BATCH)}/>
+                <Action label="Show more" testID="more-projects" run={moreProjects}/>
               </If>
             </Scroll>
           </View>

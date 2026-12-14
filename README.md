@@ -1,8 +1,10 @@
-# Stillframe 0.5.51 source preview for macOS
+# Stillframe 0.5.52 source preview for macOS
 
 A local-first screen recorder and video editor built with [Native Shell 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0) and Apple's ScreenCaptureKit. It is an independent project inspired by Screen Studio's workflow, not a copy of its code or branding.
 
 Xem [tiến độ theo từng phase và việc cần làm tiếp](docs/PHASES.md).
+
+In 0.5.52, activating Show more with the keyboard focuses and reveals the first newly added project. Pointer use, search, ordering, and request counts are unchanged.
 
 In 0.5.51, project Open buttons have distinct accessibility labels based on the visible title and short project ID. The visual labels, search, and open behavior are unchanged.
 
