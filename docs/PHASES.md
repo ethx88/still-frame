@@ -450,3 +450,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH Web/Linux 1000 × 660 với lưu/xem trước mô phỏng: thả hoặc hủy kéo Camera size/Padding xuyên qua lần lưu không ghi thêm, giá trị và tiêu điểm đúng sau tác vụ. Sau lỗi chỉ thử lại khi bấm Save. Đổi màu khi rảnh hoặc chủ động nhấn Apply sau khi mở khóa mới ghi đúng lựa chọn, không ghi thêm với cùng giá trị. Không đổi lưu, bộ dựng, mask, âm thanh hay trình phát.
 
 **Giới hạn và bước tiếp:** Chỉ giữ chữ trong ô còn mở, không đổi vòng đời khi chuyển tab. Núm đã giữ trước khóa có thể còn theo con trỏ cho tới khi thả/hủy trên Web, nhưng không ghi lại mức cũ. Kiểm Native macOS và VoiceOver khi có thiết bị.
+
+**15/12 · Phase 4, 0.5.74 preview:** Khi hủy thay phụ đề hoặc nhập SRT lỗi, giữ câu đã chọn và chữ đang soạn. Hộp xác nhận nói rõ khi thay sẽ bỏ bản nháp hiện tại. Nếu dữ liệu thay đổi trong lúc chờ xác nhận, không gửi lệnh cũ. Chỉ sau khi nhập thành công mới đổi lựa chọn; chữ mới gõ trong khi chờ có thể giữ làm câu mới, không gắn nhầm vào câu được nhập.
+
+**Đã kiểm:** Hai dự án tổng hợp, NSH headless và NSH Web/Linux 1000 × 660 với cầu nối thật. Cancel/Escape giữ bản nháp câu 3/5, Range và mốc 2 giây; không ghi dự án. SRT sai nhận lỗi và giữ cả chữ/tệp; Replace hợp lệ mới nhập các câu mới. Kiểm thay nháp trong lúc chờ xác nhận hoặc gửi, không đổi cách cắt, mốc phụ đề, trình phát, xuất hoặc mask.
+
+**Tiếp theo:** Kiểm riêng lượng tử hóa mốc SRT cực ngắn ở tốc độ 4× khi xuất, không thuộc bản sửa nhập này. Cần macOS thật để kiểm focus và trợ năng.

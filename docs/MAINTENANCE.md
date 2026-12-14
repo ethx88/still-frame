@@ -536,3 +536,12 @@ mounted. Do not stage a command or save automatically. Verify idle or
 post-lock explicit Apply, failed Save and manual retry, no stale drag
 write on release or cancellation, and stable keyboard focus. Leave
 preview filter buttons, audio, mask and render behavior unchanged.
+
+## Preserve an unapplied cue when replacing captions (0.5.74)
+
+Open a saved cue, stage an unapplied edit, paste replacement SRT, then
+cancel or escape. The selected cue, source range, clock and pending text
+stay unchanged, including on rejected SRT. Recheck a changed draft before
+dispatch, an authorized success, and newly typed text after dispatch.
+Do not treat a draft as saved or attach it to a replacement cue at the
+same index. No change to timeline mapping, export or mask logic.

@@ -374,7 +374,7 @@ function App() {
       }
     });
   }
-  function editorAction(action:"export"|"preview"|"transcribe"|"autozooms"|"captions/import"|"captions/export"|"track-mask",args:object={}) {
+  function editorAction(action:"export"|"preview"|"transcribe"|"autozooms"|"captions/export"|"track-mask",args:object={}) {
     if(!canEdit()) return;
     void work("Updating project",async()=>{
       await persist();
@@ -398,22 +398,38 @@ function App() {
       }
       const s=await request(action,args);
       if(action==="captions/export") { savedPath(s.path); return; }
-      adopt(s, action==="autozooms" || action==="captions/import");
+      adopt(s, action==="autozooms");
       if(action==="autozooms") report("Rebuilt zooms from recorded clicks.");
-      if(action==="captions/import") report("Captions imported.");
     });
   }
-  async function importSRT(srt:string) {
+  async function importSRT(srt:string, current:()=>boolean) {
     if (!canEdit()) return;
-    const prior=id();
+    const prior=id(), before=project(), ticket=epoch;
+    const here=()=>mounted && page()==="edit" && id()===prior && project()===before;
     try {
-      if(project().captions?.length) {
-        const answer=await AlertDialog.show({ title:"Replace captions?", description:"The SRT file will replace this project's existing captions.",
+      if(before.captions?.length) {
+        const answer=await AlertDialog.show({ title:"Replace captions?", closeOnEscape:true,
+          description:"The SRT file will replace this project's existing captions." +
+            (captionNotice()?" Replacing also discards the current unapplied caption edit.":""),
           actions:[{id:"cancel",label:"Cancel",role:"cancel"},{id:"replace",label:"Replace",role:"destructive"}] });
-        if(answer.action!=="replace" || prior!==id()) return;
+        if(answer.action!=="replace") return;
       }
-      editorAction("captions/import",{srt});
-    } catch(e) { fail(e); }
+      if (!here() || ticket!==epoch || !canEdit() || !current()) return;
+      let imported;
+      await work("Updating project",async()=>{
+        await persist();
+        // Saving unrelated edits can take time. Never send a stale replacement.
+        if (!here() || !current()) return;
+        const s=await request("captions/import",{srt});
+        if (!here()) return;
+        if (s?.phase!=="editing" || s.projectId!==prior || !Array.isArray(s.project?.captions) || !s.project.captions.length)
+          throw Error("Unexpected response from the local recorder.");
+        adopt(s,true);
+        imported=s.project;
+        report("Captions imported.");
+      });
+      return imported;
+    } catch(e) { if(here()) fail(e); }
   }
   async function requestQuit() {
     if(closing) return;
