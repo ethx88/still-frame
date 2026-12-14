@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.44 preview.**
+**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.45 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -276,3 +276,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH Web/Linux 1000 × 660, dự án 200 đoạn, nhiều tốc độ. Sau 15 lần nhấn, Draft vẫn 0,50 giây và mép nguồn đúng 2,00 giây. Không tạo đoạn thứ 201 dưới một phần tỷ giây, không lưu thừa. Ca 5 lần, đảo chiều, chạm hai đầu, đổi chế độ và mốc lệch 1 ns có chủ ý dùng kiểm thử hồi quy. Chưa thử trên Mac.
 
 **Tiếp theo:** Kiểm phím tua và vị trí phát native; không đổi FPS xuất, engine, capture hoặc mask.
+
+**14/12 · Phase 4, 0.5.45 preview:** Khi bấm để tua trên chính câu phụ đề đang chọn hoặc giữa hai chỗ trống khi soạn câu mới, giữ chữ chưa lưu (kể cả khi người dùng chủ ý xóa trắng). Bấm chọn câu khác vẫn nạp nội dung câu đó. Chỉ Add/Update mới lưu thay đổi.
+
+**Đã kiểm:** Cùng kịch bản trên NSH Web/Linux 1000 × 660 và bridge thật: .44 làm mất chữ ở hai ca; bản sửa giữ chữ và chỉ tua, không gửi lệnh lưu hoặc thêm bước hoàn tác. Kiểm thêm câu chồng nhau, chế độ Draft, chọn câu khác và lưu chủ động. Chưa thử macOS; không đổi ghi hình, bộ dựng hay phần che.
+
+**Tiếp theo:** Sửa lỗi đã thấy khi rà soát .44: ô đoạn ngắn khó thấy trên timeline dày dù dữ liệu vẫn đủ. Giữ đúng độ rộng theo thời gian và không lấp khoảng trống.

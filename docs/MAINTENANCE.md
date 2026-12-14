@@ -294,3 +294,11 @@ Guard the current range speed, redundant trim and unsplittable keyboard Split be
 ## Tính bước tua liên tục từ mốc ban đầu
 
 Accumulate the integer seek step count from a fixed source or draft anchor, not from the previous converted timestamp. Direct seeks, playback and timeline changes invalidate the current keyboard run. Do not use an epsilon to snap typed times or trim boundaries. The cut regression at a mixed-rate boundary uses 200 synthetic segments and verifies that no unintended microscopic clip is written.
+
+## Seeking while editing captions (0.5.45)
+
+Check the same selected cue and two positions in a blank lane while editing.
+These seeks must keep the unsaved caption text, including an intentionally
+empty value, without saving the project or recording an undo step. Selecting
+a different cue must load its own text; explicit Update/Add must still save.
+Native text editing and interactions remain on the macOS QA checklist.
