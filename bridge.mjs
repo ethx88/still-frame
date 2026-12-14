@@ -90,6 +90,11 @@ async function atomic(path, value) {
   try {
     await writeFile(tmp, JSON.stringify(value, null, 2) + '\n', {flag:'wx',mode:0o600});
     await rename(tmp, path);
+  } catch (e) {
+    if (e.code==='ENOSPC' || e.code==='EDQUOT') {
+      throw new Problem(507,'Not enough storage to save. Free some space and try again.');
+    }
+    throw e;
   } finally {
     await rm(tmp, {force:true});
   }
