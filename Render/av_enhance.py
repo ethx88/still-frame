@@ -134,7 +134,7 @@ def _placement(corners, records, cuts, motion, w, h, sw, sh, side):
     return axis(0), axis(1)
 
 
-def composite_camera(graph, base, style, records, motion, w, h, sw, sh, side):
+def composite_camera(graph, base, style, records, motion, w, h, sw, sh, side, first_frame=0):
     """Consume the square-cropped camSquare label and return the overlay label."""
     shape = style.get("cameraShape", "circle")
     if shape not in ("circle", "rounded", "square"):
@@ -160,5 +160,5 @@ def composite_camera(graph, base, style, records, motion, w, h, sw, sh, side):
     corners = _positions(style.get("cameraPosition", "bottom-right"), margin, w, h, side)
     points = records if enabled(style, "cameraAvoidClicks") else []
     x, y = _placement(corners, points, graph.cuts, motion, w, h, sw, sh, side)
-    graph.overlay(base, f"[{face}]", "webcam", x, y)
+    graph.overlay(base, f"[{face}]", "webcam", x, y, first_frame=first_frame)
     return "webcam"

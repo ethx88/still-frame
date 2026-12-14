@@ -426,3 +426,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** 3 ca hồi quy trước/sau và NSH Web/Linux với cầu nối mô phỏng: hai lần nhấn trước khi lưu được nhận; khi đang lưu, nút mờ, bàn phím Tab bỏ qua và nhấn không tạo lệnh hay để lại lời nhắc chờ. Khi lưu lỗi, giữ lựa chọn và báo lỗi; chỉ thử lại khi bấm Save. Khi tác vụ xong, không giành focus của ô nhập hoặc nút khác. Không quay hay xử lý mic thật.
 
 **Tiếp theo:** Xác minh trình tự focus, trợ năng và thiết lập audio native trên Mac. Chưa xác định đây có phải đúng công tắc từng được báo lỗi hay không.
+
+**15/12 · Phase 4, 0.5.70 preview:** Khi track webcam H.264 MOV/MP4 khai báo điểm bắt đầu trễ và các dấu thời gian khớp nhau, không lặp ngược khung webcam đầu tiên về trước lúc nó bắt đầu. Ẩn cả viền trong phần chờ. Với track bắt đầu ở 0 hoặc không xác định được thời điểm một cách nhất quán, giữ đường xử lý cũ. Giữ nguyên các khung đen được mã hóa thật, không đổi thu hình, âm thanh hoặc mask.
+
+**Đã kiểm:** FFmpeg/Linux, webcam mô phỏng vào ở 0,40 giây. Bản cũ hiện hình 12/24 khung quá sớm ở 30/60 fps; bản mới hiện đúng khung 12/24 (tính từ 0), giữ màn hình bên dưới trước đó. Kiểm VFR, đảo thứ tự khung, biên cắt, khoảng trống, cắt trước webcam, 1×/2×/0,5×, viền và đường tạo Draft seek nhanh so với đọc tuần tự; không mở thêm ffprobe hay giải mã lại. Số khung, PTS và tiếng đã giải mã giữ nguyên.
+
+**Tiếp theo:** Kiểm MOV do camera thật trên macOS ghi, chưa suy từ đầu vào tổng hợp. Sai khác thời điểm phát hiện onset âm thanh trong fixture làm chậm 0,5× thuộc phép đo riêng; bản này không đổi âm thanh.
