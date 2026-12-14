@@ -414,3 +414,12 @@ countdown is active. On Web, use Escape on the caption-history prompt
 when idle: it must dismiss without a write, with the draft kept. Check
 three- and five-second cancel, repeated starts and one normal expiry
 in fixture scope; do not start a real recording from Linux.
+
+## Focus after an edit-point jump (0.5.60)
+
+Check Prev cut at the first cut boundary, Next cut at the last and
+the Go button after a valid typed time. A keyboard-activated action
+that disables itself should return focus to the timeline. Do not take
+focus on pointer actions, while the button stays enabled, or from
+the timecode field on Enter. Check one seek, unchanged Range and no
+project write; cover Source and the Draft clock in fixtures.
