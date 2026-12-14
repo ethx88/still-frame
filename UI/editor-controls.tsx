@@ -38,13 +38,25 @@ export function clock(seconds: number, detail = true) {
 export function Action(props: {
   label: string; run: () => void; id?: string; hint?: string; disabled?: boolean;
   tone?: "primary" | "quiet" | "danger"; selected?: boolean; grow?: boolean; small?: boolean;
+  returnFocus?: () => void;
 }) {
+  // Tab focus only. An unrelated state change or pointer press must never
+  // move the keyboard away from the user's current control.
+  let focused = false;
+  const watch = props.returnFocus ? {
+    onFocus: () => { focused = true; }, onBlur: () => { focused = false; },
+  } : {};
   const primary = () => props.tone === "primary";
   return (
-    <View testID={props.id} role="button" accessibilityLabel={props.hint || props.label}
+    <View {...watch} testID={props.id} role="button" accessibilityLabel={props.hint || props.label}
       disabled={!!props.disabled}
       accessibilityState={props.selected === undefined ? undefined : { selected: props.selected }}
-      onPress={() => { if (!props.disabled) props.run(); }}
+      onPress={(event) => {
+        if (props.disabled) return;
+        const restore = focused && event.clickCount === 0 && props.returnFocus;
+        props.run();
+        if (restore && props.disabled) restore();
+      }}
       hoverStyle={{ opacity: 0.82 }} activeStyle={{ opacity: 0.6 }}
       focusVisibleStyle={ring}
       style={{

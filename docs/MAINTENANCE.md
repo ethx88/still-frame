@@ -278,3 +278,7 @@ Clear the old source list before mounting the recorder after a successful New re
 ## Đồng bộ công tắc âm thanh và làm mới bản nháp
 
 The System audio switch keeps its existing NSH semantics, disabled state, and default. The thumb aligns with the same checked value as the track color. Draft entry remains disabled from refresh acceptance until a valid replacement is confirmed. A rejected preflight still allows a confirmed existing preview; an unavailable status does not reuse a retired URL. Linux tests cover playback and time display in Source, late responses, keyboard activation, and both visual switch states. No native decoder validation.
+
+## Giữ focus sau khi chỉnh timeline bằng bàn phím
+
+After a focused keyboard action disables its own Split, Cut, Undo or Redo control, return focus to the timeline player. Pointer activation does not move focus to the player. Only capture available history commands locally on the stage; the timecode and other text inputs keep native text editing. Do not submit an edit when the history direction is empty or the editor is busy. Linux Web verification does not establish native macOS keyboard behavior.

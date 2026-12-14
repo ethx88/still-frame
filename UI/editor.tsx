@@ -1,4 +1,4 @@
-import { batch, computed, effect, Scroll, signal, Text, untracked, Video, View, type VideoRef } from "nsh";
+import { batch, computed, effect, Scroll, signal, Text, untracked, Video, View, type VideoRef, type ViewRef } from "nsh";
 import { Slider, Input } from "nsh/base";
 import { buildCaptionPreview } from "./caption-preview.mjs";
 import { buildRangeSelection, canSplitAt, keepsMediaOutside } from "./range-selection.mjs";
@@ -119,6 +119,14 @@ export function Editor(props: any) {
   const undoable = signal(false), redoable = signal(false);
   const refresh = () => { undoable.set(history.canUndo); redoable.set(history.canRedo); };
   let video: VideoRef | undefined;
+  let stage: ViewRef | undefined;
+  const focusStage = () => stage?.focus();
+  // Only handle available history on the player. Native text inputs and
+  // controls outside it keep their own editing shortcuts.
+  const historyKeys = computed(() => busy() ? [] : [
+    ...(undoable() ? ["ctrl+z", "meta+z"] : []),
+    ...(redoable() ? ["ctrl+shift+z", "meta+shift+z"] : []),
+  ]);
   let previousURL = previewURL();
   let awaitingRender = false;
   let refreshingDraft = false;
@@ -260,7 +268,7 @@ export function Editor(props: any) {
   }
 
   function historyStep(back: boolean) {
-    if (busy()) return;
+    if (busy() || !(back ? history.canUndo : history.canRedo)) return;
     const next = back ? history.undo() : history.redo();
     batch(() => {
       selectedZoom.set(-1); selectedCaption.set(-1); selectedMask.set(-1); typedBox.set(false);
@@ -483,7 +491,8 @@ export function Editor(props: any) {
   function hotkey(e: any) {
     // Native text fields handle their own editing; NSH does not bubble typing.
     if (e.modifiers?.platform || e.modifiers?.control) {
-      if (e.key.toLowerCase() === "z" && !e.repeat) historyStep(!e.modifiers.shift);
+      if (!e.modifiers.alt && !(e.modifiers.platform && e.modifiers.control) &&
+          e.key.toLowerCase() === "z" && !e.repeat) historyStep(!e.modifiers.shift);
       return;
     }
     if (e.modifiers?.alt) return;
@@ -512,15 +521,15 @@ export function Editor(props: any) {
             style={{ ...field, height: 27, width: 104, fontSize: 11, fontFamily: "monospace", paddingVertical: 3 }} />
           <Action label="Go" id="jump" small disabled={!timeInput().trim()} run={jump} />
           <View style={{ flex: 1 }} />
-          <Action label="Undo" id="undo" small disabled={!undoable() || busy()} run={() => historyStep(true)} />
-          <Action label="Redo" id="redo" small disabled={!redoable() || busy()} run={() => historyStep(false)} />
+          <Action label="Undo" id="undo" returnFocus={focusStage} small disabled={!undoable() || busy()} run={() => historyStep(true)} />
+          <Action label="Redo" id="redo" returnFocus={focusStage} small disabled={!redoable() || busy()} run={() => historyStep(false)} />
           <Action id="render-preview" label={previewURL() ? "Refresh draft" : "Render preview"}
             disabled={busy() || staged() || !props.previewMedia} run={renderDraft} />
         </View>
 
         {/* The raw player shows framing and caption guides. Only the rendered
             video includes edits to timing, focus, pointer, camera and mix. */}
-        <View testID="stage" focusable onKeyDown={hotkey}
+        <View testID="stage" ref={stage} focusable captureKeys={historyKeys()} onKeyDown={hotkey}
           onLayout={({ bounds }) => frame.set({ width: Math.max(1, bounds.size.width - 32), height: Math.max(1, bounds.size.height - 8) })}
           style={{ flex: 1, minHeight: 0, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
           <View style={{
@@ -621,10 +630,10 @@ export function Editor(props: any) {
             <Text style={{ ...mono, color: C.warm }}>{describe(start(), end())}</Text>
             <Action label="All" id="select-all" small tone="quiet" run={() => setRange(0, length)} />
             <View style={{ flex: 1 }} />
-            <Action label="Split" id="split" small disabled={busy() || !canSplitAt(segments(), playhead())}
+            <Action label="Split" id="split" returnFocus={focusStage} small disabled={busy() || !canSplitAt(segments(), playhead())}
               run={() => edit("split")} />
             <Action label="Trim" id="trim" small disabled={busy() || !hasSelectedMedia()} run={() => edit("trim")} />
-            <Action label="Cut" id="cut" small tone="danger" disabled={busy() || !hasSelectedMedia() ||
+            <Action label="Cut" id="cut" returnFocus={focusStage} small tone="danger" disabled={busy() || !hasSelectedMedia() ||
               !keepsMediaOutside(segments(), start(), end())} run={() => edit("cut")} />
           </View>
           <View style={{ ...row, alignItems: "stretch", gap: 10 }}>
