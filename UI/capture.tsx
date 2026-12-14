@@ -124,6 +124,7 @@ export function Recorder(p:{
     region.set([Math.floor((s.width-w)/2), Math.floor((s.height-h)/2), w, h].map(String));
   }
   function chooseMode(name:string) {
+    if (name==="Region" && mode()==="Region") return;
     if ((name==="Window") !== (mode()==="Window")) sourceID.set("");
     mode.set(name as Mode);
     if (name==="Region") centerRegion();
