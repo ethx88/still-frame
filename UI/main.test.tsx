@@ -13,7 +13,7 @@ const sources={
   windows:[{id:5,name:"Calendar",width:600,height:440},{id:6,name:"Maps",width:800,height:500}],
   microphones:[{id:"mic-1",name:"USB microphone"}], cameras:[{id:"cam-1",name:"Studio camera"}]
 };
-function fixture(opts:{denied?:boolean,previewError?:boolean,unplug?:boolean,previewWait?:"ready"|"unsupported"}={}) {
+function fixture(opts:{denied?:boolean,previewError?:boolean,unplug?:boolean,previewWait?:"ready"|"unsupported";inventory?:()=>typeof sources}={}) {
   let loads=0;
   let state:any={phase:"idle",export:{state:"idle"},preview:{state:"idle"}};
   function readStatus() {
@@ -26,7 +26,7 @@ function fixture(opts:{denied?:boolean,previewError?:boolean,unplug?:boolean,pre
     [endpoint+"status"]:readStatus,
     [endpoint+"status?wait=preview"]:()=>opts.previewWait==="ready"?readStatus():{status:404,body:{error:"Not found."}},
     [endpoint+"sources"]:()=>opts.denied?{status:403,body:{error:"Screen Recording permission required."}}:
-      {body:opts.unplug && loads++ ? {...sources,displays:[{id:9,name:"Replacement",width:1280,height:720}],cameras:[]}:sources},
+      {body:opts.inventory?.() ?? (opts.unplug && loads++ ? {...sources,displays:[{id:9,name:"Replacement",width:1280,height:720}],cameras:[]}:sources)},
     [endpoint+"projects"]:{body:{projects:[{id:"sample",title:"Synthetic composition",duration:12,updatedAt:"2026-12-13T02:03:00Z"}]}},
     ["POST "+endpoint+"demo"]:()=>({body:state={...sample}}),
     ["POST "+endpoint+"open"]:()=>({body:state={...sample}}),
@@ -206,4 +206,51 @@ test("MP4 preferences persist across projects and let users return to H.264",asy
   await app.press("export-mp4"); await app.waitFor("Copy path");
   const req=app.requests().find(r=>r.url===endpoint+"export")!;
   expect(JSON.parse(req.body!)).toEqual({kind:"mp4",width:1920,height:1080,fps:30,quality:"draft"});
+});
+
+test("New recording ignores a detached display and starts with optional inputs off",async()=>{
+  const app=await fixture({unplug:true});
+  await app.waitFor("On this Mac");
+  await app.press("load-sources"); await app.waitFor("source-picker");
+  await app.press("Source-Window"); await app.press("source-picker"); await app.press("Maps   ·   800 × 500");
+  await app.press("microphone"); await app.press("USB microphone");
+  await app.press("camera"); await app.press("Studio camera");
+  await app.press("system-audio"); await app.press("Capture-60 fps"); await app.press("Countdown-5 s");
+  await app.press("start"); await app.press("cancel"); await app.wait(5200);
+  expect(app.shows("Maps   ·   800 × 500")).toBe(true);
+  await app.press("demo"); await app.waitFor("editor"); await app.press("New recording");
+  await app.waitFor("load-sources");
+  expect(app.enabled("start")).toBe(false);
+  expect(app.requests().filter(r=>r.url===endpoint+"sources").length).toBe(1);
+  await app.press("load-sources"); await app.waitFor("source-picker");
+  expect(app.shows("Replacement   ·   1280 × 720")).toBe(true);
+  expect(app.enabled("start")).toBe(true);
+  expect(app.accessibility("id:Countdown-3 s")?.selected).toBe(true);
+  await app.wait(5200);
+  expect(app.requests().some(r=>r.url===endpoint+"start")).toBe(false);
+  await app.press("start"); await app.wait(3200);
+  const starts=app.requests().filter(r=>r.url===endpoint+"start");
+  expect(starts.map(r=>JSON.parse(r.body!))).toEqual([{display:9,fps:30,systemAudio:false}]);
+});
+
+test("New recording uses fresh display order, but Escape and Refresh keep the current region pin",async()=>{
+  const other={id:9,name:"Other",width:1280,height:720};
+  let displays=[other,...sources.displays];
+  const app=await fixture({inventory:()=>({...sources,displays})});
+  await app.waitFor("On this Mac"); await app.press("load-sources"); await app.waitFor("source-picker");
+  expect(app.shows("Other   ·   1280 × 720")).toBe(true);
+  await app.press("projects"); await app.waitFor("project-search");
+  displays=[...sources.displays,other];
+  await app.press("New recording"); await app.waitFor("load-sources");
+  await app.press("load-sources"); await app.waitFor("source-picker");
+  expect(app.shows("Studio display   ·   1920 × 1080")).toBe(true);
+  await app.press("Source-Region"); await app.clear("region-0"); await app.type("region-0","17");
+  await app.press("start"); await app.wait(2000); await app.keyboard.press("escape");
+  await app.waitFor("Countdown cancelled.");
+  displays=[other,...sources.displays];
+  await app.press("Refresh sources"); await app.waitFor("On this Mac"); await app.wait(3200);
+  expect(app.shows("Studio display   ·   1920 × 1080")).toBe(true);
+  expect(app.value("region-0")).toBe("17");
+  expect(app.enabled("start")).toBe(true);
+  expect(app.requests().some(r=>r.url===endpoint+"start")).toBe(false);
 });

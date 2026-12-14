@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.29 preview.**
+**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.39 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -242,3 +242,7 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 - Trước khi làm, đọc mục **Việc cần làm tiếp** và lấy bản đã xác minh gần nhất làm mốc. Giữ nguyên ZIP của mốc trước.
 - Sau mỗi thay đổi đáng kể, cập nhật ngay tài liệu này: **ngày/giờ, phase, phiên bản, đã thay đổi gì, đã chạy bài thử nào, còn vướng gì và việc cụ thể kế tiếp**. Với bài thử thất bại, ghi cách tái hiện và lý do không phát hành.
 - Nếu chỉ chạy lại và kết quả không đổi, ghi thời điểm ở Activity, không tạo bản mới. Quy trình và lệnh kiểm thử nằm trong [MAINTENANCE.md](MAINTENANCE.md).
+
+**14/12 · Phase 4, 0.5.39 preview:** Sửa lỗi **New recording** dùng lại màn hình từ phiên trước. Danh sách thiết bị được xóa trước khi mở recorder mới; **Load sources** chọn từ danh sách vừa tải, còn **Refresh** trong một phiên giữ đúng lựa chọn và khóa Start nếu nguồn đã biến mất. Mic, camera và âm hệ thống mặc định tắt. Đã tái hiện lỗi khi nguồn cũ biến mất và khi danh sách đổi thứ tự; bản sửa qua cả hai ca trên NSH Web/Linux với nguồn mô phỏng. Không quay thật, không thay đổi bộ dựng hay mask.
+
+**Tiếp theo:** Kiểm chứng quyền và danh tính thiết bị khi ngắt/cắm lại trên macOS. Trên Linux, tiếp tục ưu tiên các vấn đề làm chậm thao tác hoặc làm sai bản dựng có thể tái hiện.
