@@ -1,5 +1,7 @@
 import { batch, computed, effect, Scroll, signal, Text, untracked, Video, View, type VideoRef } from "nsh";
 import { Slider, Input } from "nsh/base";
+import { buildCaptionPreview } from "./caption-preview.mjs";
+import { buildRangeSelection, canSplitAt, keepsMediaOutside } from "./range-selection.mjs";
 import {
   buildPlaybackIndex, createHistory, cut, DEFAULT_STYLE, outputDuration, outputToSource,
   PLAYBACK_INDEX_MIN_SEGMENTS, setSpeed, sourceToOutput,
@@ -108,12 +110,11 @@ export function Editor(props: any) {
   const position = computed(() => toOutput(playhead()));
   const selection = () => ({ start: start(), end: end() });
   const hasRange = () => end() > start();
-  const hasSelectedMedia = () => hasRange() && project().segments.some(s => s.end > start() && s.start < end());
-  const picked = () => project().segments.findIndex(s => s.start === start() && s.end === end());
-  const actualRate = computed(() => {
-    const parts = project().segments.filter(s => s.end > start() && s.start < end());
-    return parts.length && parts.every(s => s.rate === parts[0].rate) ? parts[0].rate : null;
-  });
+  const rangeIndex = computed(() => buildRangeSelection(segments()));
+  const rangeState = computed(() => rangeIndex()(start(), end()));
+  const hasSelectedMedia = () => rangeState().hasMedia;
+  const picked = () => rangeState().picked;
+  const actualRate = () => rangeState().rate;
   const history = createHistory(first, 60);
   const undoable = signal(false), redoable = signal(false);
   const refresh = () => { undoable.set(history.canUndo); redoable.set(history.canRedo); };
@@ -456,20 +457,8 @@ export function Editor(props: any) {
   });
   const corner = () => rendered() ? 0 : Math.round(style().cornerRadius * Math.min(canvas().height, canvas().width) / 720);
   const zoomEdit = () => tab() === "Zoom" && !!zoom() && !rendered();
-  // Typical transcripts contain hundreds of non-overlapping cues. Search
-  // them logarithmically without dropping support for overlaps in imported SRT.
-  const orderedCues = computed(() => captions().every((c,i,all) => !i || all[i-1].end <= c.start));
-  const captionAtTime = computed(() => {
-    if (rendered()) return "";
-    const t = playhead(), list = captions();
-    if (!orderedCues()) return list.find(c => c.start <= t && t < c.end)?.text ?? "";
-    let lo = 0, hi = list.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >>> 1;
-      if (list[mid].start <= t) lo = mid + 1; else hi = mid;
-    }
-    return lo && t < list[lo-1].end ? list[lo-1].text : "";
-  });
+  const captionPreview = computed(() => buildCaptionPreview(captions()));
+  const captionAtTime = computed(() => rendered() ? "" : captionPreview()(playhead()));
 
   function hotkey(e: any) {
     // Native text fields handle their own editing; NSH does not bubble typing.
@@ -608,11 +597,11 @@ export function Editor(props: any) {
             <Text style={{ ...mono, color: C.warm }}>{describe(start(), end())}</Text>
             <Action label="All" id="select-all" small tone="quiet" run={() => setRange(0, length)} />
             <View style={{ flex: 1 }} />
-            <Action label="Split" id="split" small disabled={busy() || !project().segments.some(s => playhead() > s.start && playhead() < s.end)}
+            <Action label="Split" id="split" small disabled={busy() || !canSplitAt(segments(), playhead())}
               run={() => edit("split")} />
             <Action label="Trim" id="trim" small disabled={busy() || !hasSelectedMedia()} run={() => edit("trim")} />
             <Action label="Cut" id="cut" small tone="danger" disabled={busy() || !hasSelectedMedia() ||
-              !project().segments.some(s => s.start < start() || s.end > end())} run={() => edit("cut")} />
+              !keepsMediaOutside(segments(), start(), end())} run={() => edit("cut")} />
           </View>
           <View style={{ ...row, alignItems: "stretch", gap: 10 }}>
             <View style={{ width: 48, gap: 4 }}>
@@ -636,7 +625,7 @@ export function Editor(props: any) {
                 }} />
               <Lane id="zooms" clips={zooms()} selected={selectedZoom()} length={length} tint={C.lavender}
                 seek={(t, i) => focusZoom(i, t)} />
-              <Lane id="captions" clips={captions()} selected={selectedCaption()} length={length} tint={C.amber}
+              <Lane id="captions" compactOverlaps clips={captions()} selected={selectedCaption()} length={length} tint={C.amber}
                 seek={(t, i) => focusCaption(i, t)} />
               <If when={maskTrack()}>
                 <Lane id="masks" clips={masks()} selected={selectedMask()} length={length} tint="#71dfbe"

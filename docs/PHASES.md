@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.24 preview.**  
+**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.28 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -185,6 +185,24 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Kiểm tra xuất riêng trước khi sửa:** Từ cùng một clip thử 2 giây, giao diện Linux xuất MP4 HEVC/60 đủ 120 khung và có tiếng, sau đó xuất GIF đủ 30 khung riêng biệt không tiếng dù cài đặt MP4 vẫn là HEVC/60. Mốc GIF lệch tối đa 3,34 ms do độ phân giải 10 ms của định dạng. Không cần thay đổi lựa chọn định dạng hay nhịp khung.
 
 **Chốt mã nguồn 0.5.24 preview:** Linux đạt 26/26 bài giao diện, luồng editor → MP4 mẫu 2,500 giây, dự án 96 đoạn, 120/120 khung chuyển động đúng nhịp 60 fps và các ca che/phục hồi. So với 0.5.23, ca tỷ lệ nguồn thường có webcam, phụ đề, cắt và mask giữ đúng khung đã giải mã, tiếng (nếu có) và mốc phát ở nháp/MP4/GIF. Không có đo kiểm macOS hay tuyên bố tốc độ mới cho dự án thông thường.
+
+**15:02, 14/12 · Phase 4, 0.5.25 preview:** Xem trực tiếp video nguồn chỉ tra những phụ đề có thể chứa mốc tua. Với danh sách có nhiều câu chồng nhau và đã sắp theo mốc đầu, bộ tra vẫn ưu tiên câu xuất hiện trước trong danh sách, không đổi điều kiện bắt đầu/kết thúc. Danh sách không theo thứ tự và danh sách chồng nhau ngắn dùng cách cũ. Bài giao diện headless kiểm tra tua tới/lùi, đúng ranh giới kết thúc và chuyển qua lại khi bản nháp đã có phụ đề riêng. Không đổi phụ đề trong MP4/GIF hay phần che.
+
+**15:03, 14/12 · Tệp SRT độc lập:** Khi dự án có nhiều đoạn cắt và nhiều câu, bước tạo SRT chỉ xét những đoạn cắt giao với mỗi câu. Giữ nguyên thứ tự, Unicode và cách làm tròn mốc. Bài từ giao diện Linux với 512 đoạn ở nhiều tốc độ và 3.000 câu xuất **506.877 byte** trùng từng byte với 0.5.24; file dự án không đổi. Đây là tệp phụ đề, không phải thời gian xuất video hoặc độ mượt trên macOS.
+
+**Chốt mã nguồn 0.5.25 preview:** Linux đạt 27/27 bài giao diện, gồm kiểm tra phụ đề chồng khi tua và chuyển bản nháp; editor → MP4 mẫu 2,500 giây, bài 96 đoạn, 120/120 khung đúng nhịp 60 fps, vùng mỏng và phục hồi/an toàn mask đều đạt. Ở phép đo riêng 125.000 lượt tra trên danh sách 3.000 câu chồng nhau, tổng thời gian trung vị giảm **294 → 16 ms**. Khâu tạo nội dung SRT cho 512 đoạn và 3.000 câu giảm **18,25 → 8,74 ms** (trung vị 11 cặp); không tính ghi đĩa hay thao tác giao diện. Không dùng các số này để suy ra tốc độ phát thật; chưa xác minh macOS.
+
+**15:10, 14/12 · Phase 4, 0.5.26 preview:** Khi timeline dài và có hàng nghìn ô phụ đề rất hẹp chạm hoặc chồng nhau, dải phụ đề vẽ chúng thành các dải liền thay vì dựng từng ô cùng lúc. Không lấp khoảng trống, không gộp dữ liệu gốc; ô đủ rộng vẫn giữ nhãn. Chọn và sửa vẫn tác động đúng từng câu; câu được chọn có viền riêng. Bài đối chiếu biên và kiểm tra giao diện đi qua chỗ chồng nhau, chọn từng câu và xóa đúng câu. Trên dự án tổng hợp 3.000 câu, bản ghi headless Linux cho thấy số nút giao diện ở lần dựng đầu **3.274 → 275**, trung vị năm lượt xen kẽ của khâu dựng giao diện **67,57 → 9,47 ms**. Đây không phải thời gian mở cả dự án hay số khung phát thật.
+
+**Chốt mã nguồn 0.5.26 preview:** Lặp lại phép đo cho cùng 3.274 → 275 nút khi dựng timeline phụ đề dày; thời gian thay đổi giữa các lượt chạy. Linux đạt 28/28 bài giao diện, luồng editor → MP4 mẫu 2,500 giây, 96 đoạn cắt, 120/120 khung đúng nhịp 60 fps, hồi quy mask, vùng mỏng và SRT trùng từng byte. Không thay đổi bộ dựng hoặc phần che; chưa kiểm chứng màn hình phát native hay quay trên macOS.
+
+**16:06, 14/12 · Phase 4, 0.5.27 preview:** Timeline dùng một phép tính vùng chọn chung cho nút tốc độ, Trim/Cut và vị trí đoạn đã chọn, thay vì mỗi nút lặp lại việc quét. Với nhiều đoạn đã sắp thứ tự, tìm đoạn đầu/cuối bằng tìm kiếm nhị phân; xác định cùng tốc độ bằng các nhóm đoạn liên tiếp. Không thay đổi mốc cắt, khoảng trống, speed, phần che hay nội dung xuất. Giao diện công bố trạng thái nút tốc độ đã chọn cho trình đọc màn hình. Bài thử NSH Linux đi qua vùng trống, đoạn cùng/trộn tốc độ, kéo mép vùng chọn và undo; kéo không ghi một chỉnh sửa vào dự án. Đo đối chiếu năm cặp cùng bài kéo trên dự án tổng hợp 96 đoạn, tổng thời gian các lượt cập nhật giao diện headless (không tính dựng cửa sổ đầu) giảm trung vị khoảng **235 → 77 ms**; không phải độ trễ một thao tác hay phép đo phát video native.
+
+**Chốt mã nguồn 0.5.27 preview:** Linux đạt 30/30 bài giao diện, editor → MP4 mẫu 2,500 giây, dự án 96 đoạn, 120/120 khung 60 fps đúng nhịp, kiểm tra vùng mỏng, che và hồi quy phụ đề. Đối chiếu vùng chọn với cách cũ trên timeline đến 2.048 đoạn, gồm vùng trống, hai mép đoạn, vùng bằng không và các tốc độ trộn. Chưa kiểm chứng kéo, phát hay quay trên macOS thật.
+
+**16:33, 14/12 · Phase 4, 0.5.28 preview:** Khi tua, nút Split tìm đoạn liên quan thay vì quét qua các đoạn đã cắt. Nút Cut kiểm tra có phần giữ lại qua hai mép ngoài cùng. Cả hai vẫn dùng đúng luật cũ: sát mép hoặc trong khoảng đã bỏ thì không Split; chọn cả phần còn lại thì không Cut. Ca Linux 96 đoạn tua tiến/lùi qua nhiều mép, Split rồi Hoàn tác giữ đúng trạng thái. Phép đo riêng 125.000 cặp kiểm tra trên 512 đoạn giảm khoảng 242 → 24 ms; đây là tổng thời gian kiểm tra nút, không phải thời gian tua, xuất hay chạy native. Không đổi ảnh/âm thanh, mask hoặc logic lưu.
+
+**Chốt mã nguồn 0.5.28 preview:** Linux đạt 31/31 bài giao diện, MP4 thật từ editor 2,500 giây, dự án 96 đoạn (576 khung nháp, 288 khung xuất, không lọt hình đã cắt), 120/120 khung chuyển động gốc đúng nhịp 60 fps và các kiểm tra an toàn mask. Giữ nguyên phiên bản mask; chưa thử quay, phát hay bộ cài trên macOS.
 
 | Thứ tự | Việc cần làm | Điều kiện để chốt |
 | --- | --- | --- |

@@ -220,3 +220,23 @@ For plain source/camera video, normalize only touching equal-rate intervals befo
 ## Very thin source canvas
 
 In automatic source-aspect sizing only, add background margin when the shorter output edge would be below 64 px; the source layer retains its normal fit and the mask is still applied before compositing. Source-aspect drafts above 15:1 keep the 960 px long-edge budget (the bridge does not request a width when reported source metadata is beyond 15:1). Explicit requested dimensions retain existing validation. Run `python3 -B tests/check-live-thin-source.py` for genuine Linux headless draft/MP4/GIF from a horizontal 32:1 source, portrait 1:32 with opaque coverage, and decoded cadence. No native screen capture or display performance is proven by this fixture.
+
+
+## Source caption lookup and standalone SRT
+
+`UI/caption-preview.mjs` keeps the first overlapping source cue and exclusive end. On start-sorted overlapping lists of 64 or more, binary search on prefix maximum ends selects the first possible cue. Small overlapping or unsorted lists retain original-order scans; non-overlapping cues keep the existing binary search. `node tests/check-caption-preview.mjs` checks exact parity and times lookups only, not displaying native frames.
+
+`formatEditedSrt` bisects cut endpoints for dense valid projects and restores original segment/cue order before stable timestamp sorting. Timing excludes disk writes and UI. Run `node tests/check-caption-sidecar-index.mjs /path/to/0.5.24` and `python3 -B tests/check-live-srt-index.py /path/to/0.5.24` for exact text and an actual editor-to-SRT export respectively. These changes do not touch the video renderer or mask policy.
+
+
+## Dense caption lane
+
+For the caption overview only, at 512 or more start-sorted cues, combine touching or overlapping blocks narrower than four CSS pixels into coverage runs. Do not fill gaps, mask changes, reorder cues or change hit-testing. Keep label-bearing blocks separate and draw the selected underlying cue. Normal small and unsorted lanes use their original geometry. `node tests/check-caption-lane.mjs` checks exact covered intervals and no compaction for several controls; the headless suite checks cue priority, selecting and deleting the actual underlying cue. Run `python3 -B tests/benchmark-caption-lane.py /path/to/0.5.25 "$PWD"` for the paired comparison. The synthetic dense-lane `nsh test --release --trace` evidence describes NSH tree work, not AppKit responsiveness or video decoder latency.
+
+
+## Timeline range index
+`UI/range-selection.mjs` returns exact-picked index, range overlap, and common speed from ordered validated cuts. For dense lists it caches the exclusive end of each equal-rate span and locates range endpoints without allocating an array on each handle movement. Equal rate does not close gaps or merge stored cuts. The exact-reference microbenchmark is `node tests/check-range-selection.mjs`. Compare the same headless fixture and accessibility assertions with `python3 -B tests/benchmark-range-selection-ui.py /path/to/0.5.26 "$PWD"`. The trace times summed commits after initial mount, not decoder latency or individual interactions. Source media, rendering, audio and masks are unchanged.
+
+### Kiểm tra Split và Cut ở mép đoạn
+
+`node tests/check-cut-controls.mjs` đối chiếu luật nút Split/Cut với cách quét cũ ở 0–2.048 đoạn, bao gồm hai mép và vùng trống. Ca NSH trong `UI/range-selection.test.tsx` thử tua tới/lùi, Split và hoàn tác. Đây chỉ là công việc trong editor, không đo lúc khung hình thực sự xuất hiện trên macOS.
