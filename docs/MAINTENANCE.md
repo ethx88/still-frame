@@ -482,3 +482,11 @@ pending preview. They must recover on success or failure, without queuing a
 filter edit or taking focus from the timecode field. Check pointer and keyboard
 start and a short status interruption. Keep autosave, player and mask logic
 unchanged. A Web check does not validate macOS keyboard or VoiceOver behavior.
+
+## Timeline button updates while the playhead moves (0.5.68)
+
+Compare five playhead-dependent disabled flags during paused drag and ordinary
+progress: previous/next cut, In, Out, and Split. Recheck busy state,
+boundaries and transitions across cuts, undo, Source/Draft and keyboard
+focus. Compare counts with the same ordered fixture and no project write;
+do not infer native render time or FPS from the NSH dispatch count.
