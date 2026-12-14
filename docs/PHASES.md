@@ -348,3 +348,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH release trên Linux, cùng mốc chọn qua lại: với 48, 500 và 1.000 câu rời, số thao tác UI từ 89, 541 và 1.041 xuống 43. Ca 1.000 câu liền đã gộp vẫn 42. Mở Text và mở lại vẫn 301/333 thao tác. Web/Linux qua bridge thật với 512 đoạn và 1.000 câu tổng hợp: vị trí, màu, ảnh dải, chữ và mốc giữ nguyên qua chín bước, không ghi dự án. Kiểm riêng bỏ chọn và hộp thoại giữ phụ đề chưa áp dụng.
 
 **Tiếp theo:** Đo thao tác và tiêu điểm trên Mac. Số thao tác NSH không phải FPS, mức RAM toàn app hay thời gian phản hồi macOS.
+
+**15/12 · Phase 4, 0.5.57 preview:** Khi Undo hoặc Redo một thay đổi khác, như đổi tỷ lệ khung, giữ chữ phụ đề chưa áp dụng nếu danh sách câu, thời lượng và vùng nguồn còn khớp. Giữ cả khi đang soạn câu mới hoặc đã xóa trắng ô nhập. Không ghi chữ nháp vào dự án. Nếu vùng nguồn nằm trong phần vừa bị cắt, giữ chữ nhưng không cho áp dụng vào vùng không còn hình.
+
+**Đã kiểm:** NSH/Linux với 96 và 512 đoạn, 1.000 câu: Undo và Redo bằng bàn phím, sửa/New/để trống, đổi chế độ và tab, vùng lọt vào khe rồi khôi phục, và hộp thoại ở lại. Mỗi lệnh chỉ ghi bản dự án đã áp dụng; Undo khi chính danh sách câu đổi vẫn khôi phục dữ liệu đã lưu như trước.
+
+**Còn nợ:** Khi lịch sử thực sự đổi danh sách câu hoặc nguồn/thời lượng/vùng không còn hợp lệ, bản này giữ hành vi cũ để không đưa chữ nháp vào nhầm câu. Cần thiết kế cách hỏi giữ/bỏ riêng. Chưa kiểm macOS.
