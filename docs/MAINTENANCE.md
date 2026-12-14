@@ -274,3 +274,7 @@ The cut buttons navigate strictly among retained clip starts, with an existing S
 ## Tải nguồn cho phiên quay mới
 
 Clear the old source list before mounting the recorder after a successful New recording action. The initial Load sources uses fresh inventory without carrying over device choices. Refresh in the existing recorder does not silently pick another source. Two NSH regressions cover source disappearance and reordering, with optional input disabled. Tests and screenshot use synthetic device lists; native capture and device permissions remain unverified.
+
+## Đồng bộ công tắc âm thanh và làm mới bản nháp
+
+The System audio switch keeps its existing NSH semantics, disabled state, and default. The thumb aligns with the same checked value as the track color. Draft entry remains disabled from refresh acceptance until a valid replacement is confirmed. A rejected preflight still allows a confirmed existing preview; an unavailable status does not reuse a retired URL. Linux tests cover playback and time display in Source, late responses, keyboard activation, and both visual switch states. No native decoder validation.

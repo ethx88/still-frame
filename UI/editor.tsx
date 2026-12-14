@@ -504,7 +504,7 @@ export function Editor(props: any) {
       <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
         <View style={{ ...row, paddingHorizontal: 15, height: 47 }}>
           <Action label="Source" id="source" selected={!rendered()} small run={() => mode(false)} />
-          <Action label="Draft" id="draft" disabled={!previewURL()} selected={rendered()} small run={() => mode(true)} />
+          <Action label="Draft" id="draft" disabled={!previewURL() || !!props.previewPending?.()} selected={rendered()} small run={() => mode(true)} />
           <View style={{ flex: 1 }} />
           <Input testID="timecode" accessibilityLabel="Go to time" autoCorrect={false} autoCapitalize="none"
             placeholder="mm:ss.sss" selectTextOnFocus maxLength={15}

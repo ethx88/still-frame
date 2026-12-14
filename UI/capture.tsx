@@ -208,7 +208,8 @@ export function Recorder(p:{
               <Text style={{fontSize:14,color:ink}}>System audio</Text>
               <Switch testID="system-audio" accessibilityLabel="System audio" checked={sound()} onChange={({checked})=>sound.set(checked)} disabled={p.disabled}
                 style={{width:37,height:22,justifyContent:"center"}} focusVisibleStyle={focus}
-                trackStyle={{width:37,height:22,borderRadius:11,backgroundColor:sound()?accent:"#545761"}}
+                trackStyle={{...row,width:37,height:22,padding:2,borderRadius:11,
+                  justifyContent:sound()?"flex-end":"flex-start",backgroundColor:sound()?accent:"#545761"}}
                 thumbStyle={{width:18,height:18,borderRadius:9,backgroundColor:ink}}/>
             </View>
             <View style={{height:1,backgroundColor:edge}}/>

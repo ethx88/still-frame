@@ -1,0 +1,132 @@
+import { expect, open, test } from "nsh/test";
+import { bridgePort } from "./connection";
+
+const origin="http://127.0.0.1:"+bridgePort;
+const api=origin+"/api/";
+const done=(rev:number)=>({state:"done",url:origin+"/media/preview/sample.mp4?rev="+rev});
+const source={phase:"editing",projectId:"sample",project:{screen:"screen.mov",duration:48,
+  segments:Array.from({length:96},(_,i)=>({start:i*.5,end:i*.5+.25,rate:1})),style:{},captions:[],zooms:[]},
+  sourceUrl:origin+"/media/source/sample.mov",export:{state:"idle"}};
+
+async function loaded(reply:"delayed"|"rejected"|"lost"|"offline"|"finished"|"stale"="delayed") {
+  let preview:{state:string;url?:string;message?:string;progress?:number}={state:"idle"};
+  let count=0;
+  const app=await open("./main.tsx",{platform:"macos",width:1000,height:660,clock:{},network:{
+    [api+"status"]:()=>count===2 && reply==="offline" ? {error:"offline"} : {body:{...source,preview}},
+    ["POST "+api+"preview"]:()=>{
+      if(++count===2 && reply==="rejected") return {status:507,body:{error:"Disk full"}};
+      if(count===2 && reply==="finished") { preview=done(2); return {error:"Reply lost"}; }
+      preview={state:"running",progress:0};
+      if(count===2 && reply==="stale") return {body:{...source,preview,waitPreview:true,previewTitleStable:true}};
+      if(count===2 && (reply==="lost" || reply==="offline")) return {error:"Reply lost"};
+      return {body:{...source,preview},delay:count===2?300:0};
+    },
+    [api+"status?wait=preview"]:()=>({body:{...source,preview},delay:500}),
+    ["POST "+api+"project-title"]:()=>{preview=done(2); return {body:{...source,preview}};},
+    ["POST "+api+"export"]:()=>({body:{...source,preview,export:{state:"running"}}})
+  }});
+  await app.waitFor("editor");
+  await app.press("render-preview"); await app.waitFor("Rendering preview  0%");
+  preview=done(1); await app.waitFor("Rendered draft");
+  await app.press("source");
+  await app.type("timecode","20.625"); await app.press("jump");
+  expect(app.shows("00:20.62 / 00:48.00")).toBe(true);
+  return {app,settle:async(job:typeof preview)=>{preview=job; await app.wait(800);}};
+}
+
+test("A refresh blocks Draft before and after acceptance; Source playback and its timestamp survive",async()=>{
+  const {app,settle}=await loaded();
+  await app.press("render-preview");
+  expect(app.shows("Updating project…")).toBe(true);
+  expect(app.enabled("draft")).toBe(false);
+  await app.waitFor("Rendering preview  0%");
+  expect(app.enabled("draft")).toBe(false);
+  app.onDialog(()=>"Keep working");
+  await app.quitRequest(); expect(app.quit()).toBe(false);
+  expect(app.enabled("draft")).toBe(false);
+  await app.press("source"); await app.press("play");
+  await settle(done(2));
+  expect(app.shows("Source · frame guide")).toBe(true);
+  expect(app.shows("Pause")).toBe(true);
+  expect(app.shows("00:20.62 / 00:48.00")).toBe(true);
+  expect(app.enabled("draft")).toBe(true);
+  await app.press("draft");
+  expect(app.shows("00:10.37 / 00:24.00")).toBe(true);
+  expect(app.enabled("save")).toBe(false);
+  expect(app.requests().filter(r=>r.method==="POST").map(r=>r.url)).toEqual([api+"preview",api+"preview"]);
+});
+
+for(const terminal of ["error","idle"]) {
+  test("Refresh ending in "+terminal+" cannot reopen the retired draft; retry works",async()=>{
+    const {app,settle}=await loaded();
+    await app.press("draft"); await app.press("render-preview");
+    await app.waitFor("Rendering preview  0%");
+    expect(app.shows("Rendered draft")).toBe(true);
+    await settle({state:terminal,message:"Encoder stopped"});
+    expect(app.enabled("draft")).toBe(false);
+    expect(app.shows("00:20.62 / 00:48.00")).toBe(true);
+    expect(app.shows("Source · frame guide")).toBe(true);
+    if (terminal==="error") expect(app.shows("Encoder stopped")).toBe(true);
+    await app.press("render-preview"); await settle(done(3));
+    expect(app.shows("Rendered draft")).toBe(true);
+    expect(app.enabled("draft")).toBe(true);
+  });
+}
+
+test("A confirmed preflight rejection keeps the old draft available, including during an export",async()=>{
+  const {app}=await loaded("rejected");
+  await app.press("render-preview"); await app.waitFor("Disk full");
+  expect(app.enabled("draft")).toBe(true);
+  await app.press("export-mp4");
+  expect(app.enabled("draft")).toBe(true);
+  await app.press("draft");
+  expect(app.shows("00:10.37 / 00:24.00")).toBe(true);
+});
+
+test("Lost POST reply still blocks a draft the bridge has retired",async()=>{
+  const {app,settle}=await loaded("lost");
+  await app.press("render-preview"); await app.waitFor("Rendering preview  0%");
+  expect(app.enabled("draft")).toBe(false);
+  expect(app.enabled("source")).toBe(true);
+  await app.press("source"); await settle(done(2));
+  expect(app.enabled("draft")).toBe(true);
+  await app.press("draft");
+  expect(app.shows("00:10.37 / 00:24.00")).toBe(true);
+});
+
+test("When POST and status both fail, do not guess that the old URL works",async()=>{
+  const {app}=await loaded("offline");
+  await app.press("render-preview"); await app.wait(50);
+  expect(app.enabled("draft")).toBe(false);
+  expect(app.enabled("source")).toBe(true);
+  expect(app.shows("00:20.62 / 00:48.00")).toBe(true);
+});
+
+test("Lost POST reply recovers an already finished new revision, not a false failure",async()=>{
+  const {app}=await loaded("finished");
+  await app.press("draft"); await app.press("render-preview");
+  await app.waitFor("Edited preview ready.");
+  expect(app.enabled("draft")).toBe(true);
+  expect(app.shows("Rendered draft")).toBe(true);
+  expect(app.shows("00:10.37 / 00:24.00")).toBe(true);
+});
+
+test("Late running response must not replace the draft already confirmed by a title save",async()=>{
+  const {app}=await loaded("stale");
+  await app.press("draft"); await app.press("render-preview");
+  await app.waitFor("Rendering preview  0%");
+  expect(app.requests().some(r=>r.url===api+"status?wait=preview")).toBe(true);
+  await app.press("play");
+  expect(app.shows("Rendered draft")).toBe(true);
+  expect(app.shows("Pause")).toBe(true);
+  await app.type("project-title","R"); await app.press("save");
+  await app.waitFor("Edited preview ready.");
+  await app.wait(800);
+  expect(app.enabled("draft")).toBe(true);
+  expect(app.shows("Rendered draft")).toBe(true);
+  expect(app.shows("00:10.37 / 00:24.00")).toBe(true);
+  expect(app.enabled("undo")).toBe(true);
+  await app.press("undo");
+  expect(app.enabled("draft")).toBe(false);
+  expect(app.value("project-title")).toBe("");
+});

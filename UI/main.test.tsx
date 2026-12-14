@@ -254,3 +254,42 @@ test("New recording uses fresh display order, but Escape and Refresh keep the cu
   expect(app.enabled("start")).toBe(true);
   expect(app.requests().some(r=>r.url===endpoint+"start")).toBe(false);
 });
+
+test("System audio is opt-in and moves the switch on both presses without starting capture",async()=>{
+  const app=await fixture();
+  await app.waitFor("On this Mac");
+  const id="system-audio";
+  const check=(on:boolean)=>{
+    const control=app.accessibility(id);
+    expect(control?.role).toBe("switch");
+    expect(control?.name).toBe("System audio");
+    expect(control?.checked).toBe(String(on));
+    expect(app.layout(id)?.clipped).toBe(false);
+  };
+  check(false);
+  await app.press("load-sources"); await app.waitFor("source-picker");
+  check(false);
+  for (const on of [true,false]) {
+    const before=app.workCounts().layouts;
+    await app.press(id); check(on);
+    // NSH headless exposes no thumb selector. A color-only change did no
+    // layout; changing the track's flex alignment must lay out the thumb.
+    expect(app.workCounts().layouts>before).toBe(true);
+  }
+  expect(app.requests().some(r=>r.method==="POST")).toBe(false);
+  await app.press("Countdown-Off"); await app.press("start"); await app.waitFor("Recording");
+  const starts=app.requests().filter(r=>r.url===endpoint+"start");
+  expect(starts.map(r=>JSON.parse(r.body!))).toEqual([{display:8,fps:30,systemAudio:false}]);
+});
+
+test("System audio keeps keyboard activation and never starts a recording on its own",async()=>{
+  const app=await fixture();
+  await app.waitFor("On this Mac");
+  // Tab past Open demo, Projects, the three source choices and Load sources.
+  for(let i=0;i<7;i++) await app.keyboard.press("tab");
+  await app.keyboard.press("space");
+  expect(app.accessibility("system-audio")?.checked).toBe("true");
+  await app.keyboard.press("enter");
+  expect(app.accessibility("system-audio")?.checked).toBe("false");
+  expect(app.requests().some(r=>r.method==="POST")).toBe(false);
+});
