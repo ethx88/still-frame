@@ -68,6 +68,18 @@ function searchKey(text:string) {
   return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d");
 }
 
+// Exact helper text is for guidance only. Never infer source validity from an error.
+type StartKind="display"|"window"|"region";
+function startNotice(kind:StartKind|null, error:string) {
+  if((kind==="display" || kind==="region") && error==="Màn hình đã chọn không còn kết nối.")
+    return error+" Bấm Refresh sources rồi chọn lại màn hình.";
+  if(kind==="window" && error==="Không tìm thấy cửa sổ. Hãy chọn lại nguồn quay.")
+    return error+" Bấm Refresh sources để cập nhật nguồn.";
+  if(kind==="region" && error==="The selected area extends outside this display.")
+    return error+" Bấm Refresh sources rồi kiểm tra vùng.";
+  return error;
+}
+
 function App() {
   const page=signal<Page>("record"), state=signal<Status|null>(null), sources=signal<Sources|null>(null);
   const projects=signal<ProjectItem[]>([]), project=signal<any>(null), id=signal("");
@@ -104,6 +116,7 @@ function App() {
   const canSave=()=>canEdit() || (canRename() && !contentDirty());
   let mounted=true, polling=false, epoch=0, saveTimer=0, delayTimer=0;
   let began=0, closing=false, quitWhenFinished=false, waitPreviewDisabled=false;
+  let startingKind:StartKind|null=null;
 
   function report(note:string) { message.set(String(note)); failure.set(""); file.set(""); }
   function fail(error:any) { failure.set(problem(error)); message.set(""); file.set(""); }
@@ -121,7 +134,8 @@ function App() {
   }
   function adopt(s:Status, forceProject=false) {
     if (!mounted) return;
-    const old=state();
+    const old=state(), launch=startingKind;
+    if(s.phase!=="starting") startingKind=null;
     state.set(s); offline.set(false);
     if(active(s.phase)) {
       page.set("live");
@@ -129,7 +143,9 @@ function App() {
         began=Date.now(); elapsed.set(0);
       }
     } else if(s.phase==="error" && (old?.phase!=="error" || old.error!==s.error)) {
-      page.set("record"); fail(s.error || "Recording did not finish.");
+      const error=s.error || "Recording did not finish.";
+      const ownStart=!!launch && old?.phase==="starting" && page()==="live" && !pending() && !!sources();
+      page.set("record"); fail(ownStart ? startNotice(launch,error) : error);
     } else if (s.project && s.projectId && (forceProject || s.projectId!==id() || active(old?.phase))) {
       replaceProject(s);
       report(active(old?.phase)?"Recording saved.":"");
@@ -323,8 +339,13 @@ function App() {
     const launch=()=>{
       clearInterval(delayTimer); delay.set(0);
       void work("Starting recorder",async()=>{
-        try { adopt(await request("start",requestBody)); }
-        catch(e) {
+        try {
+          const reply:Status=await request("start",requestBody);
+          if(reply.phase==="starting") {
+            startingKind=requestBody.window!==undefined ? "window" : requestBody.region ? "region" : "display";
+          }
+          adopt(reply);
+        } catch(e) {
           // A timeout need not mean a failed start. Query the helper before allowing a retry.
           try { adopt(await request("status")); } catch { offline.set(true); }
           if(!active(phase())) page.set("record");
