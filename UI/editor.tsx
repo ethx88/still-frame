@@ -113,6 +113,13 @@ export function Editor(props: any) {
   const captionInput = signal(""), hexInput = signal(""), srt = signal("");
   const editingSrt = signal(false);
   const position = computed(() => toOutput(playhead()));
+  // Playback and scrubbing change the clock on every step. Notify these
+  // controls only when their availability actually changes.
+  const prevCutDisabled = computed(() => segments().length < 2 || playhead() <= segments()[0].start);
+  const nextCutDisabled = computed(() => segments().length < 2 || playhead() >= segments()[segments().length - 1].start);
+  const markInDisabled = computed(() => playhead() >= length);
+  const markOutDisabled = computed(() => playhead() <= 0);
+  const splitDisabled = computed(() => busy() || !canSplitAt(segments(), playhead()));
   const selection = () => ({ start: start(), end: end() });
   const hasRange = () => end() > start();
   const rangeIndex = computed(() => buildRangeSelection(segments()));
@@ -772,12 +779,12 @@ export function Editor(props: any) {
 
         <View style={{ ...row, paddingHorizontal: 16, height: 53 }}>
           <Action id="prev-cut" returnFocus={focusStage} label="Prev cut" hint="Previous clip start" small
-            disabled={segments().length < 2 || playhead() <= segments()[0].start} run={() => jumpCut(false)} />
+            disabled={prevCutDisabled()} run={() => jumpCut(false)} />
           <Action id="back" hint="Back one second" label="−1 s" run={() => nudge(-1)} small />
           <Action id="play" label={paused() ? "Play" : "Pause"} disabled={!src() || mediaError()} run={togglePlay} />
           <Action id="forward" hint="Forward one second" label="+1 s" run={() => nudge(1)} small />
           <Action id="next-cut" returnFocus={focusStage} label="Next cut" hint="Next clip start" small
-            disabled={segments().length < 2 || playhead() >= segments()[segments().length - 1].start} run={() => jumpCut(true)} />
+            disabled={nextCutDisabled()} run={() => jumpCut(true)} />
           <Text style={{ ...mono, color: C.label, marginLeft: 6 }}>
             {clock(rendered() ? position() ?? 0 : playhead()) + " / " + clock(rendered() ? duration() : length)}
           </Text>
@@ -790,12 +797,12 @@ export function Editor(props: any) {
 
         <View testID="timeline" style={{ paddingHorizontal: 15, paddingVertical: 12, gap: 8, backgroundColor: C.panel, borderTopWidth: 1, borderColor: C.line }}>
           <View style={{ ...row, gap: 7 }}>
-            <Action label="In" id="mark-in" small run={markIn} disabled={playhead() >= length} />
-            <Action label="Out" id="mark-out" small run={markOut} disabled={playhead() <= 0} />
+            <Action label="In" id="mark-in" small run={markIn} disabled={markInDisabled()} />
+            <Action label="Out" id="mark-out" small run={markOut} disabled={markOutDisabled()} />
             <Text style={{ ...mono, color: C.warm }}>{describe(start(), end())}</Text>
             <Action label="All" id="select-all" small tone="quiet" run={() => setRange(0, length)} />
             <View style={{ flex: 1 }} />
-            <Action label="Split" id="split" returnFocus={focusStage} small disabled={busy() || !canSplitAt(segments(), playhead())}
+            <Action label="Split" id="split" returnFocus={focusStage} small disabled={splitDisabled()}
               run={() => edit("split")} />
             <Action label="Trim" id="trim" small disabled={busy() || !hasSelectedMedia()} run={() => edit("trim")} />
             <Action label="Cut" id="cut" returnFocus={focusStage} small tone="danger" disabled={busy() || !hasSelectedMedia() ||
