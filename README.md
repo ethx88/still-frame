@@ -1,8 +1,10 @@
-# Stillframe 0.5.73 source preview for macOS
+# Stillframe 0.5.74 source preview for macOS
 
 A local-first screen recorder and video editor built with [Native Shell 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0) and Apple's ScreenCaptureKit. It is an independent project inspired by Screen Studio's workflow, not a copy of its code or branding.
 
 Xem [tiến độ theo từng phase và việc cần làm tiếp](docs/PHASES.md).
+
+In 0.5.74, canceling caption replacement or an unsuccessful SRT import keeps the selected cue and unapplied text. The confirmation explains when replacement would discard the current draft.
 
 In 0.5.73, appearance controls that apply immediately respect the existing edit lock. While a color input stays open, its text is still editable and a blocked Apply or Enter does not erase it. Releasing a slider after a lock does not replay its old position.
 

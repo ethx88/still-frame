@@ -617,6 +617,34 @@ export function Editor(props: any) {
     if (c) setRange(c.start, c.end);
     if (time != null || c) seek(time ?? c.start);
   }
+  const importing = signal<{ stale: boolean }>();
+  effect(() => {
+    const ticket = importing();
+    if (!ticket) return;
+    // Only the edit and SRT visible at confirmation may be replaced.
+    selectedCaption(); captionInput(); srt(); start(); end(); tab(); editingSrt();
+    return () => { ticket.stale = true; };
+  });
+  cleanup(() => importing.set(undefined));
+  async function importCaptions() {
+    if (busy() || importing() || historyPrompt() || !srt().trim()) return;
+    const prior = captions(), ticket = { stale: false };
+    importing.set(ticket);
+    try {
+      const result = await props.importSRT(srt(), () => importing() === ticket && !ticket.stale);
+      if (importing() !== ticket || result !== project()) return;
+      // A new draft can arrive even after dispatch. Don't attach it to
+      // a different imported cue at the same index, or move its range.
+      const changed = captionInput() !== prior[selectedCaption()]?.text;
+      batch(() => {
+        selectedCaption.set(-1);
+        if (prior.length && !(ticket.stale && changed)) captionInput.set("");
+      });
+    } finally {
+      if (importing() === ticket) importing.set(undefined);
+    }
+  }
+
   function saveCaption() {
     const text = captionInput().trim();
     if (!text || !hasSelectedMedia() || busy()) return;
@@ -1221,9 +1249,8 @@ export function Editor(props: any) {
                   <Input testID="srt-input" style={{ ...field, fontFamily: "monospace", fontSize: 11, height: 90 }}
                     accessibilityLabel="SRT contents" placeholder="Paste SRT in source time" multiline autoCorrect={false}
                     value={srt()} onChange={({ value }) => srt.set(value)} />
-                  <Action id="import-srt" label="Import from text" disabled={!srt().trim() || busy()} run={() => {
-                    focusCaption(-1); props.importSRT(srt());
-                  }} />
+                  <Action id="import-srt" label="Import from text" disabled={!srt().trim() || busy() || !!importing()}
+                    run={importCaptions} />
                 </If>
                 <Hint text="Import uses original timestamps. Export applies cuts and speed changes." />
               </Section>
