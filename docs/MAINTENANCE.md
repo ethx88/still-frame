@@ -240,3 +240,7 @@ For the caption overview only, at 512 or more start-sorted cues, combine touchin
 ### Kiểm tra Split và Cut ở mép đoạn
 
 `node tests/check-cut-controls.mjs` đối chiếu luật nút Split/Cut với cách quét cũ ở 0–2.048 đoạn, bao gồm hai mép và vùng trống. Ca NSH trong `UI/range-selection.test.tsx` thử tua tới/lùi, Split và hoàn tác. Đây chỉ là công việc trong editor, không đo lúc khung hình thực sự xuất hiện trên macOS.
+
+### Tra vị trí trên lane Clip và Phụ đề
+
+`node tests/check-lane-hit-index.mjs` so với quét cũ trên dải có khoảng trống, đoạn chạm nhau, phụ đề chồng nhau và thứ tự không chuẩn. Bài `UI/lane-hit.test.tsx` kiểm chọn rồi sửa đúng đối tượng thật. Phép đo helper chỉ nói về khâu tìm đối tượng, không phải độ trễ khi tua hay hiển thị video native.
