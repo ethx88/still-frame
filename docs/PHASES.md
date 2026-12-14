@@ -354,3 +354,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH/Linux với 96 và 512 đoạn, 1.000 câu: Undo và Redo bằng bàn phím, sửa/New/để trống, đổi chế độ và tab, vùng lọt vào khe rồi khôi phục, và hộp thoại ở lại. Mỗi lệnh chỉ ghi bản dự án đã áp dụng; Undo khi chính danh sách câu đổi vẫn khôi phục dữ liệu đã lưu như trước.
 
 **Còn nợ:** Khi lịch sử thực sự đổi danh sách câu hoặc nguồn/thời lượng/vùng không còn hợp lệ, bản này giữ hành vi cũ để không đưa chữ nháp vào nhầm câu. Cần thiết kế cách hỏi giữ/bỏ riêng. Chưa kiểm macOS.
+
+**15/12 · Phase 4, 0.5.58 preview:** Khi đang soạn phụ đề chưa áp dụng và Undo/Redo sắp đổi chính danh sách phụ đề đã lưu, ứng dụng hỏi trước khi bỏ nháp. **Stay** hoặc đóng hộp thoại giữ nguyên chữ, vùng, dự án và lịch sử. Chỉ xác nhận mới chạy đúng một bước Undo hoặc Redo; không lưu chữ nháp. Hoàn tác thay đổi không liên quan vẫn giữ nháp mà không hỏi như 0.5.57.
+
+**Đã kiểm:** NSH/Linux với 2 và 1.000 câu: cả hai chiều lịch sử, giữ/bỏ, phím lặp, và bỏ qua trả lời đã cũ khi nội dung, vùng chọn hoặc dự án đổi. Truy cập đích Undo/Redo để kiểm trước mà không di chuyển lịch sử. Không đổi số thao tác chuyển câu hoặc kéo Range. Không đổi mask, render hoặc dữ liệu xuất.
+
+**Tiếp theo:** Kiểm hộp thoại, tiêu điểm và VoiceOver trên macOS thật khi có thiết bị. Không coi xác nhận Web/Linux là xác nhận native.

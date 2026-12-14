@@ -126,6 +126,8 @@ export const setOutputSpeed: typeof setSpeed;
 
 export interface History<P> {
   readonly current: P;
+  readonly undoTarget: P | undefined;
+  readonly redoTarget: P | undefined;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   commit(project: P): P;

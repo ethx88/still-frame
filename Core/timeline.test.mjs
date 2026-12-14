@@ -142,6 +142,28 @@ test('playback edit wrappers convert once and do not accidentally restore cut fr
   assert.throws(() => trimOutput(p, 1, 8));
 });
 
+test('history destinations are frozen, read-only and never consume a step', () => {
+  const h = createHistory(createProject(doc()), 1), first = h.current;
+  assert.equal(h.undoTarget, undefined);
+  assert.equal(h.redoTarget, undefined);
+  const second = h.commit({...first, captions: [{start: 0, end: 1, text: 'a'}]});
+  assert.equal(h.undoTarget, first);
+  assert.equal(h.current, second);
+  assert.equal(h.undo(), first);
+  assert.equal(h.undoTarget, undefined);
+  assert.equal(h.redoTarget, second);
+  assert.throws(() => { h.redoTarget.captions[0].text = 'overwritten'; }, TypeError);
+  assert.equal(h.redoTarget, second);
+  assert.equal(h.redo(), second);
+  assert.equal(h.redoTarget, undefined);
+  h.undo();
+  h.commit(trim, 1, 2);
+  assert.equal(h.redoTarget, undefined);
+  h.reset(first);
+  assert.equal(h.undoTarget, undefined);
+  assert.equal(h.redoTarget, undefined);
+});
+
 test('undo/redo is bounded, immutable and atomic; branching clears redo', () => {
   const p = createProject(doc());
   const h = createHistory(p, 2);

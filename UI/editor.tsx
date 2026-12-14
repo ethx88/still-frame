@@ -1,5 +1,5 @@
 import { batch, cleanup, computed, effect, Scroll, signal, Text, untracked, Video, View, type VideoRef, type ViewRef } from "nsh";
-import { Slider, Input } from "nsh/base";
+import { AlertDialog, Slider, Input } from "nsh/base";
 import { buildCaptionPreview } from "./caption-preview.mjs";
 import { buildRangeSelection, canSplitAt, keepsMediaOutside } from "./range-selection.mjs";
 import {
@@ -359,19 +359,52 @@ export function Editor(props: any) {
     } catch (error) { props.report(String(error)); }
   }
 
-  function historyStep(back: boolean) {
-    if (busy() || !(back ? history.canUndo : history.canRedo)) return;
+  const historyPrompt = signal<{ stale: boolean }>();
+  effect(() => {
+    const ticket = historyPrompt();
+    if (!ticket) return;
+    // Only watch while asking. Even a completed job or an edit that was
+    // subsequently reverted invalidates this answer, as does unmounting.
+    busy(); project(); tab(); selectedCaption(); captionInput(); start(); end();
+    return () => { ticket.stale = true; };
+  });
+
+  async function historyStep(back: boolean) {
+    if (busy() || historyPrompt()) return;
     const current = history.current;
-    const next = back ? history.undo() : history.redo();
-    // Never put a local draft into history. This editor owns one source;
-    // its frozen snapshots share large identical caption lists. A cut may
-    // disable Add/Update, but it doesn't change a valid source-time range.
-    const keepDraft = captionInput().trim() !== (caption()?.text.trim() ?? "") &&
+    const target = () => back ? history.undoTarget : history.redoTarget;
+    const next = target();
+    if (!next) return;
+    const pending = captionInput().trim() !== (caption()?.text.trim() ?? "");
+    // Large identical cue lists share frozen history snapshots.
+    const conflict = pending && current.captions !== next.captions &&
+      JSON.stringify(current.captions) !== JSON.stringify(next.captions);
+    if (conflict) {
+      const ticket = { stale: false };
+      historyPrompt.set(ticket);
+      try {
+        const choice = await AlertDialog.show({
+          title: "Discard unapplied caption changes?",
+          description: (back ? "Undo" : "Redo") + " changes the saved captions. Stay to finish editing in Text.",
+          closeOnEscape: true, closeOnBackdropPress: true,
+          actions: [{ id: "stay", label: "Stay", role: "cancel" },
+            { id: "discard", label: back ? "Discard and undo" : "Discard and redo", role: "destructive" }],
+        });
+        if (choice.action !== "discard" || ticket.stale || busy() ||
+            history.current !== current || target() !== next) return;
+      } catch {
+        if (!ticket.stale) props.report("Couldn't confirm the caption change. Nothing was discarded.");
+        return;
+      } finally {
+        historyPrompt.set(undefined);
+      }
+    }
+    // A cut can disable Add/Update without changing a valid source range.
+    const keepDraft = pending && !conflict &&
       current.screen === next.screen && current.duration === next.duration &&
       start() >= 0 && hasRange() && end() <= next.duration &&
-      (selectedCaption() === -1 || !!next.captions?.[selectedCaption()]) &&
-      (current.captions === next.captions ||
-        JSON.stringify(current.captions) === JSON.stringify(next.captions));
+      (selectedCaption() === -1 || !!next.captions?.[selectedCaption()]);
+    if (back) history.undo(); else history.redo();
     batch(() => {
       selectedZoom.set(-1); selectedMask.set(-1); typedBox.set(false);
       hexInput.set("");
