@@ -526,3 +526,13 @@ busy predicate during Preview, Export and Save. Off and on values must
 stay visible, locked controls cannot take Tab or activate, and idle input
 and explicit save retry retain existing behavior. Keep output, player,
 autosave and mask logic unchanged. Native macOS remains unverified.
+
+## Direct appearance edits and color drafts during editor jobs (0.5.73)
+
+Check Frame and Camera shape/position, preset swatches, color Apply and
+the relevant sliders under the existing edit lock. Leave the text field
+editable and retain its value on a blocked Enter or Apply while it stays
+mounted. Do not stage a command or save automatically. Verify idle or
+post-lock explicit Apply, failed Save and manual retry, no stale drag
+write on release or cancellation, and stable keyboard focus. Leave
+preview filter buttons, audio, mask and render behavior unchanged.

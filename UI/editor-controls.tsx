@@ -232,11 +232,12 @@ export function Lane(props: {
   );
 }
 
-export function ColorField(props: { id: string; label: string; value: string; apply: (color: string) => void }) {
+export function ColorField(props: { id: string; label: string; value: string; applyDisabled?: boolean; apply: (color: string) => void }) {
   const typing = signal("");
   const valid = () => /^#[0-9a-f]{6}$/i.test(typing().trim());
   const save = () => {
-    if (!valid()) return;
+    // Return and Apply share the same lock. Keep the typed color until it can be applied.
+    if (props.applyDisabled || !valid()) return;
     props.apply(typing().trim().toUpperCase());
     typing.set("");
   };
@@ -248,7 +249,7 @@ export function ColorField(props: { id: string; label: string; value: string; ap
         <Input testID={props.id} accessibilityLabel={props.label} style={{ ...field, flex: 1, fontFamily: "monospace", height: 30 }}
           autoCapitalize="none" autoCorrect={false} maxLength={7} placeholder={props.value}
           value={typing()} onChange={({ value }) => typing.set(value)} onSubmit={save} />
-        <Action small id={props.id + "-apply"} label="Apply" disabled={!valid()} run={save} />
+        <Action small id={props.id + "-apply"} label="Apply" disabled={props.applyDisabled || !valid()} run={save} />
       </View>
     </View>
   );
