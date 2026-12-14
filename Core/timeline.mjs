@@ -616,6 +616,9 @@ export function createHistory(project, limit = 100) {
   let current = snapshot(project);
   return {
     get current() { return current.project; },
+    // Inspect an immutable destination without moving either history stack.
+    get undoTarget() { return past[past.length - 1]?.project; },
+    get redoTarget() { return future[future.length - 1]?.project; },
     get canUndo() { return past.length !== 0; },
     get canRedo() { return future.length !== 0; },
     commit(change, ...args) {

@@ -397,3 +397,12 @@ text, without writing that draft. A cut can make the range temporarily
 unusable; do not move the draft, and keep edit actions disabled there.
 When the saved cue list really changes, keep the existing history
 semantics rather than attaching the draft to a different cue.
+
+## Confirm subtitle-history changes with a pending draft (0.5.58)
+
+Peek at the next undo/redo snapshot without mutating history. If a
+meaningful caption draft would be lost, Stay and dismissal must preserve
+input and history without a request; confirmation applies exactly the
+current requested history step, not the draft. Reject stale results if
+selection, range, project, draft or history changes while waiting. An
+unrelated history step still preserves the draft without a dialog.
