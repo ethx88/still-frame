@@ -77,6 +77,11 @@ export function Editor(props: any) {
   const gaps = computed(() => trackingWarnings(project(), true));
   const maskGaps = computed(() => gaps().filter(g => g.index === selectedMask()));
   const nTracks = computed(() => masks().filter(m => !!m.tracking).length);
+  // NSH evaluates activeMasks immediately when reopening a project with masks.
+  const previewMode = signal(false);
+  const previewURL = () => props.previewURL?.() || "";
+  const sourceURL = () => props.videoURL?.() || "";
+  const rendered = () => previewMode() && !!previewURL();
   // Resolve only active masks at the current source time. A gap is not a
   // frozen last position: protect the whole screen layer, or hide a highlight.
   const activeMasks = computed(() => {
@@ -96,10 +101,6 @@ export function Editor(props: any) {
   });
   const frame = signal({ width: 540, height: 310 });
   const rawRatio = signal(16 / 9);
-  const previewMode = signal(false);
-  const previewURL = () => props.previewURL?.() || "";
-  const sourceURL = () => props.videoURL?.() || "";
-  const rendered = () => previewMode() && !!previewURL();
   const src = () => rendered() ? previewURL() : sourceURL();
   const mediaError = signal(false), loaded = signal(false);
   const selectedZoom = signal(-1), selectedCaption = signal(-1);

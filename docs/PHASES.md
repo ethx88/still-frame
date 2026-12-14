@@ -372,3 +372,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH Web/Linux 1000 × 660 với 96/512 đoạn trên Source và với Draft giả lập: 16 ca ở hai biên và 8 ca Go hợp lệ bằng Enter/Space. Một lệnh tua cho mỗi lần bấm, Range giữ nguyên, không ghi dự án. Kiểm thêm Tab/Shift+Tab, mốc sai, Enter trong ô nhập và chuyển qua khe. Không đổi bản dựng hoặc xuất.
 
 **Tiếp theo:** Kiểm tiếp tiêu điểm, hành vi phím và VoiceOver trên AppKit thật; mô phỏng fixture Mac không phải chạy trên macOS.
+
+**15/12 · Phase 4, 0.5.61 preview:** Sửa lỗi chặn mở lại dự án đã lưu mask. Editor khởi tạo trạng thái Source/Draft trước khi tính lớp phủ mask; không đổi cách vẽ, bám, dự phòng khi mất dấu hoặc xuất.
+
+**Đã kiểm:** Bản 0.5.60 trên Linux mở được dự án không có mask, nhưng không mở editor nếu dự án có lớp phủ đã lưu. Bản mới kiểm các mẫu rỗng, mask tĩnh solid/blur/highlight, mask đã bám và mất dấu, gồm mẫu chưa từng nhận diện được khung. Kiểm cả mở từ Projects và không chồng thêm lớp phủ lên Draft đã dựng trong fixture. Không sửa project nguồn, tệp media hay bộ dựng.
+
+**Tiếp theo:** Kiểm mở dự án cũ trên macOS thật và giữ các bài hồi quy an toàn hiện có. Sửa lỗi mốc cuối Draft riêng; không tối ưu mask trong lượt này.
