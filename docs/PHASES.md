@@ -210,10 +210,12 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 
 **14/12 · Phase 4, 0.5.30 preview:** Nếu đóng đúng khi ứng dụng đang ghi bản sao tạm để chuẩn bị dựng, bản cũ vẫn có thể mở tiến trình dựng sau khi đã xử lý tín hiệu thoát. Nay ứng dụng kiểm tra lại trước khi mở bộ dựng, hủy yêu cầu và dọn riêng bản sao tạm. Hai bài thử Linux mô phỏng đúng thứ tự này cho nháp và xuất, giữ nguyên từng byte nội dung dự án, nguồn và bản xuất trước đó. Không đổi cách dựng, mốc hình, phần che hay quy trình quay. Chưa thử khi đóng ứng dụng native trên Mac.
 
+**14/12 · Phase 4, 0.5.31 preview:** Khi không còn chỗ ghi dữ liệu trong lúc lưu dự án hoặc chuẩn bị dựng, app báo giải phóng dung lượng rồi thử lại thay vì trả lỗi kỹ thuật kèm đường dẫn tệp tạm. Bài Linux mô phỏng ghi dở do đầy ổ hoặc hết hạn mức, kiểm tệp tạm được dọn, nguồn/dự án/bản xuất cũ và URL bản nháp đang dùng còn nguyên, rồi lưu và xuất thật sau khi bỏ lỗi. Không dự đoán dung lượng cần cho video, không can thiệp khi encoder đã chạy, không đổi phần che. Chưa thử macOS.
+
 | Thứ tự | Việc cần làm | Điều kiện để chốt |
 | --- | --- | --- |
 | 1 | Khi có máy phát native, đo riêng lúc tua tới khi khung đúng xuất hiện. Trên cloud, giữ bài hồi quy mép cắt và vùng mỏng. | Kiểm cả kéo tới/lùi và nhả ở ranh giới cắt. Không dùng phản hồi headless hay thời gian dựng thay cho độ trễ hiển thị. |
-| 2 | Kiểm tra lỗi hết dung lượng giữa lúc dựng hoặc ghi dự án; giữ bài hồi quy lúc đóng. | Tách nháp tạm khỏi dữ liệu gốc; chỉ dùng video tổng hợp và kiểm tra nguyên vẹn bản xuất cũ. Không quét hay xóa dự án của người dùng. |
+| 2 | Kiểm tra lỗi đầy ổ phát sinh sau khi encoder đã bắt đầu; giữ các bài hồi quy ghi tệp và đóng. | Tách nháp tạm khỏi dữ liệu gốc; chỉ dùng video tổng hợp và kiểm tra nguyên vẹn bản xuất cũ. Không quét hay xóa dự án của người dùng. |
 | 3 | Giữ các bài hồi quy mask đã có; để lại tối ưu bám mask và xác minh native cho Mac. | Không đổi luật che trong các lần tối ưu ngoài mask. Không gọi ZIP mã nguồn là bộ cài. |
 
 ### Phase 5 · Xác minh và đóng gói macOS — chưa kiểm chứng
