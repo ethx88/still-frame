@@ -333,3 +333,10 @@ caption text, including text entered during a pending list request. Escape,
 dismissing, or Stay must keep the editor and draft; accepting discard must
 never apply the text. A failed project list/save must leave the editor intact.
 Close/Quit and moving between subtitle cues are not changed in this release.
+
+## Measuring range-only updates (0.5.50)
+
+Run `python3 -B tests/check-range-updates.py` with NSH on PATH alongside
+the baseline suite. Compare the same Range movements at 96 and 512 clips,
+including moves that leave selection unchanged and real selection changes.
+Report UI operation counts separately from latency, rendering and FPS.
