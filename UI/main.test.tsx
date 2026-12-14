@@ -13,7 +13,7 @@ const sources={
   windows:[{id:5,name:"Calendar",width:600,height:440},{id:6,name:"Maps",width:800,height:500}],
   microphones:[{id:"mic-1",name:"USB microphone"}], cameras:[{id:"cam-1",name:"Studio camera"}]
 };
-function fixture(opts:{denied?:boolean,previewError?:boolean,unplug?:boolean,previewWait?:"ready"|"unsupported";inventory?:()=>typeof sources}={}) {
+function fixture(opts:{denied?:boolean,previewError?:boolean,unplug?:boolean,previewWait?:"ready"|"unsupported";inventory?:()=>typeof sources}={},platform:"macos"|"linux"="macos") {
   let loads=0;
   let state:any={phase:"idle",export:{state:"idle"},preview:{state:"idle"}};
   function readStatus() {
@@ -22,7 +22,7 @@ function fixture(opts:{denied?:boolean,previewError?:boolean,unplug?:boolean,pre
     if(state.export.state==="running") state={...state,export:{state:"done",path:"/Movies/short.mp4"}};
     return {body:state};
   }
-  return open("./main.tsx", {platform:"macos",width:1000,height:660,clock:{},network:{
+  return open("./main.tsx", {platform,width:1000,height:660,clock:{},network:{
     [endpoint+"status"]:readStatus,
     [endpoint+"status?wait=preview"]:()=>opts.previewWait==="ready"?readStatus():{status:404,body:{error:"Not found."}},
     [endpoint+"sources"]:()=>opts.denied?{status:403,body:{error:"Screen Recording permission required."}}:
@@ -292,4 +292,34 @@ test("System audio keeps keyboard activation and never starts a recording on its
   await app.keyboard.press("enter");
   expect(app.accessibility("system-audio")?.checked).toBe("false");
   expect(app.requests().some(r=>r.method==="POST")).toBe(false);
+});
+
+// All requests, including the final intentionally elapsed countdown, are intercepted.
+for(const platform of ["macos","linux"] as const) test("Window Escape scope: "+platform,async()=>{
+  const app=await fixture({},platform);
+  const starts=()=>app.requests().filter(r=>r.url===endpoint+"start");
+  await app.waitFor("On this Mac");
+  await app.press("load-sources"); await app.waitFor("source-picker");
+  console.log("ESC-READY",platform);
+  for(const seconds of [3,5]) {
+    await app.press("Countdown-"+seconds+" s");
+    await app.press("start"); await app.waitFor("cancel");
+    await app.wait((seconds-1)*1000);
+    await app.keyboard.press("escape"); await app.waitFor("Countdown cancelled.");
+    await app.wait(1500);
+    expect(starts().length).toBe(0);
+    expect(app.enabled("start")).toBe(true);
+    expect(app.accessibility("id:Countdown-"+seconds+" s")?.selected).toBe(true);
+    await app.keyboard.press("escape");
+    expect(app.shows("source-picker")).toBe(true);
+  }
+  await app.press("start"); await app.press("cancel"); await app.wait(5300);
+  expect(starts().length).toBe(0);
+  await app.press("start"); await app.wait(5300); await app.waitFor("Recording");
+  await app.keyboard.press("escape");
+  expect(starts().length).toBe(1);
+  expect(app.requests().some(r=>r.url===endpoint+"stop")).toBe(false);
+  await app.press("stop"); await app.waitFor("editor");
+  await app.keyboard.press("mod+o"); await app.waitFor("project-search");
+  console.log("ESC-END",platform);
 });

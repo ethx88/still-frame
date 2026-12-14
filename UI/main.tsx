@@ -431,7 +431,12 @@ function App() {
   cleanup(Application.on("quitRequest",requestQuit));
   keymap.bind("mod+s",save);
   keymap.bind("mod+o",library);
-  keymap.bind("escape",cancel,{when:"notEditing"});
+  // A window shortcut consumes Escape before an open dialog can dismiss.
+  // Bind once per countdown, not again on every timer tick.
+  const countingDown=computed(()=>page()==="live" && delay()>0);
+  effect(()=>{
+    if(countingDown()) return keymap.bind("escape",cancel,{when:"notEditing"});
+  });
   effect(()=>{
     if(phase()!=="recording") return;
     let alive=true;

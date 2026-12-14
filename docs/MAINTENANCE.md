@@ -406,3 +406,11 @@ input and history without a request; confirmation applies exactly the
 current requested history step, not the draft. Reject stale results if
 selection, range, project, draft or history changes while waiting. An
 unrelated history step still preserves the draft without a dialog.
+
+## Escape scope during capture countdown (0.5.59)
+
+Keep the window Escape shortcut only while a synthetic capture
+countdown is active. On Web, use Escape on the caption-history prompt
+when idle: it must dismiss without a write, with the draft kept. Check
+three- and five-second cancel, repeated starts and one normal expiry
+in fixture scope; do not start a real recording from Linux.
