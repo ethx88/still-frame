@@ -317,3 +317,11 @@ An unapplied caption draft must not show “All changes saved” when otherwise
 idle. Test text edits, a blank existing cue, an empty/new cue, a range
 without retained video, and real status messages taking priority. Typing
 must not save, and explicit Add/Update/Delete must not change behavior.
+
+## Scrubber release and repeated player seeks (0.5.48)
+
+Run `python3 -B tests/check-scrub-seeks.py` with NSH on PATH in addition
+to the usual suite. It compares actual release-build player commands across
+14 mixed Source/Draft gestures. Verify the final target when dragging faster
+than the seek throttle, switching media, entering a cut gap, cancelling or
+starting playback. Distinguish command counts from native decoding latency.
