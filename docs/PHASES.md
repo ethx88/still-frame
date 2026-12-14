@@ -208,10 +208,12 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 
 **Chốt mã nguồn 0.5.29 preview:** Linux đạt 33/33 bài giao diện, editor → MP4 mẫu 2,500 giây, dự án 96 đoạn giữ đủ 576 khung nháp và 288 khung xuất đúng mốc, cùng 120/120 khung chuyển động ở 60 fps và sai số PTS bằng 0. Hồi quy phần che vẫn đạt, không đổi mã che. Chưa xác minh quay, phát, tua hoặc bộ cài trên macOS.
 
+**14/12 · Phase 4, 0.5.30 preview:** Nếu đóng đúng khi ứng dụng đang ghi bản sao tạm để chuẩn bị dựng, bản cũ vẫn có thể mở tiến trình dựng sau khi đã xử lý tín hiệu thoát. Nay ứng dụng kiểm tra lại trước khi mở bộ dựng, hủy yêu cầu và dọn riêng bản sao tạm. Hai bài thử Linux mô phỏng đúng thứ tự này cho nháp và xuất, giữ nguyên từng byte nội dung dự án, nguồn và bản xuất trước đó. Không đổi cách dựng, mốc hình, phần che hay quy trình quay. Chưa thử khi đóng ứng dụng native trên Mac.
+
 | Thứ tự | Việc cần làm | Điều kiện để chốt |
 | --- | --- | --- |
 | 1 | Khi có máy phát native, đo riêng lúc tua tới khi khung đúng xuất hiện. Trên cloud, giữ bài hồi quy mép cắt và vùng mỏng. | Kiểm cả kéo tới/lùi và nhả ở ranh giới cắt. Không dùng phản hồi headless hay thời gian dựng thay cho độ trễ hiển thị. |
-| 2 | Kiểm tra dự án khi có lỗi ghi dữ liệu hoặc đóng ứng dụng trong lúc dựng. | Tách nháp tạm khỏi dữ liệu gốc; chỉ dùng video tổng hợp và kiểm tra nguyên vẹn bản xuất cũ. Không quét hay xóa dự án của người dùng. |
+| 2 | Kiểm tra lỗi hết dung lượng giữa lúc dựng hoặc ghi dự án; giữ bài hồi quy lúc đóng. | Tách nháp tạm khỏi dữ liệu gốc; chỉ dùng video tổng hợp và kiểm tra nguyên vẹn bản xuất cũ. Không quét hay xóa dự án của người dùng. |
 | 3 | Giữ các bài hồi quy mask đã có; để lại tối ưu bám mask và xác minh native cho Mac. | Không đổi luật che trong các lần tối ưu ngoài mask. Không gọi ZIP mã nguồn là bộ cài. |
 
 ### Phase 5 · Xác minh và đóng gói macOS — chưa kiểm chứng

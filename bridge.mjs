@@ -305,6 +305,9 @@ async function renderMedia(body, preview) {
   locked = true;
   try {
     await atomic(snapshot,project);
+    // Quit may run while the snapshot write is waiting on disk. Do not start
+    // an encoder after the shutdown handler has signalled the known children.
+    if (exiting) throw new Problem(503,'Stillframe is shutting down.');
     const args = [renderer,'--project',snapshot,'--output',output,'--progress'];
     if (kind === 'mp4') args.push('--quality',quality,'--codec',codec);
     if (preview) args.push('--preview-job');
