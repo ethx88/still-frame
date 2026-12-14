@@ -222,6 +222,8 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 
 **14/12 · Phase 4, 0.5.36 preview:** Khi mở thư viện, Stillframe đọc tối đa hai tệp dự án cùng lúc trên mỗi lượt lấy danh sách. Vẫn kiểm từng tệp, bỏ qua tệp hỏng, giữ thứ tự khi ngày sửa trùng và đọc lại thay đổi ở lượt sau. Hai lượt đo đối chiếu trên Linux với thư viện tổng hợp 25 và 200 dự án đã kiểm dữ liệu trả về; thư viện chỉ có một dự án không chạy song song. Đây là tốc độ lấy danh sách, không phải mở video hay tốc độ phát trên Mac. Không đổi dữ liệu dự án, phần dựng hay phần che.
 
+**14/12 · Phase 4, 0.5.37 preview:** Thư viện tìm theo tên hoặc mã ngắn đang hiển thị, không phân biệt hoa/thường và nhận tiếng Việt không dấu. Ban đầu hiện tối đa 24 dòng, bấm Show more để xem tiếp. Làm mới vẫn giữ từ khóa và đúng thứ tự; không gọi dịch vụ theo từng phím. Với 200 dự án tổng hợp trong khung NSH 1000 × 660 trên Linux, lượt dựng danh sách giảm từ 1.424 xuống 199 nút giao diện. Khi chỉ có một dự án, ô tìm thêm 5 nút. Đã kiểm tìm và mở một dự án cũ qua bridge thật; không suy ra độ trễ trên macOS. Không đổi phần dựng hay phần che.
+
 | Thứ tự | Việc cần làm | Điều kiện để chốt |
 | --- | --- | --- |
 | 1 | Khi có máy phát native, đo riêng lúc tua tới khi khung đúng xuất hiện. Trên cloud, giữ bài hồi quy mép cắt và vùng mỏng. | Kiểm cả kéo tới/lùi và nhả ở ranh giới cắt. Không dùng phản hồi headless hay thời gian dựng thay cho độ trễ hiển thị. |
