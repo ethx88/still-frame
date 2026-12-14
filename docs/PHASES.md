@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.46 preview.**
+**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.47 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -288,3 +288,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** Trên NSH Web/Linux 1000 × 660, 199 đoạn dài 62,5 ms đều hiện màu (trước đó không thấy ở tâm ô); cả 198 khe giữa các đoạn giữ màu nền. Thử co giãn cửa sổ rồi thu lại; từ 3 điểm trở lên, làn Video trùng từng điểm ảnh với bản trước. Bấm các mốc trong đoạn, trong khe và ở mép không phát sinh lần lưu. Không bảo đảm mọi đoạn dưới một điểm ảnh đều nhìn thấy. Chưa kiểm macOS.
 
 **Tiếp theo:** Kiểm độ tương phản và khả năng nhận ra đoạn ngắn ở các tỉ lệ màn hình Mac khác nhau; tiếp tục đo những thao tác chỉnh timeline nặng trên dự án tổng hợp. Không đổi bộ dựng, ghi hình hay phần che ở bản này.
+
+**15/12 · Phase 4, 0.5.47 preview:** Khi chữ phụ đề còn đang soạn, chân cửa sổ không báo đã lưu hết. Thông báo chỉ rõ cần chọn Add hoặc Update; nếu vùng không có hình thì hướng dẫn chọn vùng trước, nếu xóa trắng câu cũ thì hướng dẫn Delete. Lỗi và tiến trình đang chạy vẫn được ưu tiên. Đường dẫn và nút sao chép của bản xuất trước vẫn dùng được.
+
+**Đã kiểm:** NSH Web/Linux 1000 × 660 và kiểm thử hồi quy: sửa câu, ô New trống hoặc có chữ, xóa trắng, quay về chữ cũ, tua và đổi tab. Thông báo không ghi dự án hay thay đổi Add/Update/Delete và Undo. Chưa kiểm thao tác trên macOS; không đổi bộ dựng, ghi hình hoặc phần che.
+
+**Tiếp theo:** Kiểm tiếp độ rõ khi chỉnh phụ đề bằng bàn phím trên Mac, và thử các thao tác timeline với dự án tổng hợp dài trên cloud.
