@@ -1,8 +1,10 @@
-# Stillframe 0.5.61 source preview for macOS
+# Stillframe 0.5.62 source preview for macOS
 
 A local-first screen recorder and video editor built with [Native Shell 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0) and Apple's ScreenCaptureKit. It is an independent project inspired by Screen Studio's workflow, not a copy of its code or branding.
 
 Xem [tiến độ theo từng phase và việc cần làm tiếp](docs/PHASES.md).
+
+In 0.5.62, selecting the active Region tab no longer replaces a custom or invalid crop. Use Reset to reset it explicitly. Changing capture modes still works as before.
 
 In 0.5.61, the editor can reopen a project with saved masks. Initialize the preview state before evaluating overlays. Mask behavior and rendering are unchanged.
 

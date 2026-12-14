@@ -52,6 +52,36 @@ test("capture requires a chosen source and countdown is cancellable",async()=>{
   expect(app.requests().some(r=>r.url.endsWith("/start"))).toBe(false);
   expect(app.enabled("start")).toBe(true);
 });
+test("reselecting Region preserves the crop and its validation until Reset",async()=>{
+  const other={id:9,name:"Side panel",width:1280,height:720};
+  let displays=sources.displays;
+  const app=await fixture({inventory:()=>({...sources,displays})});
+  const rect=()=>[0,1,2,3].map(i=>app.value("region-"+i));
+  await app.waitFor("On this Mac"); await app.press("load-sources"); await app.waitFor("source-picker");
+  await app.press("Source-Region");
+  const crop=["17","42","320","240"];
+  for(const [i,value] of crop.entries()) {
+    await app.clear("region-"+i); await app.type("region-"+i,value);
+  }
+  await app.press("Source-Region");
+  expect(rect()).toEqual(crop);
+  expect(app.enabled("start")).toBe(true);
+  displays=[other,...sources.displays];
+  await app.press("Refresh sources"); await app.waitFor("On this Mac");
+  await app.press("Source-Region");
+  expect(rect()).toEqual(crop);
+  await app.clear("region-2"); await app.press("Source-Region");
+  expect(rect()).toEqual(["17","42","","240"]);
+  expect(app.enabled("start")).toBe(false);
+  await app.press("Reset");
+  expect(rect()).toEqual(["240","135","1440","810"]);
+  expect(app.enabled("start")).toBe(true);
+  await app.press("source-picker"); await app.press("Side panel   ·   1280 × 720");
+  expect(rect()).toEqual(["160","90","960","540"]);
+  await app.clear("region-0"); await app.press("Source-Display"); await app.press("Source-Region");
+  expect(rect()).toEqual(["160","90","960","540"]);
+  expect(app.requests().some(r=>r.method==="POST")).toBe(false);
+});
 test("regions validate, optional audio is opt-in, stop opens the editor",async()=>{
   const app=await fixture();
   await app.waitFor("On this Mac");

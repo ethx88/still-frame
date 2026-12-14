@@ -431,3 +431,12 @@ tracked masks with and without known frames. Preview mode/source accessors
 must exist before an eager overlay computation. Keep the current Source
 fallback and don't add a live overlay on an already rendered Draft.
 Fixes to editor initialization must not change the mask or export policy.
+
+## Reselecting the active Region (0.5.62)
+
+Verify a custom crop survives pointer and keyboard selection of the
+active Region tab, including source refresh. For a blank or off-screen
+crop, keep Start disabled; do not silently replace it with a larger
+default crop. Explicit Reset, genuine mode changes and selection of
+another display retain the current setup rules. Use synthetic sources
+only for Linux checks.

@@ -378,3 +378,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** Bản 0.5.60 trên Linux mở được dự án không có mask, nhưng không mở editor nếu dự án có lớp phủ đã lưu. Bản mới kiểm các mẫu rỗng, mask tĩnh solid/blur/highlight, mask đã bám và mất dấu, gồm mẫu chưa từng nhận diện được khung. Kiểm cả mở từ Projects và không chồng thêm lớp phủ lên Draft đã dựng trong fixture. Không sửa project nguồn, tệp media hay bộ dựng.
 
 **Tiếp theo:** Kiểm mở dự án cũ trên macOS thật và giữ các bài hồi quy an toàn hiện có. Sửa lỗi mốc cuối Draft riêng; không tối ưu mask trong lượt này.
+
+**15/12 · Phase 4, 0.5.62 preview:** Bấm lại tab Region đang chọn không đặt lại vùng quay. Vùng tùy chỉnh giữ nguyên; nếu ô kích thước đang trống hoặc vùng vượt biên thì Start vẫn khóa. Chỉ nút Reset hoặc thao tác đổi chế độ/nguồn thực sự mới giữ cách đặt lại như trước.
+
+**Đã kiểm:** NSH Web/Linux ở tỉ lệ 1× và 2× với nguồn giả lập. Vùng [17,42,320,240] điểm giữ nguyên khi bấm lại bằng chuột, Enter hoặc Space, kể cả sau Refresh/thay thứ tự nguồn. Vùng không hợp lệ vẫn không cho bắt đầu. Kiểm nút Reset, chuyển Display → Region và chọn màn hình thực sự khác. Không gửi Start, không quay, không sửa helper ghi hình.
+
+**Tiếp theo:** Kiểm điểm logic và quyền quay ScreenCaptureKit trên macOS thật. Không suy từ thử nghiệm Web sang kết quả quay.
