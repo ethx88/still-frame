@@ -114,6 +114,12 @@ export function Editor(props: any) {
   const caption = (): Caption | undefined => captions()[selectedCaption()];
   const captionInput = signal(""), hexInput = signal(""), srt = signal("");
   const editingSrt = signal(false);
+  // This token changes with the local buffer; the shell never receives its text.
+  const srtDraft = computed<object|undefined>(() => srt().trim() ? {} : undefined);
+  if (props.srtDraft) {
+    effect(() => props.srtDraft(srtDraft()));
+    cleanup(() => props.srtDraft(undefined));
+  }
   const position = computed(() => toOutput(playhead()));
   // Playback and scrubbing change the clock on every step. Notify these
   // controls only when their availability actually changes.
@@ -629,11 +635,12 @@ export function Editor(props: any) {
   });
   cleanup(() => importing.set(undefined));
   async function importCaptions() {
-    if (busy() || importing() || historyPrompt() || !srt().trim()) return;
+    const input = srt();
+    if (busy() || importing() || historyPrompt() || !srtDraft()) return;
     const prior = captions(), ticket = { stale: false };
     importing.set(ticket);
     try {
-      const result = await props.importSRT(srt(), () => importing() === ticket && !ticket.stale);
+      const result = await props.importSRT(input, () => importing() === ticket && !ticket.stale);
       if (importing() !== ticket || result !== project()) return;
       // A new draft can arrive even after dispatch. Don't attach it to
       // a different imported cue at the same index, or move its range.
@@ -641,6 +648,11 @@ export function Editor(props: any) {
       batch(() => {
         selectedCaption.set(-1);
         if (prior.length && !(ticket.stale && changed)) captionInput.set("");
+        // Clear only the text this project confirmed, not edits made in flight.
+        if (srt() === input) {
+          srt.set("");
+          pickerMessage.set("");
+        }
       });
     } finally {
       if (importing() === ticket) importing.set(undefined);
@@ -1309,7 +1321,7 @@ export function Editor(props: any) {
                       srt.set(value);
                       if(webSrtPicker) pickerMessage.set("");
                     }} />
-                  <Action id="import-srt" label="Import from text" disabled={!srt().trim() || busy() || !!importing()}
+                  <Action id="import-srt" label="Import from text" disabled={!srtDraft() || busy() || !!importing()}
                     run={importCaptions} />
                 </If>
                 <Hint text="Import uses original timestamps. Export applies cuts and speed changes." />

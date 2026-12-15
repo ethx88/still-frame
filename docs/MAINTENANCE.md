@@ -631,3 +631,16 @@ The operation-specific Preview/Export prefix still applies to other failures.
 Do not retry a publish failure or remove an external blocker, older output,
 or working Draft. Keep the renderer/validation/rename sequence and the export
 receipt lifecycle. Test with a genuinely blocked destination and a manual retry.
+
+## Local SRT draft when opening Projects (0.5.82)
+
+Check after listing projects and again at navigation. Leave the ordinary cue
+prompt first; when both drafts exist, mention both. Stay, Escape or an outdated
+confirmation keeps the editor and both drafts. Do not send the draft to the
+shell or the bridge from this path: the editor exposes only the identity of a
+nonblank local buffer. Clearing the field is not a project edit. After the
+current project confirms an explicit import, clear only the submitted text;
+keep text entered during that request if different. No implicit import or
+project mutation, no persistent draft storage, and no changes to other exit
+paths, masks, renderer or permissions. macOS interaction is not exercised by
+the Linux tests.
