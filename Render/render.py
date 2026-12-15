@@ -715,6 +715,24 @@ def encode(graph, audio, gif, dest, progress, *, quality="balanced", codec="h264
             raise
 
 
+def publish_output(dest, out):
+    try:
+        dest.chmod(0o600)
+        os.replace(dest, out)
+    except OSError as error:
+        if storage_full(error):
+            raise
+        # A Python filesystem error identifies both absolute paths. Report
+        # what to fix, not private project folders or renderer temp names.
+        if error.errno in (errno.EACCES, errno.EPERM, errno.EROFS):
+            message = "Cannot write the output. Check the project folder permissions and try again."
+        elif error.errno in (errno.EISDIR, errno.ENOTDIR, errno.EEXIST, errno.ENOTEMPTY):
+            message = "A folder or file blocks the output. Check the project folder and try again."
+        else:
+            message = "Cannot save the finished media. Check the project folder and try again."
+        raise ValueError(message) from None
+
+
 def render(args):
     project = args.project.resolve()
     out = args.output.absolute()
@@ -783,8 +801,7 @@ def render(args):
                     raise
                 # Leave this attempt's temp directory before rebuilding from zero.
                 continue
-            dest.chmod(0o600)
-            os.replace(dest, out)
+            publish_output(dest, out)
             return {"output": str(out), "width": w, "height": h, "fps": fps,
                     "codec": expected_codec, "quality": None if gif else args.quality,
                     "duration": float(duration or graph.duration), "frames": graph.frames, "audio": audio}
