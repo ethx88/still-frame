@@ -4,6 +4,12 @@
 
 Đây là **bản mã nguồn để build trên Mac**, không phải tệp cài đặt đã được Apple công chứng. Chưa xác nhận được quyền quay, webcam, phát video bằng AppKit và thao tác Finder trên máy Mac thật. Xem [phạm vi và cách kiểm thử](QA.md).
 
+### Phân biệt ba loại tệp
+
+- **ZIP mã nguồn** chứa mã và video demo tổng hợp, không phải bản sao dự án của bạn.
+- **Bản sao dự án để dựng tiếp** nên được giữ riêng tư; sao lưu cả thư mục dự án, gồm bản ghi gốc và tệp project.json. Chỉ sao lưu project.json không giữ được hình và tiếng.
+- **MP4 đã kiểm tra** dùng để mở xem hoặc gửi cho người được phép xem. Nó không thay thế thư mục dự án có thể chỉnh sửa.
+
 ## 1. Chuẩn bị
 
 Cần macOS 15 trở lên, Apple Silicon hoặc Intel, cùng các công cụ sau:

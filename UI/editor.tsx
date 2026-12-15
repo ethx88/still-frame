@@ -3,6 +3,7 @@ import { AlertDialog, Slider, Input } from "nsh/base";
 import { buildCaptionPreview } from "./caption-preview.mjs";
 import { buildRangeSelection, canSplitAt, keepsMediaOutside } from "./range-selection.mjs";
 import { decodeSelectedSrt, SRT_PICK_OPTIONS, SrtFileError } from "./srt-picker";
+import { FRAME_GUIDE_ANGLE, webFrameGuideAngle } from "./frame-guide";
 import {
   buildPlaybackIndex, createHistory, cut, DEFAULT_STYLE, outputDuration, outputToSource,
   PLAYBACK_INDEX_MIN_SEGMENTS, setSpeed, sourceToOutput,
@@ -780,6 +781,16 @@ export function Editor(props: any) {
     return w > 0 && h > 0 ? w / h : rawRatio();
   });
   const canvas = computed(() => fit(frame().width, frame().height, ratio()));
+  const guideBackground = computed(() => {
+    const {background, backgroundGradient} = style();
+    if (rendered() || !backgroundGradient) return "none";
+    let angle = FRAME_GUIDE_ANGLE;
+    if (webMedia) {
+      const {width, height} = canvas();
+      angle = webFrameGuideAngle(width, height);
+    }
+    return "linear-gradient(" + angle + "deg, " + background + " 0%, " + backgroundGradient + " 100%)";
+  });
   const sourceSize = computed(() => {
     if (rendered()) return canvas();
     const fraction = 1 - 2 * style().padding;
@@ -840,8 +851,7 @@ export function Editor(props: any) {
           style={{ flex: 1, minHeight: 0, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
           <View style={{
             ...canvas(), backgroundColor: rendered() ? "#000000" : style().background,
-            backgroundImage: !rendered() && style().backgroundGradient
-              ? "linear-gradient(160deg, " + style().background + " 0%, " + style().backgroundGradient + " 100%)" : "none",
+            backgroundImage: guideBackground(),
             alignItems: "center", justifyContent: "center", overflow: "hidden", borderRadius: 5,
           }}>
             <If when={!!src()} else={<Hint text="No local video source available." />}>

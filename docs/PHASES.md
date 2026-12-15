@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 15/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.84 preview.**
+**Cập nhật: 15/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.85 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -518,3 +518,10 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH Web/Linux đóng gói với cầu nối thật và clip 2×/0,5×. Bấm Reload video giữ đúng mốc nguồn mới rồi chọn Draft đúng thời gian đã quy đổi. Trạng thái lạc hậu, dự án khác hoặc video không giải mã được không gây phát lại hay dựng thêm. Không đổi mã dựng, mask, quy tắc lưu, quyền hay luồng native.
 
 **Tiếp theo:** Kiểm hành vi tương ứng trên macOS khi có môi trường; bản sửa chỉ áp dụng Web.
+
+
+**15/12 · Phase 4, 0.5.85 preview:** Source trên Web chỉnh hướng nền hai màu theo khung đang hiển thị. Hai trục ngang và dọc góp ngang nhau vào độ chuyển màu, như bản đã dựng, cả khi đổi tỷ lệ hoặc kích thước cửa sổ. Đây vẫn là khung hướng dẫn, không áp dụng các lớp chỉ có trong Draft và bản xuất. Không đổi luồng dựng, màu đã lưu, mask hay giao diện native.
+
+**Đã kiểm:** NSH Web/Linux đóng gói với bridge thật. So màu trên khung dọc, ngang, vuông và Original; so cả kích thước cửa sổ sau khi đổi. Đổi màn hình hoặc kích thước không tự ghi hay dựng. Nền một màu, ô mã màu chưa áp dụng và Undo giữ hành vi cũ. Draft và MP4 đối chứng không đổi.
+
+**Tiếp theo:** Kiểm riêng góc chuyển màu của khung hướng dẫn trên macOS/AppKit khi có môi trường; khác biệt giữa khung hướng dẫn và bản dựng vẫn phải được ghi rõ.
