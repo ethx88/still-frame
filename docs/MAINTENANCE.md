@@ -644,3 +644,16 @@ keep text entered during that request if different. No implicit import or
 project mutation, no persistent draft storage, and no changes to other exit
 paths, masks, renderer or permissions. macOS interaction is not exercised by
 the Linux tests.
+
+
+## Explicitly exclude a missing webcam (0.5.83)
+
+Only a missing canonical camera.mov may be omitted when style.showCamera is
+exactly false. Use a non-following filesystem check to distinguish absence
+from an existing directory or symlink. A malformed, external or dangling
+reference still goes through ordinary validation; a missing camera with the
+switch on (or omitted) still fails. Keep the missing original name reserved
+and do not edit any asset reference or delete media. Test a screen-only draft
+and export with the webcam off, then restore the synthetic webcam and confirm
+it appears when explicitly enabled. No automatic retry, and no change to
+masks, captured audio, or other missing inputs.

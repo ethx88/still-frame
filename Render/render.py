@@ -169,6 +169,20 @@ def asset(base, filename):
     return path
 
 
+def omit_missing_camera(base, project, style):
+    # The bridge records only this canonical filename. Permit the absent
+    # optional file only when the user explicitly excludes it. lstat sees
+    # dangling links and directories, which must still use normal validation.
+    if project.get("camera") != "camera.mov" or style.get("showCamera") is not False:
+        return None
+    reference = base / "camera.mov"
+    try:
+        reference.lstat()
+    except FileNotFoundError:
+        return reference
+    return None
+
+
 def spans(items, duration):
     if not isinstance(items, list):
         raise ValueError("Expected a list of edits.")
@@ -743,9 +757,13 @@ def render(args):
     p = json.loads(project.read_text(encoding="utf8"))
     if not isinstance(p, dict) or not isinstance(p.get("style", {}), dict):
         raise ValueError("Invalid project/style.")
+    style = p.get("style", {})
+    omitted_camera = omit_missing_camera(project.parent, p, style)
     assets = {k: asset(project.parent, p[k]) for k in ("screen", "mic", "camera", "events")
-              if k == "screen" or p.get(k) is not None}
-    if out.resolve() in [project, *assets.values()] or out.is_symlink():
+              if (k == "screen" or p.get(k) is not None)
+              and not (k == "camera" and omitted_camera is not None)}
+    output_path = out.resolve()
+    if output_path == omitted_camera or output_path in [project, *assets.values()] or out.is_symlink():
         raise ValueError("Cannot replace an original asset or symlink.")
     streams = {}
     for kind in ("screen", "camera", "mic"):
@@ -759,7 +777,6 @@ def render(args):
             seconds = float(raw_duration or 0)
     duration = numeric(p.get("duration", seconds), "duration", .0001, max(.5, seconds+2))
     cuts, zooms, subtitles = edits(p, duration)
-    style = p.get("style", {})
     source = streams["screen"]["video"]
     if p.get("masks") and not mask_source_upright(source):
         raise ValueError("Masked output requires upright source pixels. Normalize the rotated or mirrored recording, then reselect its masks.")

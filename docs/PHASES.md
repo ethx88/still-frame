@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 15/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.82 preview.**
+**Cập nhật: 15/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.83 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -504,3 +504,10 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH Web/Linux đóng gói và bridge thật với hai dự án tổng hợp. Giữ văn bản sau Stay/Escape, chỉ bỏ khi xác nhận, mở lại đúng dự án và nguồn. Nhập thủ công một lần sau Replace, đúng thời điểm nguồn; trả lời chậm không xóa bản mới. Không đổi luồng mask, dựng hoặc xuất.
 
 **Tiếp theo:** Kiểm hành vi hộp thoại và tiêu điểm trên macOS/AppKit khi có môi trường. Ngoài điều hướng Projects, cơ chế thoát không đổi.
+
+
+**15/12 · Phase 4, 0.5.83 preview:** Nếu bản sao dự án thiếu tệp camera.mov được tham chiếu, tắt Show camera trong Mix rồi chủ động dựng hoặc xuất lại. Khi vẫn bật camera, lỗi thiếu tệp ngăn xuất để không âm thầm bỏ lớp camera. Ngoại lệ chỉ dành cho tệp camera mang đúng tên, thật sự chưa có trong thư mục dự án; không áp dụng cho liên kết, tệp ngoài thư mục hoặc các nguồn khác. Không sửa tham chiếu hay tự thử lại.
+
+**Đã kiểm:** Gói NSH Web/Linux, bridge và FFmpeg thật. Dự án tổng hợp thiếu camera báo lỗi khi bật; khi tắt, cả Draft và MP4 không có lớp webcam. Sau khi khôi phục đúng tệp, chủ động bật lại và dựng cho thấy khung camera đúng góc, lật và viền. So nhịp 30 fps, thời lượng và PCM, giữ tệp nguồn và bản xuất trước. Kiểm thêm đường dẫn không hợp lệ và liên kết trỏ ra ngoài thư mục.
+
+**Tiếp theo:** Kiểm trường hợp bản sao thiếu tệp và luồng phục hồi trên macOS; chưa xác minh AppKit, ScreenCaptureKit hoặc webcam thật.

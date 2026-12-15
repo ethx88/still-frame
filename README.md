@@ -1,4 +1,6 @@
-# Stillframe 0.5.82 source preview for macOS
+# Stillframe 0.5.83 source preview for macOS
+
+If an incomplete project copy is missing its recorded camera file, turn **Show camera** off in **Mix**, then retry the draft or export without the inset. With the camera on, restore its original file first. This does not change the project’s media references or allow files outside its folder.
 
 
 In 0.5.82, Projects warns before discarding typed or selected SRT text that has not been imported. Stay keeps the draft; leaving never imports it or changes saved captions.
