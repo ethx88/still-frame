@@ -584,3 +584,15 @@ ask the user to check project outputs before retrying. The slot also rejects
 late original submissions racing a deliberate retry against the same slot.
 Keep the tests for project switch, save, stale ID/slot, finished-before-check,
 lost status, disk-full setup, and byte-identical video after recovery.
+
+## Consume debounced saves when an operation has already tried (0.5.78)
+
+A scheduled save belongs to the originating project and exact edit. Any
+operation that starts saving that edit consumes the matching pending timer,
+including on rejection or an unconfirmed response. Do not silently retry or
+mark the edit clean without a successful reply. A later deliberate edit
+gets a new timer; replacing the active project or disposing the app
+invalidates pending work. A failed flush does not navigate to the library
+or open another project. Preserve explicit retry, Undo, source media,
+caption drafts and export receipts. Test quickly and slowly rejected saves
+on both sides of the existing 1.1 second debounce.

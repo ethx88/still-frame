@@ -118,7 +118,8 @@ function App() {
       s.export?.state!=="running" && s.tracking?.state!=="running" && s.transcription?.state!=="running";
   }
   const canSave=()=>canEdit() || (canRename() && !contentDirty());
-  let mounted=true, polling=false, epoch=0, saveTimer=0, delayTimer=0;
+  let mounted=true, polling=false, epoch=0, delayTimer=0;
+  let scheduledSave: {projectId:string; edit:unknown; timer:number}|undefined;
   let began=0, closing=false, quitWhenFinished=false, waitPreviewDisabled=false;
   let startingKind:StartKind|null=null;
   let ownExport:{projectId:string;requestId:string;exportSlot:string}|null=null;
@@ -137,6 +138,7 @@ function App() {
   }
   function replaceProject(s:Status) {
     if (!s.project || !s.projectId) throw Error("No editable project was returned.");
+    cancelScheduledSave();
     id.set(s.projectId); project.set(s.project); dirty.set(false); contentDirty.set(false); sourceURL.set(media(s.sourceUrl));
     previewURL.set(""); page.set("edit");
   }
@@ -235,14 +237,30 @@ function App() {
       }
     }
   }
+  function cancelScheduledSave() {
+    if(scheduledSave) clearTimeout(scheduledSave.timer);
+    scheduledSave=undefined;
+  }
+  function scheduleSave(edit:unknown) {
+    cancelScheduledSave();
+    const scheduled=scheduledSave={projectId:id(),edit,timer:0};
+    scheduled.timer=setTimeout(()=>{
+      if(scheduledSave!==scheduled) return;
+      scheduledSave=undefined;
+      if(mounted && id()===scheduled.projectId && project()===scheduled.edit) save();
+    },1100);
+  }
   async function persist() {
     if (!project() || !id() || !dirty()) return;
-    const copy=project();
+    const projectId=id(), copy=project();
+    // A Save or an operation that flushes this edit consumes its pending
+    // autosave even if the result is rejected or the reply is unavailable.
+    if(scheduledSave?.projectId===projectId && scheduledSave.edit===copy) cancelScheduledSave();
     const titleOnly=state()?.previewTitleStable===true && !contentDirty();
     const reply=titleOnly
-      ? await request("project-title",{projectId:id(),title:copy.title ?? ""})
-      : await request("project",{project:copy,projectId:id()});
-    if (project()===copy) { dirty.set(false); contentDirty.set(false); }
+      ? await request("project-title",{projectId,title:copy.title ?? ""})
+      : await request("project",{project:copy,projectId});
+    if (id()===projectId && project()===copy) { dirty.set(false); contentDirty.set(false); }
     adopt(reply);
   }
   function save() {
@@ -255,16 +273,14 @@ function App() {
   function update(next:any) {
     if (!canEdit() || !next || next===project()) return;
     project.set(next); dirty.set(true); contentDirty.set(true); previewURL.set(""); report("");
-    clearTimeout(saveTimer);
-    saveTimer=setTimeout(save,1100);
+    scheduleSave(next);
   }
   function renameTitle(title:string) {
     if(!canRename() || title===(project()?.title ?? "")) return;
     const next={...project(),title};
     if(state()?.previewTitleStable!==true) { update(next); return; }
     project.set(next); dirty.set(true); report("");
-    clearTimeout(saveTimer);
-    saveTimer=setTimeout(save,1100);
+    scheduleSave(next);
   }
   const query=signal(""), visibleCount=signal(PROJECT_BATCH);
   let projectList:ScrollRef|undefined;
@@ -535,7 +551,7 @@ function App() {
   const timer=setInterval(()=>{
     if(offline() || active(phase()) || rendering(state()) || !state()) void poll();
   },750);
-  cleanup(()=>{mounted=false;clearInterval(timer);clearInterval(delayTimer);clearTimeout(saveTimer);});
+  cleanup(()=>{mounted=false;clearInterval(timer);clearInterval(delayTimer);cancelScheduledSave();});
   void poll();
 
   const statusLine=computed(()=>{
