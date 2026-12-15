@@ -702,3 +702,27 @@ Run `python3 -B Render/test_draft_grid.py`. Decode IDs, not just PTS; compare th
 
 
 To check a grade, run the same command above. The tests verify decoded source frame IDs on the 30/60 grids for Natural, Mono and Warm with CFR and deliberately irregular H.264 inputs, and exact YUV bytes and VFR PTS across the grade alone. Also exercise NSH Web changing Natural → Mono → Warm → Natural with a real loopback bridge. Each actual change retires the old URL; repeated selection must not save or render. Compare manual exports, PCM and excluded paths byte-for-byte against 0.5.87.
+
+## Draft completion after editing during a lost reply (0.5.89)
+
+The editor can accept a content edit while a preview POST and immediate
+status check are unconfirmed. The bridge can still be rendering the last
+saved project. A later running-to-done status is not proof that its video
+represents those unsaved edits. Require the same editor project and Source,
+no outstanding content edit, and a matching observed run before publishing
+a Draft from completion. A Web reconnect also checks the interrupted slot
+when it recovers an existing Draft or an in-progress refresh. An unverified
+running status must not become confirmed merely because it was polled again.
+Keep title-only changes separate and allow the normal connected title-save
+case, which can rotate the slot without changing frames.
+
+Test a genuinely accepted refresh with its reply and the first status reply
+dropped at the client. Change speed to 2× while offline, then let the UI see
+the old render still running through its save debounce. Completion should
+leave Source selected and Draft disabled, with the edit pending and no retry.
+A manual save must retire the old URL; a deliberate rebuild must produce the
+new duration on both tracks. Also check normal completion, matching clean
+reconnect, already-finished reconnect, title-only saves, foreign slot or
+project, and an acknowledged job whose status temporarily stops responding.
+Do not change the bridge, renderer, permanent project data format or mask
+behavior for these tests. The packaged Web evidence does not verify macOS.

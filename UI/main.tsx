@@ -125,6 +125,9 @@ function App() {
   let began=0, closing=false, quitWhenFinished=false, waitPreviewDisabled=false;
   let startingKind:StartKind|null=null;
   // One possible previous draft, not a successful refresh or a cached playable URL.
+  // Only a run observed for the current editor can publish a Draft. Keep a
+  // rejected run unconfirmed across successive "running" status snapshots.
+  let previewRunMatchesEditor=false;
   let interruptedDraft:{id:string; project:unknown; slot:string; source:string; url:string; rev:string}|undefined;
   let ownExport:{projectId:string;requestId:string;exportSlot:string}|null=null;
   const matchesExport=(s:Status)=>!!ownExport && s?.projectId===ownExport.projectId &&
@@ -146,11 +149,20 @@ function App() {
     id.set(s.projectId); project.set(s.project); dirty.set(false); contentDirty.set(false); sourceURL.set(media(s.sourceUrl));
     previewURL.set(""); page.set("edit");
   }
-  function adopt(s:Status, forceProject=false) {
+  function adopt(s:Status, forceProject=false, confirmPreview=true) {
     if (!mounted) return;
     const old=state(), launch=startingKind;
     const interrupted=offline() ? interruptedDraft : undefined;
     interruptedDraft=undefined;
+    const sameEditor=!forceProject && page()==="edit" && s.phase==="editing" && !!s.project &&
+      !!s.projectId && s.projectId===id() && s.projectId===old?.projectId && media(s.sourceUrl)===sourceURL();
+    const sameRecovery=!!interrupted && s.projectId===interrupted.id &&
+      s.exportSlot===interrupted.slot && media(s.sourceUrl)===interrupted.source;
+    const canConfirm=sameEditor && !contentDirty() && confirmPreview && (!interrupted || sameRecovery);
+    const canRestore=canConfirm && !!interrupted && project()===interrupted.project;
+    const previousRunMatches=previewRunMatchesEditor;
+    previewRunMatchesEditor=s.preview?.state==="running" && canConfirm &&
+      (old?.preview?.state!=="running" || previousRunMatches);
     if(s.phase!=="starting") startingKind=null;
     state.set(s); offline.set(false);
     if(active(s.phase)) {
@@ -176,7 +188,12 @@ function App() {
     if (s.preview?.state==="idle") previewURL.set("");
     if (s.preview?.state==="done" && (old?.preview?.state==="running" ||
         (startingPreview() && s.preview.url!==old?.preview?.url))) {
-      previewURL.set(media(s.preview.url)); report("Edited preview ready.");
+      // Reconnect can deliver a real completed MP4 for the saved project
+      // while the editor has a more recent unsaved cut/rate/appearance.
+      const url=canConfirm && (old?.preview?.state!=="running" || previousRunMatches)
+        ? media(s.preview.url) : "";
+      previewURL.set(url);
+      if(url) report("Edited preview ready.");
     }
     if(ownExport) {
       if(!matchesExport(s)) {
@@ -200,10 +217,7 @@ function App() {
         fail(s[name]?.message || "Processing failed.");
       }
     }
-    if(interrupted && page()==="edit" && project()===interrupted.project &&
-       s.phase==="editing" && s.project && s.projectId===interrupted.id && id()===interrupted.id &&
-       s.exportSlot===interrupted.slot && media(s.sourceUrl)===interrupted.source &&
-       s.preview?.state!=="error") {
+    if(interrupted && canRestore && s.preview?.state!=="error") {
       const url=s.preview?.state==="done" ? media(s.preview.url) : "";
       const rev=s.preview?.rev;
       // A completed refresh has a new revision and a new URL. Never bring
@@ -484,8 +498,11 @@ function App() {
         catch(e) {
           // A lost reply is not a rejection. Only reuse a confirmed draft.
           const before=state(), prior=before?.preview;
-          try { adopt(await request("status")); }
-          catch {
+          try {
+            const recovered:Status=await request("status");
+            // A lost reply never establishes ownership of a different slot.
+            adopt(recovered,false,!before?.exportSlot || recovered.exportSlot===before.exportSlot);
+          } catch {
             const url=previewURL(), source=sourceURL(), slot=before?.exportSlot, rev=prior?.rev;
             if(platform.name==="web" && id()===target && before?.projectId===target &&
                before.phase==="editing" && slot && source && media(before.sourceUrl)===source &&

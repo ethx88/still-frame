@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.88 preview.**
+**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.89 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -546,3 +546,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm trên Linux:** NSH Web đóng gói và bridge thật. Nguồn tổng hợp 1440p60 với cửa sổ di chuyển, nội dung cuộn và mã khung; cắt [0,7; 1,4) giây. Natural → Mono → Warm → Natural: cả bốn bản dựng khớp 75/75 mốc, hai bản Natural giống từng byte. Hợp lệ hóa màu từng khung, mốc video không đều và tệp xuất; không tự dựng lại khi chỉ đổi màu hay chọn lại màu hiện tại. Bản xuất 60 fps giữ đúng 150 khung và âm thanh như 0.5.87. Không phải phép đo tốc độ hiển thị hay kiểm tra quay thật.
 
 **Tiếp theo:** Giữ riêng bài thử biên lệch nhịp, hiệu ứng có chuyển động và nguồn có dữ liệu con trỏ trước khi mở rộng. Chưa kiểm chứng cài/ghi/phát trên macOS.
+
+**16/12 · Phase 4, 0.5.89 preview: giữ chỉnh sửa khi Draft mất kết nối.** Khi mất phản hồi của một lượt dựng, người dùng có thể chỉnh trên Source trước khi bridge kết nối lại. App không dùng kết quả được dựng từ nội dung cũ để mở Draft mới. Chỉnh sửa chưa lưu vẫn hiển thị, không tự gửi lại yêu cầu lưu hoặc dựng. Khi lưu và chọn Render preview, Draft dùng nội dung vừa lưu.
+
+**Kiểm định:** NSH Web/Linux đóng gói với bridge và FFmpeg thật, nguồn tổng hợp 4 giây có tiếng. Giả lập mất hai phản hồi rồi chọn 2×; bản cũ phát quá mốc 2 giây dù đồng hồ báo hết. Bản sửa giữ Source và trạng thái chưa lưu. Lưu rồi dựng lại cho hình và tiếng dài 2 giây, 60 khung. Giữ các luồng nối lại không đổi nội dung và đổi sang dự án khác.
+
+**Tiếp theo:** Kiểm lại khi có ứng dụng native trên macOS. Không sửa thuật toán dựng, mask, ghi hình hay xuất.
