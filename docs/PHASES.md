@@ -474,3 +474,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** Linux, dữ liệu tổng hợp. NSH Web dùng bridge và FFmpeg thật: ngắt phản hồi nhận lệnh vẫn nhận đúng Copy path; đối chứng chỉ một POST, một MP4 dài 4,80 giây, 144 hình 30 fps và 230.400 mẫu tiếng khai báo, từng byte như 0.5.76. Tệp nguồn, dự án, Draft và vị trí phát giữ nguyên. Kiểm thêm nối lại sau mất trạng thái; nếu lệnh không tới bridge, không nhận nhầm tệp trước và không tự xuất. Kiểm lỗi hết dung lượng trước khi chạy bộ dựng và lệnh đến muộn sau lần bấm lại.
 
 **Tiếp theo:** Giữ bài kiểm mất phản hồi và kiểm nối lại ứng dụng native với cùng vòng đời trên macOS thật khi có môi trường. Chưa xác minh AppKit, ScreenCaptureKit, quyền thiết bị hay kết nối native.
+
+**15/12 · Phase 4, 0.5.78 preview:** Nếu Save hoặc một thao tác như Projects đã bắt đầu lưu bản chỉnh hiện tại, hủy bộ hẹn tự lưu trùng bản chỉnh đó. Nếu lệnh lỗi hoặc chưa nhận được xác nhận, giữ bản chỉnh và không tự gửi lại. Vẫn có thể lưu lại chủ động; một chỉnh sửa mới vẫn được tự lưu sau 1,1 giây.
+
+**Đã kiểm:** NSH Web/Linux và bridge với hai dự án tổng hợp. Lỗi lưu nhanh và chậm đều giữ dự án đang mở và báo lỗi, không tự gửi lại. Kiểm lưu thành công gần hạn hẹn giờ, lưu lại chủ động, chỉnh tiếp rồi tự lưu và mở lại hai dự án; lịch sử Undo không lẫn, khung hình Source và nội dung đã lưu đúng, nguồn không đổi. Không đổi dựng, xuất, phụ đề hay mask.
+
+**Tiếp theo:** Kiểm vòng đời lưu với ứng dụng macOS thật khi có môi trường; chưa xác minh AppKit hay thiết bị.

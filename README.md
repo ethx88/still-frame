@@ -1,4 +1,4 @@
-# Stillframe 0.5.77 source preview for macOS
+# Stillframe 0.5.78 source preview for macOS
 
 A local-first screen recorder and video editor built with [Native Shell 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0) and Apple's ScreenCaptureKit. It is an independent project inspired by Screen Studio's workflow, not a copy of its code or branding.
 
@@ -6,7 +6,9 @@ Xem [tiến độ theo từng phase và việc cần làm tiếp](docs/PHASES.md
 
 In 0.5.76, a failed Draft render says “Preview failed” rather than “Export failed”. The reason is still shown, and a failed export still says “Export failed”. No change to timing, saved edits, or retry behavior.
 
-In 0.5.77, if an export reply is lost, Stillframe checks that same task instead of starting another export. If the result cannot be confirmed, check the project output before retrying.
+In 0.5.78, a failed project save remains visible instead of being silently retried by an older autosave timer. After checking the error, save again explicitly or make a new edit.
+
+Since 0.5.77, if an export reply is lost, Stillframe checks that same task instead of starting another export. If the result cannot be confirmed, check the project output before retrying.
 
 In 0.5.75, SRT export no longer writes a zero-length caption at a fractional-millisecond cut. It preserves a 1 ms span only when it fits within the retained cut and respects neighboring captions. Otherwise it explains the conflict before it writes a file. The video renderer and SRT import are unchanged.
 
