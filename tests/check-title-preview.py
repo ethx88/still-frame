@@ -104,7 +104,7 @@ test("rename while rendering and while viewing without replacing the draft",asyn
  await app.clear("project-title");
  await app.type("project-title","Release failing draft");
  await app.press("save");
- await app.waitFor("Export failed: FFmpeg failed: Synthetic refresh encoder failure.",{timeout:15000});
+ await app.waitFor("Preview failed: FFmpeg failed: Synthetic refresh encoder failure.",{timeout:15000});
  expect(app.enabled("draft")).toBe(false);
  expect(app.shows("Source · frame guide")).toBe(true);
  expect(app.shows("00:01.20 / 00:02.00")).toBe(true);

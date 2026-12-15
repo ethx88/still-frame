@@ -371,7 +371,7 @@ async function renderMedia(body, preview) {
         if (preview && prior.rev && (!exiting || code===0)) {
           await rm(join(dir,'preview-' + prior.rev + '.mp4'),{force:true}).catch(()=>{});
         }
-        if (code !== 0 || !(await exists(output))) throw Error(cause || stderr.trim() || 'Export failed.');
+        if (code !== 0 || !(await exists(output))) throw Error(cause || stderr.trim() || (preview ? 'Preview failed.' : 'Export failed.'));
         if (preview && previewRevision !== revision) {
           await rm(output,{force:true});
           setJob({state:'idle'});

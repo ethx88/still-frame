@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 14/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.53 preview.**
+**Cập nhật: 15/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.76 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -462,3 +462,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** Ca tổng hợp đoạn 4× làm phần còn lại 0,25 ms xuất thành 0,600–0,601 giây, giữ đủ sáu câu và nhập lại được. Ca bị kẹp giữa hai câu hoặc bị giới hạn bởi biên cắt báo lỗi và không sinh tệp. Kiểm cả đường xuất dự án nhiều đoạn/phụ đề: ca hợp lệ 8.571 câu khớp từng byte với bản cũ, mẫu dày có biên không thể đặt 1 ms được từ chối. Không đổi mốc của câu đã biểu diễn được, nhập SRT hay phụ đề được đưa thẳng vào video.
 
 **Tiếp theo:** Khi gặp cảnh báo, có thể kéo dài câu hoặc giảm tốc đoạn rồi chủ động thử xuất lại. Đây là quy tắc tệp SRT trên Linux; chưa xác minh trong đầu phát/phần mềm bên thứ ba trên Mac.
+
+**15/12 · Phase 4, 0.5.76 preview:** Khi dựng Draft thất bại, báo “Preview failed” thay vì “Export failed”. Nếu xuất MP4/GIF thất bại vẫn báo “Export failed”. Giữ lý do lỗi, thông báo hết dung lượng, mã thoát và thao tác thử lại thủ công. Không đổi cách dựng, đồng hồ dự án, lịch sử hay mask.
+
+**Đã kiểm:** NSH Web/Linux 1000 × 660, dữ liệu tổng hợp, bridge và FFmpeg thật. Sau khi đổi tốc trong vùng 1,60–2,40 giây, dời tệp mic để cả hai thao tác báo đúng nhãn. Source vẫn ở 2,00 giây, vùng chọn không đổi, Draft cũ không mở lại được và Undo/Redo lưu đúng. Khôi phục tệp rồi bấm dựng lại: MP4 xem trước dài 6,00 giây, 180 hình ở 30 fps, cùng mốc kết thúc hình và tiếng. Kiểm cả lỗi FFmpeg, lỗi không có chẩn đoán, hết dung lượng và hủy.
+
+**Tiếp theo:** Giữ kiểm thử Draft và MP4/GIF tách biệt khi thay thông báo; kiểm phát và quyền ghi âm trên macOS thật khi có môi trường. Các ca trên không xác minh AppKit, ScreenCaptureKit hay thiết bị.
