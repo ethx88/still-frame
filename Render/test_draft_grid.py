@@ -1,0 +1,97 @@
+"""Decode actual frame IDs, including VFR with a misleadingly perfect average."""
+from bisect import bisect_right
+from fractions import Fraction
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from test_render import CLI, binary, run, ffmpeg
+from render import Graph, edits
+
+W, H = 128, 72
+STYLE = dict(padding=0, cornerRadius=0, shadow=False, showCursor=False, showClicks=False)
+
+
+def fixture(path, rate="60", irregular=False):
+    # The last sample has the same PTS/duration as CFR. Move intervening
+    # timestamps by more than half a 60 Hz tick, both earlier and later.
+    extra = []
+    if irregular:
+        extra = ["-vf", "settb=1/6000,setpts='N*100+if(eq(mod(N,6),1),61,if(eq(mod(N,6),4),-55,0))'",
+                 "-fps_mode", "passthrough", "-enc_time_base", "1/6000", "-video_track_timescale", "6000",
+                 "-bsf:v", "setts=duration=100"]
+    frames = bytearray()
+    for n in range(96):
+        row = b"".join(bytes([230 if n & (1 << b) else 24])*16 for b in range(8))
+        frames.extend(row * H)
+    subprocess.run([binary("ffmpeg"), "-v", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "gray",
+                    "-s", f"{W}x{H}", "-framerate", rate, "-i", "-", *extra, "-threads", "1",
+                    "-c:v", "libx264", "-bf", "0", "-pix_fmt", "yuv420p", path],
+                   input=frames, check=True, timeout=20)
+
+
+def decode(path):
+    doc = json.loads(run(binary("ffprobe"), "-v", "error", "-select_streams", "v:0", "-show_entries",
+                         "frame=best_effort_timestamp:stream=avg_frame_rate,time_base", "-of", "json", path))
+    stream, = doc["streams"]
+    pts = [Fraction(stream["time_base"])*f["best_effort_timestamp"] for f in doc["frames"]]
+    pixels = ffmpeg("-i", path, "-pix_fmt", "gray", "-fps_mode", "passthrough", "-threads", "1",
+                    "-f", "rawvideo", "-")
+    assert len(pixels) == len(pts)*W*H
+    ids = [sum(1 << b for b in range(8) if pixels[(i*H+H//2)*W+b*16+8] > 125) for i in range(len(pts))]
+    return pts, ids, Fraction(stream["avg_frame_rate"])
+
+
+def render(base, source, spans, fps, preview):
+    project, output = base/"edits.json", base/"output.mp4"
+    segments = [dict(start=a/60, end=b/60, rate=1) for a, b in spans]
+    project.write_text(json.dumps(dict(screen=source.name, duration=1.6, style=STYLE, segments=segments)))
+    run(sys.executable, "-B", CLI, "--project", project, "--output", output,
+        "--width", W, "--height", H, "--fps", fps,
+        *(["--preview-job", "--quality", "draft"] if preview else []))
+    return decode(output)
+
+
+class DraftGrid(unittest.TestCase):
+    def test_screen_clock_gate(self):
+        def clock(end=.4, rate=1, plain=True, label="screen", seek=0):
+            segments = [dict(start=0, end=end, rate=rate), dict(start=.8, end=1.6)]
+            graph = Graph(Path("."), 30, edits(dict(segments=segments), 1.6)[0])
+            graph.plain_draft = plain
+            graph.seek_seconds = seek
+            graph.video("0", label, {})
+            return "settb=1/60,fps=30" in graph.lines[-1]
+
+        self.assertTrue(clock())
+        for options in [dict(end=.45), dict(end=.401), dict(end=.40000001), dict(end=.8),
+                        dict(rate=2), dict(plain=False), dict(label="cam"), dict(seek=1)]:
+            with self.subTest(options=options):
+                self.assertFalse(clock(**options))
+
+    def test_unit_cuts_match_the_even_export_ticks(self):
+        for rate, irregular in (("60", False), ("30", False), ("60000/1001", False), ("60", True)):
+            with self.subTest(rate=rate, irregular=irregular), tempfile.TemporaryDirectory() as td:
+                base = Path(td)
+                source = base/"screen.mov"
+                fixture(source, rate, irregular)
+                pts, ids, avg = decode(source)
+                self.assertEqual(ids, list(range(96)))
+                if irregular:
+                    self.assertEqual(avg, 60)
+                    self.assertGreater(len(set(b-a for a, b in zip(pts, pts[1:]))), 2)
+                # Independently quantize decoded PTS to the standard screen
+                # timeline, rounding half ticks up and keeping the last tie.
+                ticks = [int(t*60 + Fraction(1, 2)) for t in pts]
+                spans = [(6, 18), (30, 60), (66, 96)]
+                want = [ids[bisect_right(ticks, t)-1] for start, end in spans for t in range(start, end)]
+                for fps, preview in ((60, False), (30, True)):
+                    clocks, got, _ = render(base, source, spans, fps, preview)
+                    self.assertEqual(clocks, [Fraction(k, fps) for k in range(len(want)*fps//60)])
+                    self.assertEqual(got, want[::60//fps])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 15/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.86 preview.**
+**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.87 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -531,3 +531,11 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH Web/Linux đóng gói với bridge thật và dữ liệu tổng hợp. Kiểm bấm chuột, Enter/Space, focus, vòng lại, khoảng trùng giữa và tua chủ động. Các tệp nguồn và dự án không đổi khi duyệt. Vẫn che kín lớp màn hình khi mất bám Sensitive; không đổi mã dựng hay quy tắc che.
 
 **Tiếp theo:** Chưa kiểm chứng phím, nút hay hình xem trước trên macOS native.
+
+**16/12 · Phase 4, 0.5.87 preview: chuyển động trong bản Draft sau khi cắt.** Trước đây, bản xem trước đủ 30 khung/giây nhưng có thể lấy các khung nguồn 0, 2, 5, 6 thay vì 0, 2, 4, 6. Khi cuộn nhanh, cùng một quãng thời gian có lúc nhảy ba bước, có lúc chỉ một. Sau khi chọn phần giữ lại, bộ dựng đưa mốc hình về đúng nhịp 60 trước khi lấy mẫu cho Draft 30. Không thêm lần đọc video, không đổi âm thanh hay bản xuất.
+
+**Phạm vi:** Chỉ khi xem trước H.264 từ một video màn hình H.264 MOV/MP4 thẳng, bắt đầu ở 0, có thể kèm tiếng hệ thống trong cùng tệp. Cần ít nhất hai phần giữ lại rời nhau, tốc độ 1×, các biên trùng nhịp 30 và thỏa điều kiện mốc nguyên microgiây của bộ dựng. Các dự án có webcam, mic riêng, tệp sự kiện con trỏ, mask, zoom, hiệu ứng màu, phụ đề hoặc nhánh tua nhanh vẫn đi đường cũ. Không dùng thông số tốc độ khung trung bình để suy đoán video đều khung.
+
+**Đã kiểm trên Linux:** Nguồn tổng hợp 2560 × 1440, 60 fps, 192 khung có mã nhận diện, cuộn và kéo cửa sổ. Bỏ đoạn [0,9; 1,7) giây: bản cũ lấy lệch một khung ở 25/72 mốc Draft. Bản sửa khớp 72/72 mốc của bản xuất 60 fps; giữ 144 khung xuất đúng thứ tự, chuyển từ 53 sang 102 ở chỗ cắt. Kiểm riêng video 30, 60000/1001 và video nhịp không đều nhưng báo trung bình 60. Đây là kiểm tra nội dung tệp, không phải phép đo tốc độ vẽ giao diện hoặc quay thật.
+
+**Tiếp theo:** Đối chiếu các biên lẻ và dự án có sự kiện con trỏ trước khi cân nhắc mở rộng. Vẫn cần kiểm chứng phát và quay trên macOS.
