@@ -803,6 +803,7 @@ def main():
     parser.add_argument("--progress", action="store_true", help="Print progress JSON lines before the result.")
     parser.add_argument("--preview-job", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
+    action = "Preview" if args.preview_job else "Export"
     def cancel(*_):
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, cancel)
@@ -810,13 +811,13 @@ def main():
         print(json.dumps(render(args)))
         return 0
     except KeyboardInterrupt:
-        print("Export cancelled.", file=sys.stderr)
+        print(f"{action} cancelled.", file=sys.stderr)
         return 130
     except (OSError, ValueError, KeyError, TypeError, OverflowError, subprocess.SubprocessError) as e:
         if storage_full(e):
             print(STORAGE_MESSAGE, file=sys.stderr)
         else:
-            print("Export failed:", e, file=sys.stderr)
+            print(f"{action} failed:", e, file=sys.stderr)
         return 1
 
 

@@ -555,3 +555,14 @@ cuts, coincident and overlapping cues, both formatter paths, and a round
 trip through the SRT parser. If no safe interval exists, report the timing
 conflict before any output write or path receipt. Do not touch video burn-in
 or try to infer a wider interval.
+
+## Render error labels for Draft versus export (0.5.76)
+
+Use the explicit preview job flag rather than the MP4 quality preset: a
+manual export at Draft quality is still an export. Preserve the diagnostic
+text and exit codes (1 on failure, 130 on cancellation), and leave actionable
+storage and process errors unchanged. If the child fails silently or leaves no
+output, report the matching generic label without adding a retry. Recheck
+missing mic, failed refresh, manual retry, preserved Source clock/range and
+retired draft files in a disposable project; do not touch mask or export
+settings.

@@ -185,8 +185,30 @@ class Storage(unittest.TestCase):
         self.assertEqual(self.invoke("recover", True), ["seek", "sequential"])
         self.assertEqual(self.output.read_bytes()[4:8], b"ftyp")
 
+    def test_missing_mic_reports_the_requested_operation(self):
+        project = self.root/"missing-mic.json"
+        project.write_text(json.dumps({**json.loads(self.project.read_text()), "mic": "mic.m4a"}))
+        for preview, action in ((True, "Preview"), (False, "Export")):
+            with self.subTest(action=action):
+                command = self.command(preview)
+                command[command.index("--project")+1] = str(project)
+                result = sp.run(command, env=self.environment("ok"), capture_output=True,
+                                text=True, timeout=15)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stderr.strip(),
+                                 action + " failed: Missing or external project asset: mic.m4a")
+                self.assertEqual(result.stdout, "")
+                self.assertEqual((self.root/"attempts").read_text(), "")
+                self.assertEqual(self.output.read_bytes(), b"previous output")
+
     def test_cancel_during_stderr_drain(self):
-        with sp.Popen(self.command(False), env=self.environment("cancel"),
+        for preview, action in ((True, b"Preview"), (False, b"Export")):
+            with self.subTest(action=action):
+                self.check_cancel(preview, action)
+
+    def check_cancel(self, preview, action):
+        (self.root/"started").unlink(missing_ok=True)
+        with sp.Popen(self.command(preview), env=self.environment("cancel"),
                       stdout=sp.DEVNULL, stderr=sp.PIPE) as proc:
             try:
                 deadline = time.monotonic() + 15
@@ -195,7 +217,7 @@ class Storage(unittest.TestCase):
                 self.assertTrue((self.root/"started").exists())
                 proc.terminate()
                 self.assertEqual(proc.wait(timeout=10), 130)
-                self.assertEqual(proc.stderr.read().strip(), b"Export cancelled.")
+                self.assertEqual(proc.stderr.read().strip(), action + b" cancelled.")
                 self.assertEqual(self.output.read_bytes(), b"previous output")
             finally:
                 if proc.poll() is None:
