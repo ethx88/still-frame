@@ -738,3 +738,21 @@ obsolete wait message after a successful save. Confirm the selected color,
 explicit Save after failure, and real preview/export artifacts. Keep native
 focus handling, renderer and project persistence unchanged; Web accessibility
 checks do not verify VoiceOver or native behavior.
+
+### Zoom gesture ownership (0.5.91)
+
+The magnification and X/Y focus sliders bind a drag to one editor, immutable
+project edit, selected zoom and uninterrupted editable Zoom tab. A stale
+release is not a project edit; changing back to the same selection or
+unlocking cannot revive it. Keep the gesture guard opt-in for these controls.
+
+Regression: test the three sliders with two synthetic zooms and mixed-speed
+cuts. Drag the first zoom, keep holding the mouse, use Shift+Tab and Enter
+to choose Next, then release. There must be no project POST or change to
+either zoom. Repeat through Frame → Zoom, Next → Previous, Delete → First,
+and a save that finishes before the release. A new valid drag, ArrowRight
+on the actual slider thumb, and Undo each persist once. Compare decoded
+frames and exact MP4 bytes after a rejected gesture. The NSH test file
+`UI/zoom-gesture.test.tsx` covers the simulated headless path; also check the
+real packaged Web player and bridge. Do not change the renderer or masks to
+fix a gesture ownership bug, or treat this as native macOS validation.

@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.90 preview.**
+**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.91 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -559,3 +559,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Kiểm định:** NSH Web/Linux đóng gói với cầu nối thật và dữ liệu tổng hợp, giữ phản hồi lưu để kiểm khi bận. So trạng thái trợ năng, Tab, Enter và chuột, lưu lỗi rồi bấm Save, dựng thử và xuất MP4 thực tế. Nội dung tệp xuất không đổi. Không chỉnh bộ dựng, quay hay xử lý mask.
 
 **Tiếp theo:** Kiểm tra VoiceOver và thao tác bàn phím khi có bản macOS native. Chưa xác định các nút màu có phải điều khiển người dùng đã báo lỗi không.
+
+**16/12 · Phase 4, 0.5.91 preview: giữ thao tác kéo thanh Zoom đúng vùng.** Kéo Độ phóng đại hoặc tiêu điểm ngang/dọc rồi đổi vùng, rời bảng Zoom, sửa dự án hoặc đi qua một lần khóa lưu/dựng sẽ hủy thao tác dở. Nhả chuột sau khi trở lại không ghi nhầm vùng hoặc thêm mục Undo. Một thao tác mới trên vùng đang chọn vẫn chỉnh được bằng chuột, phím hoặc nút ±.
+
+**Kiểm định:** NSH Web/Linux đóng gói, bridge và FFmpeg thật với video tổng hợp. So với 0.5.90, ba ca đổi vùng khi giữ chuột giảm từ một yêu cầu ghi nhầm xuống không yêu cầu. Kiểm rời bảng rồi quay lại, đổi qua lại trước khi thả, xóa vùng làm dồn thứ tự, lưu thành công/lỗi, khóa dựng và Undo. MP4 đối chứng dài 3,40 giây, 102 hình ở 30 fps; bản sửa giữ nguyên từng byte sau khi thao tác cũ bị hủy. Tệp nguồn, bộ dựng, ghi hình và mask không đổi.
+
+**Tiếp theo:** Thử thao tác Zoom bằng chuột, trackpad và VoiceOver trên ứng dụng macOS khi có máy kiểm thử. Không suy ra hiệu năng xem trước trên Mac từ kết quả Linux.
