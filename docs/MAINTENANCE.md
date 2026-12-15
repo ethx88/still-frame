@@ -726,3 +726,15 @@ reconnect, already-finished reconnect, title-only saves, foreign slot or
 project, and an acknowledged job whose status temporarily stops responding.
 Do not change the bridge, renderer, permanent project data format or mask
 behavior for these tests. The packaged Web evidence does not verify macOS.
+
+
+## Frame color filters across the existing edit lock (0.5.90)
+
+Keep Natural, Mono and Warm disabled while any editor job blocks appearance
+edits. Retain the explicit pending-preview guard as well. In packed Web,
+check Tab and pointer affordance during autosave and active export, and
+verify a blocked choice adds no write, is not replayed, and leaves no
+obsolete wait message after a successful save. Confirm the selected color,
+explicit Save after failure, and real preview/export artifacts. Keep native
+focus handling, renderer and project persistence unchanged; Web accessibility
+checks do not verify VoiceOver or native behavior.

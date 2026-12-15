@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.89 preview.**
+**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.90 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -552,3 +552,10 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Kiểm định:** NSH Web/Linux đóng gói với bridge và FFmpeg thật, nguồn tổng hợp 4 giây có tiếng. Giả lập mất hai phản hồi rồi chọn 2×; bản cũ phát quá mốc 2 giây dù đồng hồ báo hết. Bản sửa giữ Source và trạng thái chưa lưu. Lưu rồi dựng lại cho hình và tiếng dài 2 giây, 60 khung. Giữ các luồng nối lại không đổi nội dung và đổi sang dự án khác.
 
 **Tiếp theo:** Kiểm lại khi có ứng dụng native trên macOS. Không sửa thuật toán dựng, mask, ghi hình hay xuất.
+
+
+**16/12 · Phase 4, 0.5.90 preview: nút màu phản ánh trạng thái khóa chỉnh sửa.** Natural, Mono và Warm khóa cùng các nút chỉnh khung trong lúc lưu, dựng hoặc xuất. Không nhận chuột hay Tab khi khóa; sau khi mở khóa, lựa chọn màu giữ nguyên và chỉ đổi khi có thao tác mới. Nhấn trong lúc bận không để lại lời nhắc đang bận sau khi lưu xong.
+
+**Kiểm định:** NSH Web/Linux đóng gói với cầu nối thật và dữ liệu tổng hợp, giữ phản hồi lưu để kiểm khi bận. So trạng thái trợ năng, Tab, Enter và chuột, lưu lỗi rồi bấm Save, dựng thử và xuất MP4 thực tế. Nội dung tệp xuất không đổi. Không chỉnh bộ dựng, quay hay xử lý mask.
+
+**Tiếp theo:** Kiểm tra VoiceOver và thao tác bàn phím khi có bản macOS native. Chưa xác định các nút màu có phải điều khiển người dùng đã báo lỗi không.

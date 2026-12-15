@@ -1,4 +1,6 @@
-# Stillframe 0.5.89 source preview for macOS
+# Stillframe 0.5.90 source preview for macOS
+
+The Frame color filters now show when editing is temporarily locked. After the current save, preview or export ends, choose the filter again; the app does not replay a blocked choice.
 
 When a draft refresh reply is lost and you edit while disconnected, a pre-edit draft no longer reappears as current. Your edits stay in the editor. Save and render again when ready.
 

@@ -31,15 +31,27 @@ function switches(app:App,expected:Record<string,boolean>,enabled:boolean){
   }
 }
 const posts=(app:App)=>app.requests().filter(r=>r.method==="POST");
+const filterIds=["filter-none","filter-mono","filter-warm"];
+function filters(app:App,selected:string,enabled:boolean){
+  for(const id of filterIds){
+    expect(app.enabled(id)).toBe(enabled);
+    expect(app.accessibility("id:"+id)?.disabled).toBe(!enabled);
+  }
+  expect(app.accessibility("id:filter-"+selected)?.selected).toBe(true);
+}
+
 
 for(const task of ["export","preview"]) test("Appearance switches reflect the "+task+" lock across inspector tabs",async()=>{
   const app=await demo();
   switches(app,frame,true);
+  filters(app,"none",true);
   await app.press(task==="export"?"export-gif":"render-preview");
   expect(app.shows("Updating project…")).toBe(true);
   switches(app,frame,false);
   await app.waitFor("render-progress");
   switches(app,frame,false);
+  filters(app,"none",false);
+  expect(await app.press("filter-mono").then(()=>"accepted",e=>e.code)).toBe("ERR_NSH_TEST_DISABLED");
   expect(app.enabled("padding-plus")).toBe(false);
   await app.press("tab-Mix");
   switches(app,camera,false);
@@ -49,6 +61,7 @@ for(const task of ["export","preview"]) test("Appearance switches reflect the "+
   await app.press("tab-Frame");
   switches(app,frame,true);
   expect(app.enabled("undo")).toBe(false);
+  filters(app,"none",true);
   expect(posts(app).map(r=>r.url)).toEqual([api+task]);
 });
 
@@ -71,6 +84,29 @@ for(const fail of [false,true]) test("Appearance edits accepted before autosave 
   expect(app.enabled("save")).toBe(fail);
   expect(posts(app).map(r=>r.url)).toEqual([api+"project"]);
   expect(JSON.parse(posts(app)[0].body!).project.style).toMatchObject({showCamera:false,mirrorCamera:false,shadow:true});
+});
+
+for(const fail of [false,true]) test("Frame filters cannot activate during "+(fail?"rejected":"successful")+" autosave",async()=>{
+  const app=await demo(fail);
+  filters(app,"none",true);
+  await app.press("shadow");
+  await app.waitFor("Saving…");
+  filters(app,"none",false);
+  expect(await app.press("filter-mono").then(()=>"accepted",e=>e.code)).toBe("ERR_NSH_TEST_DISABLED");
+  await app.waitFor(fail?"Save failed.":"Project saved.");
+  await app.wait(1200);
+  filters(app,"none",true);
+  expect(app.enabled("save")).toBe(fail);
+  expect(posts(app).map(r=>r.url)).toEqual([api+"project"]);
+  const edit=JSON.parse(posts(app)[0].body!).project;
+  expect(edit.style).toMatchObject({shadow:false,effect:"none"});
+  await app.press("filter-mono");
+  filters(app,"mono",true);
+  if(!fail){
+    await app.waitFor("Saving…");
+    await app.waitFor("Project saved.");
+    expect(JSON.parse(posts(app)[1].body!).project.style).toMatchObject({shadow:false,effect:"mono"});
+  }
 });
 
 test("Frame and camera controls lock without blocking color typing or navigation",async()=>{
