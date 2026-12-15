@@ -803,7 +803,10 @@ def render(args):
             graph.masks = visuals.parse_masks(spans(p.get("masks", []), duration))
             graph.plain_draft = (
                 graph.allow_seek and graph.draft and fps == 30 and args.codec == "h264" and
-                not graph.masks and not zooms and not subtitles and style.get("effect", "none") == "none" and
+                not graph.masks and not zooms and not subtitles and
+                # Tested screen grades are per-frame LUTs applied after the
+                # grid; they do not read edit time or change frame geometry.
+                style.get("effect", "none") in ("none", "mono", "warm") and
                 omitted_camera is None and set(assets) == {"screen"} and
                 assets["screen"].suffix.lower() in {".mp4", ".mov"} and source.get("codec_name") == "h264" and
                 source.get("start_pts") == 0 and source.get("start_time") == "0.000000" and

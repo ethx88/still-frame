@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.87 preview.**
+**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.88 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -539,3 +539,10 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm trên Linux:** Nguồn tổng hợp 2560 × 1440, 60 fps, 192 khung có mã nhận diện, cuộn và kéo cửa sổ. Bỏ đoạn [0,9; 1,7) giây: bản cũ lấy lệch một khung ở 25/72 mốc Draft. Bản sửa khớp 72/72 mốc của bản xuất 60 fps; giữ 144 khung xuất đúng thứ tự, chuyển từ 53 sang 102 ở chỗ cắt. Kiểm riêng video 30, 60000/1001 và video nhịp không đều nhưng báo trung bình 60. Đây là kiểm tra nội dung tệp, không phải phép đo tốc độ vẽ giao diện hoặc quay thật.
 
 **Tiếp theo:** Đối chiếu các biên lẻ và dự án có sự kiện con trỏ trước khi cân nhắc mở rộng. Vẫn cần kiểm chứng phát và quay trên macOS.
+
+
+**16/12 · Phase 4, 0.5.88 preview: xem trước mượt khi dùng bộ lọc màu.** Cùng điều kiện với 0.5.87, Draft 30 fps sau cắt giờ lấy đúng khung khi bật Mono hoặc Warm. Hai bộ lọc chỉ chỉnh màu từng khung sau khi lấy mẫu, không đổi vị trí, nhịp hay công thức màu. Mọi điều kiện khác giữ nguyên: zoom, phụ đề, mask, webcam/mic, dữ liệu con trỏ, tua nhanh và biên cắt ngoài phạm vi vẫn dùng nhánh cũ. Không đổi tệp xuất.
+
+**Đã kiểm trên Linux:** NSH Web đóng gói và bridge thật. Nguồn tổng hợp 1440p60 với cửa sổ di chuyển, nội dung cuộn và mã khung; cắt [0,7; 1,4) giây. Natural → Mono → Warm → Natural: cả bốn bản dựng khớp 75/75 mốc, hai bản Natural giống từng byte. Hợp lệ hóa màu từng khung, mốc video không đều và tệp xuất; không tự dựng lại khi chỉ đổi màu hay chọn lại màu hiện tại. Bản xuất 60 fps giữ đúng 150 khung và âm thanh như 0.5.87. Không phải phép đo tốc độ hiển thị hay kiểm tra quay thật.
+
+**Tiếp theo:** Giữ riêng bài thử biên lệch nhịp, hiệu ứng có chuyển động và nguồn có dữ liệu con trỏ trước khi mở rộng. Chưa kiểm chứng cài/ghi/phát trên macOS.

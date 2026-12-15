@@ -1,6 +1,6 @@
-# Stillframe 0.5.87 source preview for macOS
+# Stillframe 0.5.88 source preview for macOS
 
-In plain screen-only projects with aligned 1× cuts, a 30 fps **Draft** now samples the same source frames as the corresponding even ticks of the 60 fps edit. This fixes uneven motion from timestamp rounding; it does not change exports, capture or mask handling. See [the exact scope](docs/MAINTENANCE.md#draft-sampling-after-aligned-cuts-0587).
+On eligible screen-only projects with aligned 1× cuts, **Natural**, **Mono** and **Warm** 30 fps drafts all sample the same source frames as the corresponding even ticks of the 60 fps edit. The color grades are unchanged. This fixes uneven motion from timestamp rounding without changing exports, capture or masks. See [the exact scope](docs/MAINTENANCE.md#draft-sampling-after-aligned-cuts-0587).
 
 The global **Review** control now visits every counted tracking gap, even when gaps overlap or share a start. After seeking or changing the view, Review starts from the current playhead again. This changes navigation only; how masks are applied is unchanged.
 
