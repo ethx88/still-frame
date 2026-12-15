@@ -9,9 +9,9 @@ import { Editor } from "./editor";
 type Page = "record"|"library"|"edit"|"live";
 type Phase = "idle"|"starting"|"recording"|"stopping"|"editing"|"error";
 type Job = { state:"idle"|"running"|"done"|"error"; url?:string; path?:string;
-  progress?:number; available?:boolean; message?:string; index?:number; lostCount?:number; backend?:"vision"|"swift"|"opencv" };
+  progress?:number; requestId?:string; requestSlot?:string; available?:boolean; message?:string; index?:number; lostCount?:number; backend?:"vision"|"swift"|"opencv" };
 type Status = { phase:Phase; projectId?:string; project?:any; error?:string; warning?:string|null; sourceUrl?:string;
-  export:Job; preview:Job; waitPreview?:boolean; previewTitleStable?:boolean; transcription?:Job; tracking?:Job };
+  export:Job; exportSlot?:string; preview:Job; waitPreview?:boolean; previewTitleStable?:boolean; transcription?:Job; tracking?:Job };
 type ProjectItem = { id:string; title?:string; updatedAt:string; duration:number };
 const origin="http://127.0.0.1:"+bridgePort;
 const STOP_KEY="mod+shift+2";
@@ -19,6 +19,10 @@ const active = (phase?:Phase) => phase==="starting" || phase==="recording" || ph
 const rendering = (s:Status|null) =>
   s?.export?.state==="running" || s?.preview?.state==="running" || s?.transcription?.state==="running" || s?.tracking?.state==="running";
 
+class HTTPFailure extends Error {}
+// A correlation ID, not a credential. Avoid a browser-only crypto API.
+const newRequestId=()=>Array.from({length:4},()=>Math.floor(Math.random()*0x100000000).toString(16).padStart(8,"0")).join("");
+const unknownExport="Could not confirm the export. Check the project output before retrying.";
 async function request(path:string, payload?:object) {
   const post=payload!==undefined;
   const res=await fetch(origin+"/api/"+path,{
@@ -29,7 +33,7 @@ async function request(path:string, payload?:object) {
   });
   let data:any;
   try { data=await res.json(); } catch { throw Error("Unexpected response from the local recorder."); }
-  if (!res.ok) throw Error(data?.error || "Local recorder error: "+res.status);
+  if (!res.ok) throw new HTTPFailure(data?.error || "Local recorder error: "+res.status);
   return data;
 }
 function media(url?:string) {
@@ -93,7 +97,7 @@ function App() {
   const quality=signal("balanced"), codec=signal("h264");
   const exporting=signal("Exporting");
   function exportMedia(kind:"mp4"|"gif") {
-    if (!canEdit()) return;
+    if (!canEdit() || offline()) return;
     const size=outputSize(kind,project()?.style?.aspect ?? "16:9",resolution(),fps());
     const dimensions=size.width && size.height ? size.width+" × "+size.height : "Source aspect";
     exporting.set("Exporting "+(kind==="gif"?"GIF":codec()==="hevc"?"MP4 / HEVC":"MP4 / H.264")+" · "+dimensions);
@@ -117,6 +121,10 @@ function App() {
   let mounted=true, polling=false, epoch=0, saveTimer=0, delayTimer=0;
   let began=0, closing=false, quitWhenFinished=false, waitPreviewDisabled=false;
   let startingKind:StartKind|null=null;
+  let ownExport:{projectId:string;requestId:string;exportSlot:string}|null=null;
+  const matchesExport=(s:Status)=>!!ownExport && s?.projectId===ownExport.projectId &&
+    !!s.export && s.export.requestId===ownExport.requestId && s.export.requestSlot===ownExport.exportSlot &&
+    (s.export.state==="running" || s.export.state==="done" || s.export.state==="error");
 
   function report(note:string) { message.set(String(note)); failure.set(""); file.set(""); }
   function fail(error:any) { failure.set(problem(error)); message.set(""); file.set(""); }
@@ -162,8 +170,21 @@ function App() {
         (startingPreview() && s.preview.url!==old?.preview?.url))) {
       previewURL.set(media(s.preview.url)); report("Edited preview ready.");
     }
-    if (s.export?.state==="done" && s.export.path && old?.export?.state==="running") savedPath(s.export.path);
-    for (const name of ["preview","export","transcription","tracking"] as const) {
+    if(ownExport) {
+      if(!matchesExport(s)) {
+        const changed=s.projectId!==ownExport.projectId;
+        ownExport=null;
+        fail(changed ? "Project changed before the export could be confirmed. Check the original project output." : unknownExport);
+      } else if(s.export.state==="done") {
+        ownExport=null;
+        if(s.export.path) savedPath(s.export.path);
+        else fail(unknownExport);
+      } else if(s.export.state==="error") {
+        ownExport=null;
+        fail(s.export.message || "Export failed.");
+      }
+    }
+    for (const name of ["preview","transcription","tracking"] as const) {
       if (s[name]?.state==="error" && old?.[name]?.state!=="error") {
         // The previous draft URL is no longer served after a failed refresh.
         // Keep the source clock and let the editor return to the original.
@@ -374,10 +395,40 @@ function App() {
       }
     });
   }
+  async function sendExport(args:object) {
+    const slot=state()?.exportSlot;
+    if(!slot) throw Error("Export needs the matching local recorder. Restart Stillframe before retrying.");
+    const receipt=ownExport={projectId:id(),requestId:newRequestId(),exportSlot:slot};
+    try {
+      const reply=await request("export",{...args,...receipt});
+      if(!matchesExport(reply)) throw Error(unknownExport);
+      adopt(reply);
+    } catch(error) {
+      // A lost POST response may follow an accepted render. Check once now,
+      // or let the existing offline heartbeat recover; never send it again.
+      pending.set("Checking export");
+      let recovered:Status;
+      try { recovered=await request("status"); }
+      catch {
+        offline.set(true);
+        if(error instanceof HTTPFailure) { ownExport=null; throw error; }
+        return;
+      }
+      const rejected=error instanceof HTTPFailure && !matchesExport(recovered);
+      if(rejected) ownExport=null;
+      adopt(recovered);
+      if(rejected) throw error;
+    }
+  }
   function editorAction(action:"export"|"preview"|"transcribe"|"autozooms"|"captions/export"|"track-mask",args:object={}) {
     if(!canEdit()) return;
+    const target=id();
     void work("Updating project",async()=>{
       await persist();
+      if(action==="export") {
+        if(id()!==target) throw Error("Project changed before export. Check the open project.");
+        await sendExport(args); return;
+      }
       if(action==="preview") {
         // The bridge retires the old URL as soon as it accepts a refresh.
         // Keep the current player mounted but block reopening that URL, even
@@ -492,7 +543,7 @@ function App() {
     if(offline()) return "Local recorder unavailable. Retrying…";
     if(failure()) return failure();
     if(pending()) return pending()+"…";
-    if(s?.export?.state==="running") return progress(exporting(),s.export);
+    if(s?.export?.state==="running") return progress(matchesExport(s)?exporting():"Exporting",s.export);
     if(s?.preview?.state==="running") return progress("Rendering preview",s.preview);
     if(s?.tracking?.state==="running") return s.tracking.backend==="vision" ? "Following mask with Apple Vision…" : s.tracking.backend==="swift" ? "Following mask with Swift…" : "Following mask target locally…";
     if(s?.transcription?.state==="running") return "Transcribing microphone audio locally…";
@@ -621,7 +672,7 @@ function App() {
             <Editor project={project} report={report} update={update} busy={busy} captionNotice={captionNotice.set}
               videoURL={sourceURL} previewURL={previewURL} previewMedia={()=>editorAction("preview")}
               previewPending={()=>startingPreview() || state()?.preview?.state==="running"}
-              exportMedia={exportMedia}
+              exportMedia={exportMedia} exportUnavailable={offline}
               trackMask={(index:number,anchor?:number)=>editorAction("track-mask",{index,anchor,projectId:id()})}
               tracking={()=>state()?.tracking || {state:"idle"}}
               regenerateZooms={()=>editorAction("autozooms")}

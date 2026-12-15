@@ -6,8 +6,16 @@ const sample = {
   phase:"editing", projectId:"sample", project:{
     title:"Synthetic composition", duration:12, segments:[{start:0,end:12,rate:1}],
     screen:"screen.mov", events:"events.json", style:{aspect:"16:9"}, zooms:[], captions:[]
-  }, export:{state:"idle"}, preview:{state:"idle"}
+  }, exportSlot:"7".repeat(32), export:{state:"idle"}, preview:{state:"idle"}
 };
+const slot="7".repeat(32), savedSlot="8".repeat(32);
+function exportOptions(req:any) {
+  const {projectId,requestId,exportSlot,...options}=JSON.parse(req.body!);
+  expect(projectId).toBe("sample");
+  expect(typeof requestId==="string" && /^[a-f0-9]{32}$/.test(requestId)).toBe(true);
+  expect([slot,savedSlot].includes(exportSlot)).toBe(true);
+  return options;
+}
 const sources={
   displays:[{id:8,name:"Studio display",width:1920,height:1080}],
   windows:[{id:5,name:"Calendar",width:600,height:440},{id:6,name:"Maps",width:800,height:500}],
@@ -19,7 +27,7 @@ function fixture(opts:{denied?:boolean,previewError?:boolean,unplug?:boolean,pre
   function readStatus() {
     if(state.phase==="stopping") state={...sample};
     if(state.preview.state==="running") state={...state,preview:opts.previewError?{state:"error",message:"Invalid movie"}:{state:"done",url:"http://127.0.0.1:7462/media/preview/sample.mp4"}};
-    if(state.export.state==="running") state={...state,export:{state:"done",path:"/Movies/short.mp4"}};
+    if(state.export.state==="running") state={...state,export:{...state.export,state:"done",path:"/Movies/short.mp4"}};
     return {body:state};
   }
   return open("./main.tsx", {platform,width:1000,height:660,clock:{},network:{
@@ -30,11 +38,14 @@ function fixture(opts:{denied?:boolean,previewError?:boolean,unplug?:boolean,pre
     [endpoint+"projects"]:{body:{projects:[{id:"sample",title:"Synthetic composition",duration:12,updatedAt:"2026-12-13T02:03:00Z"}]}},
     ["POST "+endpoint+"demo"]:()=>({body:state={...sample}}),
     ["POST "+endpoint+"open"]:()=>({body:state={...sample}}),
-    ["POST "+endpoint+"project"]:req=>({body:state={...state,project:JSON.parse(req.body!).project}}),
+    ["POST "+endpoint+"project"]:req=>({body:state={...state,exportSlot:savedSlot,project:JSON.parse(req.body!).project}}),
     ["POST "+endpoint+"start"]:()=>({body:state={...state,phase:"recording"}}),
     ["POST "+endpoint+"stop"]:()=>({body:state={...state,phase:"stopping"}}),
     ["POST "+endpoint+"preview"]:()=>({body:state={...state,preview:{state:"running"}, ...(opts.previewWait ? {waitPreview:true}: {})}}),
-    ["POST "+endpoint+"export"]:()=>({body:state={...state,export:{state:"running",progress:0.25}}})
+    ["POST "+endpoint+"export"]:req=>{
+      const {requestId,exportSlot}=JSON.parse(req.body!);
+      return {body:state={...state,export:{state:"running",progress:0.25,requestId,requestSlot:exportSlot}}};
+    }
   }});
 }
 
@@ -115,7 +126,8 @@ test("demo opens without capture permission; edited timeline is saved before exp
   const saves=app.requests().filter(r=>r.method==="POST");
   expect(saves.map(r=>r.url.slice(endpoint.length))).toEqual(["demo","project","export"]);
   expect(JSON.parse(saves[1].body!).project.segments[0].rate).toBe(2);
-  expect(JSON.parse(saves[2].body!)).toEqual({kind:"mp4",width:1920,height:1080,fps:30});
+  expect(JSON.parse(saves[2].body!).exportSlot).toBe(savedSlot);
+  expect(exportOptions(saves[2])).toEqual({kind:"mp4",width:1920,height:1080,fps:30});
   await app.press("Copy path"); expect(app.clipboard()).toBe("/Movies/short.mp4");
 });
 test("open an existing project, surface errors and allow retry",async()=>{
@@ -164,7 +176,7 @@ test("draft invalidation, title autosave, portrait GIF", async()=>{
   await app.press("resolution"); await app.press("2160p");
   await app.press("export-gif"); await app.waitFor("Copy path");
   const req=app.requests().find(r=>r.url===endpoint+"export")!;
-  expect(JSON.parse(req.body!)).toEqual({kind:"gif",width:1080,height:1920,fps:15});
+  expect(exportOptions(req)).toEqual({kind:"gif",width:1080,height:1920,fps:15});
 });
 test("preview waits for readiness without polling at idle or during manual export", async()=>{
   const app=await fixture({previewWait:"ready"});
@@ -218,7 +230,7 @@ test("MP4 codec and quality reach the bridge, but do not leak into GIF",async()=
   expect(app.enabled("export-mp4")).toBe(false);
   await app.waitFor("Copy path");
   await app.press("export-gif"); await app.waitFor("Copy path");
-  const bodies=app.requests().filter(r=>r.url===endpoint+"export").map(req=>JSON.parse(req.body!));
+  const bodies=app.requests().filter(r=>r.url===endpoint+"export").map(exportOptions);
   expect(bodies).toEqual([
     {kind:"mp4",width:1920,height:1080,fps:60,codec:"hevc",quality:"high"},
     {kind:"gif",width:1920,height:1080,fps:15}
@@ -235,7 +247,7 @@ test("MP4 preferences persist across projects and let users return to H.264",asy
   await app.press("export-codec"); await app.press("H.264");
   await app.press("export-mp4"); await app.waitFor("Copy path");
   const req=app.requests().find(r=>r.url===endpoint+"export")!;
-  expect(JSON.parse(req.body!)).toEqual({kind:"mp4",width:1920,height:1080,fps:30,quality:"draft"});
+  expect(exportOptions(req)).toEqual({kind:"mp4",width:1920,height:1080,fps:30,quality:"draft"});
 });
 
 test("New recording ignores a detached display and starts with optional inputs off",async()=>{

@@ -125,13 +125,36 @@ test('authenticated local bridge: capture protocol, edit, reopen, and render', {
   const invalidCodec=await fetch(origin+'/api/export',{method:'POST',headers:{...auth,'content-type':'application/json'},
     body:JSON.stringify({kind:'gif',codec:'hevc'})});
   assert.equal(invalidCodec.status,400);
-  const job=await api('export',{kind:'mp4',codec:'h264',quality:'draft',width:320,height:180,fps:30});
+  const exportSlot=(await api('status')).exportSlot;
+  assert.match(exportSlot,/^[a-f0-9]{32}$/);
+  const options={kind:'mp4',codec:'h264',quality:'draft',width:320,height:180,fps:30,
+    projectId:s.projectId,requestId:'a'.repeat(32),exportSlot};
+  const rawExport=input=>fetch(origin+'/api/export',{method:'POST',headers:{...auth,'content-type':'application/json'},body:JSON.stringify(input)});
+  assert.equal((await rawExport({...options,requestId:'not-a-receipt'})).status,400);
+  assert.equal((await rawExport({...options,projectId:demo.projectId})).status,409);
+  assert.equal((await rawExport({...options,exportSlot:'b'.repeat(32)})).status,409);
+  assert.equal((await api('status')).exportSlot,exportSlot,'rejection leaves slot available');
+  const job=await api('export',options);
+  assert.notEqual(job.exportSlot,exportSlot);
+  assert.equal(job.export.requestId,options.requestId);
+  assert.equal(job.export.requestSlot,exportSlot);
+  assert.equal((await rawExport({...options,requestId:'c'.repeat(32)})).status,409);
   assert.equal(job.export.state,'running');
   const encoding=await eventually(async()=>{
     const {export:task}=await api('status');
     if(task.state==='error') throw Error(task.message);
     return task.state==='done' && task;
   },35000);
+  assert.equal(encoding.requestId,options.requestId);
+  assert.equal(encoding.requestSlot,exportSlot);
+  assert.equal((await rawExport(options)).status,409,'replay after done must not create another file');
+  const reopened=await api('open',{id:s.projectId});
+  assert.equal(reopened.export.state,'idle');
+  assert.notEqual(reopened.exportSlot,job.exportSlot);
+  assert.equal((await rawExport({...options,exportSlot:job.exportSlot})).status,409,'stale even after reopening the same project');
+  const changed=await api('project',{project:{...reopened.project,title:'Updated export fixture'},projectId:s.projectId});
+  assert.notEqual(changed.exportSlot,reopened.exportSlot);
+  assert.equal((await rawExport({...options,exportSlot:reopened.exportSlot})).status,409,'stale after a project save');
   assert.equal(encoding.codec,'h264');
   assert.equal(encoding.quality,'draft');
   assert.ok(encoding.elapsedMs>0);

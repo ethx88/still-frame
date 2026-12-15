@@ -38,6 +38,9 @@ function signalJob(p,signal='SIGTERM') {
 }
 let active = null, project = null, projectId = null, phase = 'idle', error = null, warning = null;
 let exportJob = {state:'idle'}, previewJob = {state:'idle'};
+const exportKey = () => randomBytes(16).toString('hex');
+const validExportKey = value => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value);
+let exportSlot = exportKey();
 const previewWaiters = new Set(), mediaResponses = new Set();
 // Keep the existing UI heartbeat and progress updates. A preview status
 // response may wake earlier once its validated result is published.
@@ -79,7 +82,7 @@ function isAuthorized(value) {
     Buffer.byteLength(value) === auth.length && timingSafeEqual(Buffer.from(value), auth);
 }
 function status() {
-  return {phase, project, projectId, error, warning, export:exportJob, preview:previewJob, waitPreview:true, previewTitleStable:true,
+  return {phase, project, projectId, error, warning, export:exportJob, exportSlot, preview:previewJob, waitPreview:true, previewTitleStable:true,
     transcription, tracking, sourceUrl:projectId && project ? media('source', projectId) : null};
 }
 async function exists(path) {
@@ -106,7 +109,7 @@ function retirePreview() {
 }
 function switchProject(next,id) {
   retirePreview();
-  project=next; projectId=id; projectRevision++; previewRevision++; tracking={state:'idle'};
+  project=next; projectId=id; exportSlot=exportKey(); projectRevision++; previewRevision++; tracking={state:'idle'};
 }
 async function persistEdits(candidate) {
   if (!isDeepStrictEqual(candidate,project)) {
@@ -121,7 +124,7 @@ async function persistEdits(candidate) {
       previewRevision++;
     }
     project=candidate;
-    projectRevision++;
+    exportSlot=exportKey(); projectRevision++;
   }
 }
 async function captureList() {
@@ -298,6 +301,13 @@ async function listProjects() {
 async function renderMedia(body, preview) {
   if (!project || !projectId) conflict('Open or record a project first.');
   if (active || locked || exportJob.state === 'running' || previewJob.state === 'running' || transcription.state === 'running' || tracking.state === 'running') conflict('Wait for the current operation to finish.');
+  const hasReceipt = !preview && ['requestId','exportSlot','projectId'].some(key => body[key] !== undefined);
+  if (hasReceipt) {
+    if (!validExportKey(body.requestId) || !validExportKey(body.exportSlot) ||
+        typeof body.projectId !== 'string' || !idPattern.test(body.projectId)) bad('Invalid export request identity.');
+    if (body.projectId !== projectId) conflict('Project changed before export. Check the open project.');
+    if (body.exportSlot !== exportSlot) conflict('The export slot has changed. Check the project output before retrying.');
+  }
   const kind = preview ? 'mp4' : body.kind;
   if (!['mp4','gif'].includes(kind)) bad('Choose mp4 or gif.');
   const quality = preview ? 'draft' : body.quality ?? 'balanced';
@@ -314,8 +324,17 @@ async function renderMedia(body, preview) {
   const id = projectId, dir = projectDir(id), rev = randomBytes(8).toString('hex'), revision=previewRevision;
   const snapshot = join(dir,'.render-' + rev + '.json');
   const output = join(dir,preview ? 'preview-' + rev + '.mp4' : 'Stillframe-' + new Date().toISOString().replace(/[:.]/g,'-') + '-' + rev.slice(0,5) + '.' + kind);
-  const setJob = x => { if (preview) setPreviewJob(x); else exportJob = x; };
+  const setJob = x => {
+    if (preview) setPreviewJob(x);
+    else exportJob = {...x, ...(hasReceipt ? {requestId:body.requestId,requestSlot:body.exportSlot} : {})};
+  };
   locked = true;
+  if (!preview) {
+    // Claim the slot before the first await: a status check can overtake a
+    // lost HTTP reply while the project snapshot is still being written.
+    exportSlot = exportKey();
+    if (hasReceipt) setJob({state:'running',progress:0});
+  }
   try {
     await atomic(snapshot,project);
     // Quit may run while the snapshot write is waiting on disk. Do not start
@@ -345,7 +364,8 @@ async function renderMedia(body, preview) {
     const prior = previewJob;
     const startedAt=Date.now();
     const p = spawn(process.env.STILLFRAME_PYTHON || 'python3',args,{detached:true,stdio:['ignore','pipe','pipe']});
-    jobs.add(p); jobGroups.add(p); setJob({state:'running',progress:0});
+    jobs.add(p); jobGroups.add(p);
+    if (!hasReceipt) setJob({state:'running',progress:0});
     let stderr = '', cause = '', outputLog = '', progress = 0;
     p.stdout.on('data',b => {
       outputLog += b;
@@ -387,6 +407,7 @@ async function renderMedia(body, preview) {
     });
   } catch (e) {
     await rm(snapshot,{force:true});
+    if (hasReceipt) setJob({state:'error',message:e.message});
     throw e;
   } finally { locked = false; }
   return status();

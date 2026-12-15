@@ -5,13 +5,16 @@ const api="http://127.0.0.1:"+bridgePort+"/api/";
 async function mix(fail=false) {
   const project={title:"Demo",duration:5,screen:"screen.mov",mic:"mic.m4a",segments:[{start:0,end:5,rate:1}],
     captions:[],zooms:[],style:{systemVolume:1,micVolume:1}};
-  const state={phase:"editing",projectId:"demo",project,preview:{state:"idle"},export:{state:"idle"}};
+  const state={phase:"editing",projectId:"demo",project,exportSlot:"1".repeat(32),preview:{state:"idle"},export:{state:"idle"}};
   const app=await open("./main.tsx",{platform:"linux",width:1000,height:660,clock:{},network:{
     [api+"status"]:()=>({body:state}),
     ["POST "+api+"project"]:req=>fail?{delay:700,status:507,body:{error:"Save failed."}}:
       {delay:700,body:{...state,project:JSON.parse(req.body!).project}},
     ["POST "+api+"preview"]:()=>({delay:200,body:{...state,preview:{state:"running",progress:0.47}}}),
-    ["POST "+api+"export"]:()=>({delay:200,body:{...state,export:{state:"running",progress:0.47}}}),
+    ["POST "+api+"export"]:req=>{
+      const {requestId,exportSlot}=JSON.parse(req.body!);
+      return {delay:200,body:{...state,export:{state:"running",progress:0.47,requestId,requestSlot:exportSlot}}};
+    },
   }});
   await app.waitFor("editor"); await app.press("tab-Mix");
   return app;
