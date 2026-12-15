@@ -287,6 +287,7 @@ class Graph:
         self.frames = max(1, round(self.duration * fps))
         self.inputs, self.lines, self.count = [], [], 0
         self.masks, self.draft = [], False
+        self.plain_draft = False
         self.seek_seconds, self.allow_seek = 0, False
         self.grouped_audio = False
 
@@ -366,7 +367,16 @@ class Graph:
         else:
             chain += ","
         clock = f"({tree(clocks,'PTS' if integer_cuts else 'T')})/TB"
-        self.add(chain + f"setpts='{clock}',"
+        # fps=60 above has already projected actual input PTS onto 60 Hz,
+        # including for VFR. On a 30 Hz-aligned 1x edit, each odd tick is
+        # exactly halfway between output ticks. AVTB can round it just below
+        # the tie, alternating between one and three ticks of motion.
+        # Restore the lattice *after* the unchanged cut and clock decisions.
+        restore_grid = (self.plain_draft and not seek and label == "screen" and integer_cuts and
+                        all(c.rate == 1 and t == round(t * 30) / 30
+                            for c in self.cuts for t in (c.start, c.end)))
+        grid = "settb=1/60," if restore_grid else ""
+        self.add(chain + f"setpts='{clock}',{grid}"
                  f"fps={self.fps}:start_time=0:eof_action=pass,tpad=stop_mode=clone:stop={self.frames},"
                  f"trim=end_frame={self.frames},settb=1/{self.fps},setpts=N,setsar=1[{label}]")
 
@@ -791,6 +801,13 @@ def render(args):
             graph.allow_seek = allow_seek and getattr(args, "preview_job", False)
             graph.draft = not gif and getattr(args, "quality", None) == "draft"
             graph.masks = visuals.parse_masks(spans(p.get("masks", []), duration))
+            graph.plain_draft = (
+                graph.allow_seek and graph.draft and fps == 30 and args.codec == "h264" and
+                not graph.masks and not zooms and not subtitles and style.get("effect", "none") == "none" and
+                omitted_camera is None and set(assets) == {"screen"} and
+                assets["screen"].suffix.lower() in {".mp4", ".mov"} and source.get("codec_name") == "h264" and
+                source.get("start_pts") == 0 and source.get("start_time") == "0.000000" and
+                mask_source_upright(source))
             audio = graph.compose(assets, streams, style, zooms, subtitles, w, h, gif)
             dest = Path(tmp)/("output" + suffix)
             try:
