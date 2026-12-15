@@ -607,3 +607,16 @@ writes; do not queue keys or restore focus programmatically. Test the next
 key after save, Tab away, held or cancelled pointer surviving a lock, save
 failure without retry, and no cross-channel edit. The native host controls
 and the bridge, renderer, and mask paths are unchanged.
+
+## Stage a bounded SRT selection in Web (0.5.80)
+
+The Web Text panel may request one manually selected .srt through the
+pinned NSH picker. The explicit 256 KiB limit applies before reading any
+file bytes and is below the existing subtitle and JSON limits, including
+sixfold worst-case JSON escaping. Reject too-large, wrong-extension,
+unreadable or malformed UTF-8 selections; do not use or report any file
+path or selected contents. The draft is still local until Import from
+text and, when applicable, Replace. Keep Paste SRT available and do not
+overwrite nonempty text or an unapplied cue. Discard a reply when its local
+editor, tab, project or draft has changed. Native continues with Paste SRT;
+no change to the bridge, renderer, masks or import parser.

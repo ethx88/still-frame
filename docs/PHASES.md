@@ -486,3 +486,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH Web/Linux và bridge thật ở 1000 × 660. Chỉnh nhiều nấc, chọn Frame khi đang lưu, thử bấm xen, kéo qua lần khóa và thử lỗi lưu. Không ghi nhầm kênh, gửi lại lệnh cũ hay đổi tệp nguồn; thao tác mới sau khi mở khóa vẫn dùng được. Các công tắc, khóa khi dựng/xuất, thời gian tự lưu và đường native giữ nguyên.
 
 **Tiếp theo:** Kiểm thứ tự tiêu điểm và lời đọc trạng thái trên macOS/VoiceOver khi có môi trường; chưa xác định đây là điều khiển người dùng từng báo.
+
+**15/12 · Phase 4, 0.5.80 preview:** Thêm Choose SRT trong tab Text trên Web. Chọn một tệp .srt UTF‑8 tối đa 256 KiB để xem và sửa trước. Việc chọn tệp không ghi dự án; vẫn phải bấm Import from text, rồi xác nhận Replace nếu đã có phụ đề. Giữ Paste SRT, không ghi đè chữ đang soạn và bỏ kết quả đến muộn nếu đã đổi tab, dự án hay nội dung.
+
+**Đã kiểm:** NSH 0.9.0 Web/Linux với bridge thật, hai câu có tiếng Việt/emoji và BOM/CRLF. Hủy, đổi dự án, UTF‑8 sai, tệp quá giới hạn và hủy Replace không nhập gì. Chỉ một lần nhập sau Replace, giữ đúng thời gian nguồn 0,20–0,80 và 3,10–4,35 giây, không tự lưu/dựng/xuất và không đổi tệp nguồn.
+
+**Tiếp theo:** Luồng native giữ Paste SRT. Hộp thoại tệp và trợ năng trên macOS chưa xác minh; chưa mở luồng chọn tệp native hoặc âm thanh.

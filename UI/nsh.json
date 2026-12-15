@@ -2,8 +2,8 @@
   "name": "Stillframe",
   "id": "com.stillframe.studio",
   "entry": "main.tsx",
-  "version": "0.5.79",
-  "build": 51,
+  "version": "0.5.80",
+  "build": 52,
   "nsh": ">=0.9.0, <0.10.0",
   "appearance": "dark",
   "application": {
@@ -32,6 +32,7 @@
     "application": true,
     "audio": true,
     "clipboard": true,
+    "picker": true,
     "windows": {
       "kinds": [
         "normal"

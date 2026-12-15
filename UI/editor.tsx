@@ -1,7 +1,8 @@
-import { batch, cleanup, computed, effect, Scroll, signal, Text, untracked, Video, View, type VideoRef, type ViewRef } from "nsh";
+import { batch, cleanup, computed, effect, Picker, platform, Scroll, signal, Text, untracked, Video, View, type VideoRef, type ViewRef } from "nsh";
 import { AlertDialog, Slider, Input } from "nsh/base";
 import { buildCaptionPreview } from "./caption-preview.mjs";
 import { buildRangeSelection, canSplitAt, keepsMediaOutside } from "./range-selection.mjs";
+import { decodeSelectedSrt, SRT_PICK_OPTIONS, SrtFileError } from "./srt-picker";
 import {
   buildPlaybackIndex, createHistory, cut, DEFAULT_STYLE, outputDuration, outputToSource,
   PLAYBACK_INDEX_MIN_SEGMENTS, setSpeed, sourceToOutput,
@@ -646,6 +647,46 @@ export function Editor(props: any) {
     }
   }
 
+  // Only stage text on Web. Picking never writes captions or a project.
+  const webSrtPicker=platform.name==="web" && typeof Picker.pickFiles==="function";
+  const pickingSrt=signal<{ stale:boolean }>();
+  const pickerMessage=signal("");
+  effect(()=>{
+    const ticket=pickingSrt();
+    if(!ticket) return;
+    tab(); srt(); editingSrt(); project(); busy(); importing(); historyPrompt();
+    return ()=>{ticket.stale=true;};
+  });
+  cleanup(()=>pickingSrt.set(undefined));
+  function canPickSrt() {
+    return webSrtPicker && !!props.importSRT && !busy() && !pickingSrt() &&
+      !srt().length && !importing() && !historyPrompt() && tab()==="Text";
+  }
+  async function pickSrt() {
+    if(!canPickSrt()) return;
+    const ticket={stale:false}, origin=project();
+    const current=()=>pickingSrt()===ticket && !ticket.stale && project()===origin &&
+      tab()==="Text" && !srt().length && !busy() && !importing() && !historyPrompt();
+    pickingSrt.set(ticket);
+    pickerMessage.set("");
+    try {
+      const files=await Picker.pickFiles(SRT_PICK_OPTIONS);
+      if(!current()) return;
+      const content=await decodeSelectedSrt(files);
+      if(content===null || !current()) return;
+      batch(()=>{
+        pickingSrt.set(undefined);
+        srt.set(content);
+        editingSrt.set(true);
+        pickerMessage.set("File loaded. Review it before importing.");
+      });
+    } catch(error) {
+      if(current()) pickerMessage.set(error instanceof SrtFileError ? error.message : "Could not open the SRT file. You can still paste SRT.");
+    } finally {
+      if(pickingSrt()===ticket) pickingSrt.set(undefined);
+    }
+  }
+
   function saveCaption() {
     const text = captionInput().trim();
     if (!text || !hasSelectedMedia() || busy()) return;
@@ -1248,10 +1289,26 @@ export function Editor(props: any) {
                   <Action id="export-srt" label="Export SRT" grow disabled={!props.exportSRT || !captions().length || busy()}
                     run={() => props.exportSRT()} />
                 </View>
+                <If when={webSrtPicker && !!props.importSRT}>
+                  <View style={row}>
+                    <Action id="choose-srt" label="Choose SRT" grow disabled={!canPickSrt()} run={()=>{void pickSrt();}} />
+                    <Hint text="One .srt · 256 KiB max" />
+                  </View>
+                  <If when={!!pickerMessage()}>
+                    <Text testID="srt-picker-message" accessibilityLiveRegion="polite"
+                      style={{color:C.label,fontSize:12}}>{pickerMessage()}</Text>
+                  </If>
+                  <If when={!!srt().length}>
+                    <Hint text="Clear the SRT text before choosing another file." />
+                  </If>
+                </If>
                 <If when={editingSrt()}>
                   <Input testID="srt-input" style={{ ...field, fontFamily: "monospace", fontSize: 11, height: 90 }}
                     accessibilityLabel="SRT contents" placeholder="Paste SRT in source time" multiline autoCorrect={false}
-                    value={srt()} onChange={({ value }) => srt.set(value)} />
+                    value={srt()} onChange={({ value }) => {
+                      srt.set(value);
+                      if(webSrtPicker) pickerMessage.set("");
+                    }} />
                   <Action id="import-srt" label="Import from text" disabled={!srt().trim() || busy() || !!importing()}
                     run={importCaptions} />
                 </If>
