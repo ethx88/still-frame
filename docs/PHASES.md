@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 15/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.77 preview.**
+**Cập nhật: 15/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.81 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -492,3 +492,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH 0.9.0 Web/Linux với bridge thật, hai câu có tiếng Việt/emoji và BOM/CRLF. Hủy, đổi dự án, UTF‑8 sai, tệp quá giới hạn và hủy Replace không nhập gì. Chỉ một lần nhập sau Replace, giữ đúng thời gian nguồn 0,20–0,80 và 3,10–4,35 giây, không tự lưu/dựng/xuất và không đổi tệp nguồn.
 
 **Tiếp theo:** Luồng native giữ Paste SRT. Hộp thoại tệp và trợ năng trên macOS chưa xác minh; chưa mở luồng chọn tệp native hoặc âm thanh.
+
+**15/12 · Phase 4, 0.5.81 preview:** Nếu không lưu được video đã dựng vào tên đích, báo kiểm tra thư mục dự án hoặc quyền ghi. Không đưa tên thư mục riêng hay đường dẫn tạm vào thông báo. Giữ riêng lỗi hết dung lượng và phân biệt dựng thử với xuất; không tự dựng lại, không thay dữ liệu đã lưu.
+
+**Đã kiểm:** Gói Linux/NSH Web với bridge và FFmpeg thật. Thư mục chắn đúng tên MP4 mới làm lượt xuất thất bại, không trả đường dẫn thành công. Draft đang mở và MP4 xuất trước đó giữ nguyên, nút mở khóa. Gỡ vật cản và bấm lại đúng một lần: MP4 2,50 giây, 75 hình ở 30 fps, tiếng tới mẫu 120.000, trùng từng byte với bản trước. Dự án và nguồn giữ nguyên, tệp tạm được dọn. Kiểm thêm lỗi hết dung lượng và nhãn Draft/Export.
+
+**Tiếp theo:** Kiểm lỗi ghi trên thư mục dự án macOS khi có môi trường native. Chưa xác minh AppKit, hộp báo lỗi và thiết bị thật.

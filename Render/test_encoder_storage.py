@@ -181,6 +181,49 @@ class Storage(unittest.TestCase):
                 self.assertGreater(encode.call_args.args[0].seek_seconds, 0)
                 self.assertEqual(self.output.read_bytes(), b"previous output")
 
+    def test_genuine_publication_blocker_is_path_free_and_never_retries(self):
+        blocked = self.root/"output-name-is-a-directory.mp4"
+        blocked.mkdir()
+        for preview, action, attempt in ((False, "Export", "sequential"), (True, "Preview", "seek")):
+            with self.subTest(action=action):
+                (self.root/"attempts").write_text("")
+                command = self.command(preview)
+                command[command.index("--output")+1] = str(blocked)
+                result = sp.run(command, env=self.environment("ok"), capture_output=True,
+                                text=True, timeout=30)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stderr.strip(),
+                    action + " failed: A folder or file blocks the output. Check the project folder and try again.")
+                self.assertNotIn('"output"', result.stdout)
+                self.assertEqual((self.root/"attempts").read_text().splitlines(), [attempt])
+                self.assertTrue(blocked.is_dir())
+                self.assertFalse(list(blocked.iterdir()))
+                self.assertEqual(self.output.read_bytes(), b"previous output")
+                self.assertFalse(list(self.root.glob(".stillframe-*")))
+
+    def test_publish_os_errors_keep_storage_class_and_hide_paths(self):
+        expected = {
+            errno.EACCES: "Cannot write the output. Check the project folder permissions and try again.",
+            errno.EROFS: "Cannot write the output. Check the project folder permissions and try again.",
+            errno.EIO: "Cannot save the finished media. Check the project folder and try again.",
+        }
+        with tempfile.TemporaryDirectory(dir=self.root) as folder:
+            file = Path(folder)/"staged.mp4"
+            file.write_bytes(b"staged")
+            for code, message in expected.items():
+                error = OSError(code, "publication failed", "private staging path")
+                with self.subTest(code=code), patch.object(render.os, "replace", side_effect=error):
+                    with self.assertRaises(ValueError) as raised:
+                        render.publish_output(file, self.output)
+                    self.assertEqual(str(raised.exception), message)
+                    self.assertEqual(self.output.read_bytes(), b"previous output")
+            for code in (errno.ENOSPC, errno.EDQUOT):
+                error = OSError(code, "file system is full", "private staging path")
+                with patch.object(render.os, "replace", side_effect=error):
+                    with self.assertRaises(OSError) as raised:
+                        render.publish_output(file, self.output)
+                    self.assertIs(raised.exception, error)
+
     def test_unrelated_seek_failure_recovers_even_on_exit_228(self):
         self.assertEqual(self.invoke("recover", True), ["seek", "sequential"])
         self.assertEqual(self.output.read_bytes()[4:8], b"ftyp")

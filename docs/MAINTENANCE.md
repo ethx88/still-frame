@@ -620,3 +620,14 @@ text and, when applicable, Replace. Keep Paste SRT available and do not
 overwrite nonempty text or an unapplied cue. Discard a reply when its local
 editor, tab, project or draft has changed. Native continues with Paste SRT;
 no change to the bridge, renderer, masks or import parser.
+
+## Safe final output errors (0.5.81)
+
+Only handle filesystem failures when setting private permissions on the
+validated staged media or renaming it into place. Do not include either
+absolute path in user-facing errors. Distinguish a conflicting file/folder
+from denied writes, and preserve the existing disk-full and quota result.
+The operation-specific Preview/Export prefix still applies to other failures.
+Do not retry a publish failure or remove an external blocker, older output,
+or working Draft. Keep the renderer/validation/rename sequence and the export
+receipt lifecycle. Test with a genuinely blocked destination and a manual retry.
