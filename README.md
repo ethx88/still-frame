@@ -1,7 +1,7 @@
-# Stillframe 0.5.81 source preview for macOS
+# Stillframe 0.5.82 source preview for macOS
 
 
-In 0.5.81, failures when publishing completed video give a safe, actionable message without exposing local project or temporary paths. Existing outputs and manual retry stay unchanged.
+In 0.5.82, Projects warns before discarding typed or selected SRT text that has not been imported. Stay keeps the draft; leaving never imports it or changes saved captions.
 
 A local-first screen recorder and video editor built with [Native Shell 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0) and Apple's ScreenCaptureKit. It is an independent project inspired by Screen Studio's workflow, not a copy of its code or branding.
 

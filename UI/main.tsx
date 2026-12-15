@@ -90,7 +90,7 @@ function App() {
   const projects=signal<ProjectItem[]>([]), project=signal<any>(null), id=signal("");
   const pending=signal(""), message=signal(""), failure=signal(""), offline=signal(false);
   const file=signal(""), dirty=signal(false), contentDirty=signal(false), previewURL=signal(""), sourceURL=signal("");
-  const captionNotice=signal("");
+  const captionNotice=signal(""), srtDraft=signal<object|undefined>();
   const mixKeySave=signal<MixKeyLevel|undefined>();
   const startingPreview=signal(false);
   const delay=signal(0), elapsed=signal(0), summary=signal(""), hotkey=signal(false);
@@ -321,19 +321,24 @@ function App() {
     visibleCount.set(PROJECT_BATCH); query.set(value);
     if(page()==="library") projectList?.scrollTo({y:0,animated:false});
   }
-  // Check at the last possible moment: caption text can change while
-  // saving other edits or waiting for the project list. Never apply it here.
-  async function canLeave(from:Page,projectId:string) {
+  // Read local drafts after outstanding work. The caller rechecks at the
+  // navigation itself so an old dialog cannot discard newer SRT text.
+  async function confirmLeave(from:Page,projectId:string,protectSrt=false) {
     const current=()=>mounted && page()===from && id()===projectId;
-    if(!current()) return false;
-    if(from!=="edit" || !captionNotice()) return true;
+    if(!current()) return;
+    if(from!=="edit") return current;
+    const cue=captionNotice(), draft=protectSrt ? srtDraft() : undefined;
+    const unchanged=()=>current() && (!protectSrt || (srtDraft()===draft && captionNotice()===cue));
+    if(!cue && !draft) return unchanged;
     const answer=await AlertDialog.show({
-      title:"Discard unapplied caption changes?",
-      description:"Stay to finish editing in Text. Continuing leaves saved captions unchanged.",
+      title:cue ? "Discard unapplied caption changes?" : "Discard unimported SRT text?",
+      description:cue ? "Stay to finish editing in Text. Continuing leaves saved captions unchanged." +
+        (draft ? " It also discards the unimported SRT text." : "") :
+        "Stay to review and import the SRT in Text. Continuing discards this text and leaves saved captions unchanged.",
       closeOnEscape:true, closeOnBackdropPress:true,
       actions:[{id:"stay",label:"Stay",role:"cancel"},{id:"discard",label:"Discard and continue",role:"destructive"}]
     });
-    return answer.action==="discard" && current();
+    if(answer.action==="discard") return unchanged;
   }
   function library() {
     if(busy()) return;
@@ -341,7 +346,8 @@ function App() {
     void work("Loading projects",async()=>{
       await persist();
       const list=await request("projects");
-      if(!await canLeave(from,projectId)) return;
+      const leave=await confirmLeave(from,projectId,true);
+      if(!leave?.()) return;
       searchProjects(page()==="library" ? query() : "");
       projects.set(list.projects || []); page.set("library");
     });
@@ -358,7 +364,8 @@ function App() {
     const from=page(), projectId=id();
     void work("Preparing recorder",async()=>{
       await persist();
-      if(!await canLeave(from,projectId)) return;
+      const leave=await confirmLeave(from,projectId);
+      if(!leave?.()) return;
       // Recorder pins its first source on mount. Never seed it from the last session.
       sources.set(null); page.set("record");
     });
@@ -571,6 +578,10 @@ function App() {
       const status=message() || (dirty() ? "Unsaved changes" : "");
       return captionNotice()+(status ? "   "+status : "");
     }
+    if(page()==="edit" && srtDraft()) {
+      const status=(message()==="Captions imported." ? "" : message()) || (dirty() ? "Unsaved changes" : "");
+      return "SRT not imported. Use Text → Import from text."+(status ? "   "+status : "");
+    }
     if(message()) return message();
     if(dirty()) return "Unsaved changes";
     if(page()==="edit") return "All changes saved";
@@ -689,7 +700,7 @@ function App() {
         </If>
         <If when={page()==="edit" && !!project()}>
           <Each of={id()?[id()]:[]}>{()=>
-            <Editor project={project} report={report} update={update} busy={busy} mixKeySave={mixKeySave} captionNotice={captionNotice.set}
+            <Editor project={project} report={report} update={update} busy={busy} mixKeySave={mixKeySave} captionNotice={captionNotice.set} srtDraft={srtDraft.set}
               videoURL={sourceURL} previewURL={previewURL} previewMedia={()=>editorAction("preview")}
               previewPending={()=>startingPreview() || state()?.preview?.state==="running"}
               exportMedia={exportMedia} exportUnavailable={offline}

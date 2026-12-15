@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 15/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.81 preview.**
+**Cập nhật: 15/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.82 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -498,3 +498,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** Gói Linux/NSH Web với bridge và FFmpeg thật. Thư mục chắn đúng tên MP4 mới làm lượt xuất thất bại, không trả đường dẫn thành công. Draft đang mở và MP4 xuất trước đó giữ nguyên, nút mở khóa. Gỡ vật cản và bấm lại đúng một lần: MP4 2,50 giây, 75 hình ở 30 fps, tiếng tới mẫu 120.000, trùng từng byte với bản trước. Dự án và nguồn giữ nguyên, tệp tạm được dọn. Kiểm thêm lỗi hết dung lượng và nhãn Draft/Export.
 
 **Tiếp theo:** Kiểm lỗi ghi trên thư mục dự án macOS khi có môi trường native. Chưa xác minh AppKit, hộp báo lỗi và thiết bị thật.
+
+**15/12 · Phase 4, 0.5.82 preview:** Projects và phím tắt mở danh sách hỏi trước khi bỏ văn bản SRT chưa nhập, dù dán tay hay chọn tệp trên Web. Stay hoặc Escape giữ nguyên nội dung và vị trí chỉnh. Nếu nút Discard đã được xác nhận nhưng văn bản đổi trong lúc hộp thoại mở, yêu cầu cũ không rời dự án. Thông báo cue đang sửa vẫn được ưu tiên; xác nhận rời không tự nhập, lưu phụ đề hay dựng video. Xóa hết văn bản, chỉ nhập khoảng trắng hoặc nhập thành công không còn báo nháp cho nội dung đó.
+
+**Đã kiểm:** NSH Web/Linux đóng gói và bridge thật với hai dự án tổng hợp. Giữ văn bản sau Stay/Escape, chỉ bỏ khi xác nhận, mở lại đúng dự án và nguồn. Nhập thủ công một lần sau Replace, đúng thời điểm nguồn; trả lời chậm không xóa bản mới. Không đổi luồng mask, dựng hoặc xuất.
+
+**Tiếp theo:** Kiểm hành vi hộp thoại và tiêu điểm trên macOS/AppKit khi có môi trường. Ngoài điều hướng Projects, cơ chế thoát không đổi.
