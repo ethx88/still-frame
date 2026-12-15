@@ -10,6 +10,7 @@ import unittest
 
 from test_render import CLI, binary, run, ffmpeg
 from render import Graph, edits
+from visuals import apply, validate_style
 
 W, H = 128, 72
 STYLE = dict(padding=0, cornerRadius=0, shadow=False, showCursor=False, showClicks=False)
@@ -24,10 +25,13 @@ def fixture(path, rate="60", irregular=False):
                  "-fps_mode", "passthrough", "-enc_time_base", "1/6000", "-video_track_timescale", "6000",
                  "-bsf:v", "setts=duration=100"]
     frames = bytearray()
+    # Asymmetric, spatially varying chroma including Warm’s clamp points.
+    u = (bytes([19])*16 + bytes([152])*32 + bytes([208])*16) * (H//2)
+    v = (bytes([236])*16 + bytes([104])*32 + bytes([166])*16) * (H//2)
     for n in range(96):
         row = b"".join(bytes([230 if n & (1 << b) else 24])*16 for b in range(8))
-        frames.extend(row * H)
-    subprocess.run([binary("ffmpeg"), "-v", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "gray",
+        frames.extend(row * H + u + v)
+    subprocess.run([binary("ffmpeg"), "-v", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "yuv420p",
                     "-s", f"{W}x{H}", "-framerate", rate, "-i", "-", *extra, "-threads", "1",
                     "-c:v", "libx264", "-bf", "0", "-pix_fmt", "yuv420p", path],
                    input=frames, check=True, timeout=20)
@@ -45,10 +49,11 @@ def decode(path):
     return pts, ids, Fraction(stream["avg_frame_rate"])
 
 
-def render(base, source, spans, fps, preview):
+def render(base, source, spans, fps, preview, effect=None):
     project, output = base/"edits.json", base/"output.mp4"
     segments = [dict(start=a/60, end=b/60, rate=1) for a, b in spans]
-    project.write_text(json.dumps(dict(screen=source.name, duration=1.6, style=STYLE, segments=segments)))
+    style = STYLE if effect is None else dict(STYLE, effect=effect)
+    project.write_text(json.dumps(dict(screen=source.name, duration=1.6, style=style, segments=segments)))
     run(sys.executable, "-B", CLI, "--project", project, "--output", output,
         "--width", W, "--height", H, "--fps", fps,
         *(["--preview-job", "--quality", "draft"] if preview else []))
@@ -87,10 +92,52 @@ class DraftGrid(unittest.TestCase):
                 ticks = [int(t*60 + Fraction(1, 2)) for t in pts]
                 spans = [(6, 18), (30, 60), (66, 96)]
                 want = [ids[bisect_right(ticks, t)-1] for start, end in spans for t in range(start, end)]
-                for fps, preview in ((60, False), (30, True)):
-                    clocks, got, _ = render(base, source, spans, fps, preview)
-                    self.assertEqual(clocks, [Fraction(k, fps) for k in range(len(want)*fps//60)])
-                    self.assertEqual(got, want[::60//fps])
+                for effect in (None, "none", "mono", "warm"):
+                    for fps, preview in ((60, False), (30, True)):
+                        with self.subTest(effect=effect, fps=fps):
+                            clocks, got, _ = render(base, source, spans, fps, preview, effect)
+                            self.assertEqual(clocks, [Fraction(k, fps) for k in range(len(want)*fps//60)])
+                            self.assertEqual(got, want[::60//fps])
+
+    def test_color_grades_preserve_frame_pts_and_apply_existing_lut(self):
+        # Feed the actual graph line a two-frame input with the original VFR
+        # timestamps. Do not rely on the rounded PTS or pixels of a lossy export.
+        stride = W*H
+        y0, y1 = bytes(range(16, 240))*41 + bytes([16])*32, bytes([108])*stride
+        self.assertEqual(len(y0), stride)
+        u = bytes(range(16, 240))*10 + bytes([20])*(stride//4-2240)
+        v = u[::-1]
+        inp = y0+u+v+y1+v+u
+        clips = lambda data, by: bytes(min(240,max(16,x+by)) for x in data)
+        # FFmpeg’s existing default limited-range Y path clips headroom.
+        clips_y = lambda data: bytes(min(235,max(16,x)) for x in data)
+        for effect, expected in (
+            (None, inp), ("none", inp),
+            ("mono", clips_y(y0)+bytes([128])*(stride//2)+y1+bytes([128])*(stride//2)),
+            ("warm", clips_y(y0)+clips(u,-11)+clips(v,7)+y1+clips(v,-11)+clips(u,7)),
+        ):
+            with self.subTest(effect=effect):
+                style = {} if effect is None else {"effect":effect}
+                validate_style(style)
+                graph = Graph(Path("."), 30, edits({}, 1.6)[0])
+                layer = apply(graph, "screen", style, W, H)
+                filters = ["[0:v]settb=1/6000,setpts='if(N,151,17)'[screen]", *graph.lines, f"[{layer}]null[out]"]
+                with tempfile.TemporaryDirectory() as td:
+                    out=Path(td)/"color.nut"
+                    subprocess.run([binary("ffmpeg"), "-v","error","-nostdin",
+                        "-filter_complex_threads","1","-f","rawvideo","-pix_fmt","yuv420p",
+                        "-s",f"{W}x{H}","-i","-","-filter_complex",";".join(filters),
+                        "-map","[out]","-fps_mode","passthrough","-enc_time_base","1/6000",
+                        "-threads","1","-c:v","rawvideo",out], input=inp, check=True, timeout=15)
+                    doc = json.loads(run(binary("ffprobe"), "-v", "error", "-select_streams", "v:0",
+                        "-show_entries", "frame=best_effort_timestamp:stream=time_base", "-of", "json", out))
+                    time_base = Fraction(doc["streams"][0]["time_base"])
+                    frame_pts = [time_base*f["best_effort_timestamp"] for f in doc["frames"]]
+                    self.assertEqual(frame_pts, [Fraction(t,6000) for t in (17,151)])
+                    self.assertEqual(ffmpeg("-i",out,"-pix_fmt","yuv420p","-fps_mode","passthrough",
+                                           "-threads","1","-f","rawvideo","-"), expected)
+        with self.assertRaisesRegex(ValueError, "Unknown screen effect"):
+            validate_style({"effect":"not-a-screen-effect"})
 
 
 if __name__ == "__main__":
