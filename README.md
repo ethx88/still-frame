@@ -1,4 +1,4 @@
-# Stillframe 0.5.79 source preview for macOS
+# Stillframe 0.5.80 source preview for macOS
 
 A local-first screen recorder and video editor built with [Native Shell 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0) and Apple's ScreenCaptureKit. It is an independent project inspired by Screen Studio's workflow, not a copy of its code or branding.
 
@@ -6,7 +6,9 @@ Xem [tiến độ theo từng phase và việc cần làm tiếp](docs/PHASES.md
 
 In 0.5.76, a failed Draft render says “Preview failed” rather than “Export failed”. The reason is still shown, and a failed export still says “Export failed”. No change to timing, saved edits, or retry behavior.
 
-In 0.5.79, the Web audio level sliders keep their keyboard focus during their own autosave. They still block changes until the save finishes. The native path is unchanged.
+In the 0.5.80 Web preview, Text → Choose SRT stages one local UTF-8 file up to 256 KiB for review. It does not import until you choose Import from text and confirm replacement if prompted. Paste SRT also remains available.
+
+Since 0.5.79, the Web audio level sliders keep their keyboard focus during their own autosave. They still block changes until the save finishes. The native path is unchanged.
 
 Since 0.5.78, a failed project save remains visible instead of being silently retried by an older autosave timer. After checking the error, save again explicitly or make a new edit.
 
