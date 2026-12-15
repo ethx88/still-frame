@@ -1,4 +1,4 @@
-import { batch, Clipboard, Scroll, type ScrollRef, type ViewRef, Text, View, cleanup, computed, effect, inputModality, keymap, mount, signal } from "nsh";
+import { batch, Clipboard, Scroll, type ScrollRef, type ViewRef, Text, View, cleanup, computed, effect, inputModality, keymap, mount, platform, signal } from "nsh";
 import { AlertDialog, Input } from "nsh/base";
 import { Application, GlobalShortcut, Window } from "nsh/desktop";
 import { bridgePort, bridgeToken } from "./connection";
@@ -10,7 +10,7 @@ import type { MixKeyLevel } from "./editor-controls";
 type Page = "record"|"library"|"edit"|"live";
 type Phase = "idle"|"starting"|"recording"|"stopping"|"editing"|"error";
 type Job = { state:"idle"|"running"|"done"|"error"; url?:string; path?:string;
-  progress?:number; requestId?:string; requestSlot?:string; available?:boolean; message?:string; index?:number; lostCount?:number; backend?:"vision"|"swift"|"opencv" };
+  progress?:number; rev?:string; requestId?:string; requestSlot?:string; available?:boolean; message?:string; index?:number; lostCount?:number; backend?:"vision"|"swift"|"opencv" };
 type Status = { phase:Phase; projectId?:string; project?:any; error?:string; warning?:string|null; sourceUrl?:string;
   export:Job; exportSlot?:string; preview:Job; waitPreview?:boolean; previewTitleStable?:boolean; transcription?:Job; tracking?:Job };
 type ProjectItem = { id:string; title?:string; updatedAt:string; duration:number };
@@ -124,6 +124,8 @@ function App() {
   let scheduledSave: {projectId:string; edit:unknown; mixLevel?:MixKeyLevel; timer:number}|undefined;
   let began=0, closing=false, quitWhenFinished=false, waitPreviewDisabled=false;
   let startingKind:StartKind|null=null;
+  // One possible previous draft, not a successful refresh or a cached playable URL.
+  let interruptedDraft:{id:string; project:unknown; slot:string; source:string; url:string; rev:string}|undefined;
   let ownExport:{projectId:string;requestId:string;exportSlot:string}|null=null;
   const matchesExport=(s:Status)=>!!ownExport && s?.projectId===ownExport.projectId &&
     !!s.export && s.export.requestId===ownExport.requestId && s.export.requestSlot===ownExport.exportSlot &&
@@ -147,6 +149,8 @@ function App() {
   function adopt(s:Status, forceProject=false) {
     if (!mounted) return;
     const old=state(), launch=startingKind;
+    const interrupted=offline() ? interruptedDraft : undefined;
+    interruptedDraft=undefined;
     if(s.phase!=="starting") startingKind=null;
     state.set(s); offline.set(false);
     if(active(s.phase)) {
@@ -196,6 +200,20 @@ function App() {
         fail(s[name]?.message || "Processing failed.");
       }
     }
+    if(interrupted && page()==="edit" && project()===interrupted.project &&
+       s.phase==="editing" && s.project && s.projectId===interrupted.id && id()===interrupted.id &&
+       s.exportSlot===interrupted.slot && media(s.sourceUrl)===interrupted.source &&
+       s.preview?.state!=="error") {
+      const url=s.preview?.state==="done" ? media(s.preview.url) : "";
+      const rev=s.preview?.rev;
+      // A completed refresh has a new revision and a new URL. Never bring
+      // back the old URL unless the authenticated status identifies both.
+      const same=rev===interrupted.rev;
+      if(url && rev && same===(url===interrupted.url)) {
+        previewURL.set(url);
+        report(same ? "Recorder reconnected. Existing draft available." : "Recorder reconnected. New draft available.");
+      } else report("Recorder reconnected.");
+    }
     if(s.warning && s.warning!==old?.warning) fail("Recording warning: "+s.warning);
     if(quitWhenFinished && !active(s.phase)) {
       quitWhenFinished=false;
@@ -230,6 +248,7 @@ function App() {
   async function work(label:string,job:()=>Promise<void>,keyLevel?:MixKeyLevel) {
     if(pending()) return;
     epoch++;
+    interruptedDraft=undefined;
     batch(()=>{pending.set(label); mixKeySave.set(keyLevel); report("");});
     try { await job(); }
     catch(e) { if(mounted) fail(e); }
@@ -464,9 +483,18 @@ function App() {
         try { adopt(await request(action,args)); }
         catch(e) {
           // A lost reply is not a rejection. Only reuse a confirmed draft.
-          const prior=state()?.preview;
+          const before=state(), prior=before?.preview;
           try { adopt(await request("status")); }
-          catch { previewURL.set(""); offline.set(true); throw e; }
+          catch {
+            const url=previewURL(), source=sourceURL(), slot=before?.exportSlot, rev=prior?.rev;
+            if(platform.name==="web" && id()===target && before?.projectId===target &&
+               before.phase==="editing" && slot && source && media(before.sourceUrl)===source &&
+               url && prior?.state==="done" && media(prior.url)===url && rev) {
+              interruptedDraft={id:target,project:project(),slot,source,url,rev};
+            }
+            batch(()=>{ offline.set(true); previewURL.set(""); });
+            throw e;
+          }
           const job=state()?.preview;
           if (job?.state==="running" || (job?.state==="done" && job.url!==prior?.url) ||
               (job?.state==="error" && prior?.state!=="error")) return;
