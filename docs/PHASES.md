@@ -480,3 +480,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH Web/Linux và bridge với hai dự án tổng hợp. Lỗi lưu nhanh và chậm đều giữ dự án đang mở và báo lỗi, không tự gửi lại. Kiểm lưu thành công gần hạn hẹn giờ, lưu lại chủ động, chỉnh tiếp rồi tự lưu và mở lại hai dự án; lịch sử Undo không lẫn, khung hình Source và nội dung đã lưu đúng, nguồn không đổi. Không đổi dựng, xuất, phụ đề hay mask.
 
 **Tiếp theo:** Kiểm vòng đời lưu với ứng dụng macOS thật khi có môi trường; chưa xác minh AppKit hay thiết bị.
+
+**15/12 · Phase 4, 0.5.79 preview:** Trên Web, thanh System audio và Microphone không mất tiêu điểm khi tự lưu thay đổi do chính thanh đó nhận từ bàn phím. Chờ lưu xong rồi có thể nhấn mũi tên tiếp. Khi đang lưu, thanh báo trạng thái chờ, không nhận thêm lệnh chỉnh và app không tự giành lại tiêu điểm.
+
+**Đã kiểm:** NSH Web/Linux và bridge thật ở 1000 × 660. Chỉnh nhiều nấc, chọn Frame khi đang lưu, thử bấm xen, kéo qua lần khóa và thử lỗi lưu. Không ghi nhầm kênh, gửi lại lệnh cũ hay đổi tệp nguồn; thao tác mới sau khi mở khóa vẫn dùng được. Các công tắc, khóa khi dựng/xuất, thời gian tự lưu và đường native giữ nguyên.
+
+**Tiếp theo:** Kiểm thứ tự tiêu điểm và lời đọc trạng thái trên macOS/VoiceOver khi có môi trường; chưa xác định đây là điều khiển người dùng từng báo.
