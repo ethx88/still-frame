@@ -41,6 +41,7 @@ export function Editor(props: any) {
   const job = (): TrackingStatus | undefined => props.tracking?.();
   const tracking = () => job()?.state === "running";
   const busy = () => !!props.busy?.() || tracking();
+  const exportDisabled = () => busy() || staged() || !!props.exportUnavailable?.();
   const style = computed(() => ({ ...DEFAULT_STYLE, ...project().style }));
   const segments = computed(() => project().segments);
   const playback = computed(() => {
@@ -1273,8 +1274,8 @@ export function Editor(props: any) {
           </View>
         </If>
         <View style={{ ...row, padding: 14 }}>
-          <Action id="export-mp4" tone="primary" label="Export MP4" grow disabled={busy() || staged()} run={() => exportVideo("mp4")} />
-          <Action id="export-gif" label="GIF" disabled={busy() || staged()} run={() => exportVideo("gif")} />
+          <Action id="export-mp4" tone="primary" label="Export MP4" grow disabled={exportDisabled()} run={() => exportVideo("mp4")} />
+          <Action id="export-gif" label="GIF" disabled={exportDisabled()} run={() => exportVideo("gif")} />
         </View>
       </View>
     </View>

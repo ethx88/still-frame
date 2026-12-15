@@ -306,16 +306,24 @@ for (const receipt of [false,true]) {
   test("Time warning: preserve "+(receipt?"an export receipt":"a delayed preview error"),async()=>{
     const message="Cannot build the edited preview. Check that there is enough space to save the temporary movie before retrying.";
     let first=true;
+    const slot="2".repeat(32);
+    let receiptParts:{requestId:string;requestSlot:string}|undefined;
+    const s={phase:"editing",projectId:"sample",project:{screen:"screen.mov",duration:5,
+      segments:decimalCuts,style:{},captions:[],zooms:[]},sourceUrl:origin+"/media/source/sample.mov",exportSlot:slot};
     const app=await open("./main.tsx",{platform:"linux",width:1000,height:660,clock:{},network:{
       [api+"status"]:()=>{
         const busy=first; first=false;
-        return {body:{phase:"editing",projectId:"sample",project:{screen:"screen.mov",duration:5,
-          segments:decimalCuts,style:{},captions:[],zooms:[]},sourceUrl:origin+"/media/source/sample.mov",
-          preview:receipt?{state:"idle"}:busy?{state:"running"}:{state:"error",message},
-          export:!receipt?{state:"idle"}:busy?{state:"running"}:{state:"done",path:"Demo.mp4"}}};
+        return {body:{...s,preview:receipt?{state:"idle"}:busy?{state:"running"}:{state:"error",message},
+          export:receiptParts?{...receiptParts,state:"done",path:"Demo.mp4"}:{state:"idle"}}};
+      },
+      ["POST "+api+"export"]:req=>{
+        const {requestId,exportSlot}=JSON.parse(req.body!);
+        receiptParts={requestId,requestSlot:exportSlot};
+        return {body:{...s,preview:{state:"idle"},export:{...receiptParts,state:"running"}}};
       }
     }});
     await app.waitFor("editor");
+    if(receipt) await app.press("export-mp4");
     await jump(app,9);
     const action=receipt?"Copy path":"Details";
     await app.waitFor(action);

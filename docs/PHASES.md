@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 15/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.76 preview.**
+**Cập nhật: 15/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.77 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -468,3 +468,9 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Đã kiểm:** NSH Web/Linux 1000 × 660, dữ liệu tổng hợp, bridge và FFmpeg thật. Sau khi đổi tốc trong vùng 1,60–2,40 giây, dời tệp mic để cả hai thao tác báo đúng nhãn. Source vẫn ở 2,00 giây, vùng chọn không đổi, Draft cũ không mở lại được và Undo/Redo lưu đúng. Khôi phục tệp rồi bấm dựng lại: MP4 xem trước dài 6,00 giây, 180 hình ở 30 fps, cùng mốc kết thúc hình và tiếng. Kiểm cả lỗi FFmpeg, lỗi không có chẩn đoán, hết dung lượng và hủy.
 
 **Tiếp theo:** Giữ kiểm thử Draft và MP4/GIF tách biệt khi thay thông báo; kiểm phát và quyền ghi âm trên macOS thật khi có môi trường. Các ca trên không xác minh AppKit, ScreenCaptureKit hay thiết bị.
+
+**15/12 · Phase 4, 0.5.77 preview:** Khi cầu nối đã nhận lệnh xuất nhưng phản hồi bị ngắt, giao diện kiểm lại đúng lệnh và hiện đúng tiến độ hoặc đường dẫn tệp. Không tự gửi lệnh xuất lần hai. Nếu không xác nhận được, báo kiểm tra thư mục dự án trước khi thử lại. Lượt đã dùng không khởi chạy thêm dù lệnh cũ đến muộn. Không đổi cách dựng, mask hay thiết lập xuất.
+
+**Đã kiểm:** Linux, dữ liệu tổng hợp. NSH Web dùng bridge và FFmpeg thật: ngắt phản hồi nhận lệnh vẫn nhận đúng Copy path; đối chứng chỉ một POST, một MP4 dài 4,80 giây, 144 hình 30 fps và 230.400 mẫu tiếng khai báo, từng byte như 0.5.76. Tệp nguồn, dự án, Draft và vị trí phát giữ nguyên. Kiểm thêm nối lại sau mất trạng thái; nếu lệnh không tới bridge, không nhận nhầm tệp trước và không tự xuất. Kiểm lỗi hết dung lượng trước khi chạy bộ dựng và lệnh đến muộn sau lần bấm lại.
+
+**Tiếp theo:** Giữ bài kiểm mất phản hồi và kiểm nối lại ứng dụng native với cùng vòng đời trên macOS thật khi có môi trường. Chưa xác minh AppKit, ScreenCaptureKit, quyền thiết bị hay kết nối native.

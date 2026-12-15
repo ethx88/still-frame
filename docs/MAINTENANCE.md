@@ -566,3 +566,21 @@ output, report the matching generic label without adding a retry. Recheck
 missing mic, failed refresh, manual retry, preserved Source clock/range and
 retired draft files in a disposable project; do not touch mask or export
 settings.
+
+## Export receipts and late local replies (0.5.77)
+
+The paired UI and bridge match export status by project, request ID and
+single-use slot. The slot is scoped to a bridge session, rotated on accepting
+an export, changing the project or saving new project contents. An accepted
+correlated job is visible before the first snapshot write, even if disk setup
+then fails. The slot and request ID are not credentials; existing loopback and
+session authentication still apply. Legacy local callers may omit all three
+fields together; they keep their prior setup-failure status behavior.
+
+If the POST outcome is ambiguous, check status, never replay the POST
+automatically, and use the existing offline poll on connection loss. Never
+show “Saved” or “Copy path” from a different job. If status is unconfirmed,
+ask the user to check project outputs before retrying. The slot also rejects
+late original submissions racing a deliberate retry against the same slot.
+Keep the tests for project switch, save, stale ID/slot, finished-before-check,
+lost status, disk-full setup, and byte-identical video after recovery.

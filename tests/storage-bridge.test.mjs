@@ -89,7 +89,20 @@ test('disk full during project save or export setup leaves retryable state',{tim
     assert.deepEqual((await readdir(projectDir)).sort(),[...before.keys()].sort());
     for (const [name,contents] of before) assert.deepEqual(await readFile(join(projectDir,name)),contents,name);
   }
+  await writeFile(flag,'.render-:ENOSPC');
+  const exportSlot=(await call('status')).body.exportSlot, requestId='9'.repeat(32);
+  const request={...exportArgs,projectId:opened.projectId,exportSlot,requestId};
+  const rejected=await call('export',request);
+  assert.deepEqual(rejected,aborts[1]);
+  const failed=(await call('status')).body;
+  assert.notEqual(failed.exportSlot,exportSlot);
+  assert.deepEqual(failed.export,{state:'error',requestId,requestSlot:exportSlot,message:rejected.body.error});
+  assert.deepEqual(failed.project,established.project);
+  assert.deepEqual(failed.preview,established.preview);
+  assert.deepEqual((await readdir(projectDir)).sort(),[...before.keys()].sort());
+  for (const [name,contents] of before) assert.deepEqual(await readFile(join(projectDir,name)),contents,name);
   await rm(flag);
+  assert.equal((await call('export',request)).status,409,'the failed slot is still retired');
   const retried=await call('project',edit);
   assert.equal(retried.status,200);
   assert.equal(retried.body.project.style.background,'#123456');

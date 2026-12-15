@@ -7,13 +7,16 @@ const camera={"camera-visible":true,mirror:true,"camera-avoid":false};
 async function demo(saveFails=false,style={}) {
   const project={title:"Demo",screen:"screen.mov",camera:"camera.mov",events:"events.json",duration:5,
     segments:[{start:0,end:5,rate:1}],captions:[],zooms:[],style};
-  const state={phase:"editing",projectId:"demo",project,preview:{state:"idle"},export:{state:"idle"}};
+  const state={phase:"editing",projectId:"demo",project,exportSlot:"1".repeat(32),preview:{state:"idle"},export:{state:"idle"}};
   const app=await open("./main.tsx",{platform:"linux",width:1000,height:660,clock:{},network:{
     [api+"status"]:()=>({body:state}),
     ["POST "+api+"project"]:req=>saveFails ? {delay:800,status:507,body:{error:"Save failed."}} :
       {delay:800,body:{...state,project:JSON.parse(req.body!).project}},
     ["POST "+api+"preview"]:{delay:250,body:{...state,preview:{state:"running",progress:0.47}}},
-    ["POST "+api+"export"]:{delay:250,body:{...state,export:{state:"running",progress:0.47}}},
+    ["POST "+api+"export"]:req=>{
+      const {requestId,exportSlot}=JSON.parse(req.body!);
+      return {delay:250,body:{...state,export:{state:"running",progress:0.47,requestId,requestSlot:exportSlot}}};
+    },
   }});
   await app.waitFor("editor");
   return app;
