@@ -1,4 +1,6 @@
-# Stillframe 0.5.88 source preview for macOS
+# Stillframe 0.5.89 source preview for macOS
+
+When a draft refresh reply is lost and you edit while disconnected, a pre-edit draft no longer reappears as current. Your edits stay in the editor. Save and render again when ready.
 
 On eligible screen-only projects with aligned 1× cuts, **Natural**, **Mono** and **Warm** 30 fps drafts all sample the same source frames as the corresponding even ticks of the 60 fps edit. The color grades are unchanged. This fixes uneven motion from timestamp rounding without changing exports, capture or masks. See [the exact scope](docs/MAINTENANCE.md#draft-sampling-after-aligned-cuts-0587).
 
