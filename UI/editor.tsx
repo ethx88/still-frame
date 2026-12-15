@@ -78,6 +78,10 @@ export function Editor(props: any) {
   const forSelection = () => job()?.index == null || job()?.index === selectedMask();
   const failed = () => job()?.state === "error" && forSelection();
   const gaps = computed(() => trackingWarnings(project(), true));
+  type Gap = ReturnType<typeof gaps>[number];
+  // A mask ordinal belongs only to this mask list and cut partition.
+  let reviewedGap: { item: Gap; masks: Project["masks"]; segments: Project["segments"] } | undefined;
+  const forgetGap = () => { reviewedGap = undefined; };
   const maskGaps = computed(() => gaps().filter(g => g.index === selectedMask()));
   const nTracks = computed(() => masks().filter(m => !!m.tracking).length);
   // NSH evaluates activeMasks immediately when reopening a project with masks.
@@ -117,6 +121,7 @@ export function Editor(props: any) {
   const canReloadVideo = () => webMedia && !!src() && !props.exportUnavailable?.() && !busy();
   function retryVideo() {
     if(!mediaError() || !canReloadVideo()) return;
+    forgetGap();
     clearScrub();
     batch(()=>{
       paused.set(true);
@@ -200,6 +205,8 @@ export function Editor(props: any) {
   // to the same undo history as direct edits.
   effect(() => {
     const current = project();
+    if (reviewedGap && (current.masks !== reviewedGap.masks || current.segments !== reviewedGap.segments))
+      forgetGap();
     clearScrub();
     arrowRun = undefined;
     if (current !== history.current) history.commit(current);
@@ -234,6 +241,7 @@ export function Editor(props: any) {
   });
 
   function seek(sourceSeconds: number, scrubPhase?: "move" | "release") {
+    forgetGap();
     arrowRun = undefined;
     const sent = scrubSent;
     clearScrub();
@@ -292,6 +300,7 @@ export function Editor(props: any) {
   // A skipped move must always get its precise seek at release.
   let lastSeek = -Infinity;
   function scrub(t: number) {
+    forgetGap();
     arrowRun = undefined;
     // A gap has no draft time. Keep the last playable position until the
     // thumb leaves the gap; only releasing there should switch to Source.
@@ -362,6 +371,7 @@ export function Editor(props: any) {
   }
 
   function mode(toDraft: boolean) {
+    forgetGap();
     clearScrub();
     arrowRun = undefined;
     if (awaitingRender) chosePlayerDuringRender = true;
@@ -406,6 +416,7 @@ export function Editor(props: any) {
   );
 
   function renderDraft() {
+    forgetGap();
     if (queued) clearScrub();
     paused.set(true);
     refreshingDraft = rendered();
@@ -418,6 +429,7 @@ export function Editor(props: any) {
     clearScrub();
     arrowRun = undefined;
     if (!src() || (webMedia && (mediaError() || restartingVideo()))) return;
+    forgetGap();
     if (paused()) {
       const at = rendered() ? position() ?? 0 : playhead();
       if (at >= (rendered() ? duration() : length) - 0.01) {
@@ -639,8 +651,18 @@ export function Editor(props: any) {
   function reviewGap(onlySelected: boolean) {
     const list = onlySelected ? maskGaps() : gaps();
     if (!list.length) return;
-    const item = list.find(g => g.start > playhead()) ?? list[0];
+    const { masks, segments } = project();
+    const cursor = reviewedGap;
+    const previous = !onlySelected && cursor && cursor.masks === masks && cursor.segments === segments
+      ? cursor.item : undefined;
+    // A long warning's midpoint can pass a shorter warning's start.
+    // Consecutive global Review actions follow identity, not that midpoint.
+    const i = previous ? list.findIndex(g => g.index === previous.index &&
+      g.start === previous.start && g.end === previous.end && g.kind === previous.kind) : -1;
+    const item = i >= 0 ? list[(i + 1) % list.length] : list.find(g => g.start > playhead()) ?? list[0];
     selectMask(item.index, (item.start + item.end) / 2);
+    // mode/seek cleared the previous intent. Per-mask Inspect never rearms it.
+    if (!onlySelected) reviewedGap = { item, masks, segments };
   }
 
   function saveMask(box: Area | null) {
@@ -1012,7 +1034,7 @@ export function Editor(props: any) {
         <View style={{ ...row, paddingHorizontal: 12, height: 49, gap: 3 }}>
           <Each of={tabs}>{(name) => (
             <Action id={"tab-" + name()} label={name()} selected={tab() === name()} grow tone="quiet" small
-              run={() => { tab.set(name()); if (name() === "Mask") mode(false); }} />
+              run={() => { forgetGap(); tab.set(name()); if (name() === "Mask") mode(false); }} />
           )}</Each>
         </View>
         <Rule />

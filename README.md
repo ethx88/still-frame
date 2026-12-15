@@ -1,4 +1,6 @@
-# Stillframe 0.5.85 source preview for macOS
+# Stillframe 0.5.86 source preview for macOS
+
+The global **Review** control now visits every counted tracking gap, even when gaps overlap or share a start. After seeking or changing the view, Review starts from the current playhead again. This changes navigation only; how masks are applied is unchanged.
 
 The Web Source guide now uses the same diagonal direction as the rendered two-color background as you change the canvas aspect. This changes only the guide. Drafts, exports and native rendering are unchanged.
 
