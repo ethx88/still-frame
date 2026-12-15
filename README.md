@@ -1,4 +1,6 @@
-# Stillframe 0.5.84 source preview for macOS
+# Stillframe 0.5.85 source preview for macOS
+
+The Web Source guide now uses the same diagonal direction as the rendered two-color background as you change the canvas aspect. This changes only the guide. Drafts, exports and native rendering are unchanged.
 
 If an incomplete project copy is missing its recorded camera file, turn **Show camera** off in **Mix**, then retry the draft or export without the inset. With the camera on, restore its original file first. This does not change the project’s media references or allow files outside its folder.
 

@@ -674,3 +674,16 @@ again, paused. Late events from a replaced instance must not move the clock
 or clear the current error. An undecodable file still shows an error, with
 no automatic retry. Browser Range requests for one player are not app
 retries. Never put the URL, credentials or raw player error in the hint.
+
+
+## Web-only two-color Source guide (0.5.85)
+
+The renderer blends normalized x and y equally. In the Web Source guide,
+calculate the CSS angle from the fitted canvas dimensions: a normalized
+horizontal step and a normalized vertical step must have equal projection
+onto the gradient line. This is paint only, not media, storage or a
+renderer change. Keep the native guide angle and the path for a solid fill.
+Probe screenshots from actual packaged Web at portrait, landscape and
+square sizes; sample background away from the source picture, shadow,
+rounded edges and stroke. Compare the matching Draft and export bytes
+against the prior release. Layout changes must not rebuild media or save.
