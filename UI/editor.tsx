@@ -9,7 +9,7 @@ import {
   removeMask, split, trim, updateMask, validateProject,
   type Caption, type Mask, type MaskKind, type Project, type ProjectStyle, type Zoom,
 } from "../Core/timeline.mjs";
-import { Action, Adjust, C, clamp, clock, ColorField, field, Hint, Lane, MaskOverlay, mono,
+import { Action, Adjust, type MixKeyLevel, C, clamp, clock, ColorField, field, Hint, Lane, MaskOverlay, mono,
   pct, ring, row, Rule, Section, Toggle, track, type Area } from "./editor-controls";
 
 const swatches = ["#19253D", "#57488D", "#256463", "#9D4E44", "#E1D7C9", "#101115"];
@@ -368,12 +368,12 @@ export function Editor(props: any) {
     paused.set(!paused());
   }
 
-  function commit(next: Project) {
+  function commit(next: Project, mixLevel?: MixKeyLevel) {
     if (busy()) { props.report("Wait until the current job finishes before editing."); return; }
     try {
       const valid = validateProject(next);
       mode(false);
-      props.update(valid);
+      props.update(valid,mixLevel);
     } catch (error) { props.report(String(error)); }
   }
 
@@ -432,12 +432,12 @@ export function Editor(props: any) {
     });
   }
 
-  function appearance(values: ProjectStyle) {
+  function appearance(values: ProjectStyle, mixLevel?: MixKeyLevel) {
     // Reapplying an effective value must not pause playback or retire the draft.
     const current = style();
     const keys = Object.keys(values) as (keyof ProjectStyle)[];
     if (keys.every(key => values[key] === current[key])) return;
-    commit({ ...project(), style: { ...current, ...values } });
+    commit({ ...project(), style: { ...current, ...values } },mixLevel);
   }
   const setRange = (a: number, b: number) => {
     if (queued) clearScrub();
@@ -1168,10 +1168,12 @@ export function Editor(props: any) {
             <Rule />
             <Section title="Audio mix">
               <Adjust id="system" disabled={busy()} label="System audio" value={style().systemVolume}
-                min={0} max={2} step={0.05} format="pct" change={(systemVolume) => appearance({ systemVolume })} />
+                min={0} max={2} step={0.05} format="pct" keyboardSaving={props.mixKeySave?.()==="system"}
+                change={(systemVolume,key) => appearance({ systemVolume },key?"system":undefined)} />
               <If when={!!project().mic} else={<Hint text="No separate microphone track was recorded." />}>
                 <Adjust id="mic" disabled={busy()} label="Microphone" value={style().micVolume}
-                  min={0} max={2} step={0.05} format="pct" change={(micVolume) => appearance({ micVolume })} />
+                  min={0} max={2} step={0.05} format="pct" keyboardSaving={props.mixKeySave?.()==="mic"}
+                  change={(micVolume,key) => appearance({ micVolume },key?"mic":undefined)} />
               </If>
               <If when={!!project().mic}>
                 <Toggle id="denoise-mic" disabled={busy()} label="Reduce microphone noise" on={style().micNoiseReduction}

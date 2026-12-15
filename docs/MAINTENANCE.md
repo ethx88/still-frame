@@ -596,3 +596,14 @@ invalidates pending work. A failed flush does not navigate to the library
 or open another project. Preserve explicit retry, Undo, source media,
 caption drafts and export receipts. Test quickly and slowly rejected saves
 on both sides of the existing 1.1 second debounce.
+
+## Focus during a Web Mix level keyboard autosave (0.5.79)
+
+Only System audio or Microphone can retain a focusable slider during its
+own keyboard-triggered autosave. Tie the owner to the debounced edit
+snapshot; do not carry it across title or other edits, manual Save, project
+switch, preview or export. Show the busy state and lock pointer and keyboard
+writes; do not queue keys or restore focus programmatically. Test the next
+key after save, Tab away, held or cancelled pointer surviving a lock, save
+failure without retry, and no cross-channel edit. The native host controls
+and the bridge, renderer, and mask paths are unchanged.

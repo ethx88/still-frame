@@ -1,10 +1,11 @@
-import { Clipboard, Scroll, type ScrollRef, type ViewRef, Text, View, cleanup, computed, effect, inputModality, keymap, mount, signal } from "nsh";
+import { batch, Clipboard, Scroll, type ScrollRef, type ViewRef, Text, View, cleanup, computed, effect, inputModality, keymap, mount, signal } from "nsh";
 import { AlertDialog, Input } from "nsh/base";
 import { Application, GlobalShortcut, Window } from "nsh/desktop";
 import { bridgePort, bridgeToken } from "./connection";
 import { Action, Label, Picker, clockText, ink, soft, edge, accent, row, panel } from "./controls";
 import { Recorder, type Sources, type StartRequest } from "./capture";
 import { Editor } from "./editor";
+import type { MixKeyLevel } from "./editor-controls";
 
 type Page = "record"|"library"|"edit"|"live";
 type Phase = "idle"|"starting"|"recording"|"stopping"|"editing"|"error";
@@ -90,6 +91,7 @@ function App() {
   const pending=signal(""), message=signal(""), failure=signal(""), offline=signal(false);
   const file=signal(""), dirty=signal(false), contentDirty=signal(false), previewURL=signal(""), sourceURL=signal("");
   const captionNotice=signal("");
+  const mixKeySave=signal<MixKeyLevel|undefined>();
   const startingPreview=signal(false);
   const delay=signal(0), elapsed=signal(0), summary=signal(""), hotkey=signal(false);
   // Output preferences belong to the session, never to the immutable source.
@@ -119,7 +121,7 @@ function App() {
   }
   const canSave=()=>canEdit() || (canRename() && !contentDirty());
   let mounted=true, polling=false, epoch=0, delayTimer=0;
-  let scheduledSave: {projectId:string; edit:unknown; timer:number}|undefined;
+  let scheduledSave: {projectId:string; edit:unknown; mixLevel?:MixKeyLevel; timer:number}|undefined;
   let began=0, closing=false, quitWhenFinished=false, waitPreviewDisabled=false;
   let startingKind:StartKind|null=null;
   let ownExport:{projectId:string;requestId:string;exportSlot:string}|null=null;
@@ -225,14 +227,15 @@ function App() {
     } catch { if(ticket===epoch && mounted) offline.set(true); }
     finally { polling=false; }
   }
-  async function work(label:string,job:()=>Promise<void>) {
+  async function work(label:string,job:()=>Promise<void>,keyLevel?:MixKeyLevel) {
     if(pending()) return;
-    epoch++; pending.set(label); report("");
+    epoch++;
+    batch(()=>{pending.set(label); mixKeySave.set(keyLevel); report("");});
     try { await job(); }
     catch(e) { if(mounted) fail(e); }
     finally {
       if(mounted) {
-        pending.set("");
+        batch(()=>{pending.set(""); mixKeySave.set(undefined);});
         if (canWaitPreview()) void poll();
       }
     }
@@ -241,13 +244,13 @@ function App() {
     if(scheduledSave) clearTimeout(scheduledSave.timer);
     scheduledSave=undefined;
   }
-  function scheduleSave(edit:unknown) {
+  function scheduleSave(edit:unknown,mixLevel?:MixKeyLevel) {
     cancelScheduledSave();
-    const scheduled=scheduledSave={projectId:id(),edit,timer:0};
+    const scheduled=scheduledSave={projectId:id(),edit,mixLevel,timer:0};
     scheduled.timer=setTimeout(()=>{
       if(scheduledSave!==scheduled) return;
       scheduledSave=undefined;
-      if(mounted && id()===scheduled.projectId && project()===scheduled.edit) save();
+      if(mounted && id()===scheduled.projectId && project()===scheduled.edit) saveProject(scheduled.mixLevel);
     },1100);
   }
   async function persist() {
@@ -263,17 +266,18 @@ function App() {
     if (id()===projectId && project()===copy) { dirty.set(false); contentDirty.set(false); }
     adopt(reply);
   }
-  function save() {
+  function save() { saveProject(); }
+  function saveProject(keyLevel?:MixKeyLevel) {
     if(!canSave() || !dirty()) return;
     void work("Saving",async()=>{
       await persist();
       if(!message() && !failure()) report("Project saved.");
-    });
+    },keyLevel);
   }
-  function update(next:any) {
+  function update(next:any,mixLevel?:MixKeyLevel) {
     if (!canEdit() || !next || next===project()) return;
     project.set(next); dirty.set(true); contentDirty.set(true); previewURL.set(""); report("");
-    scheduleSave(next);
+    scheduleSave(next,mixLevel);
   }
   function renameTitle(title:string) {
     if(!canRename() || title===(project()?.title ?? "")) return;
@@ -685,7 +689,7 @@ function App() {
         </If>
         <If when={page()==="edit" && !!project()}>
           <Each of={id()?[id()]:[]}>{()=>
-            <Editor project={project} report={report} update={update} busy={busy} captionNotice={captionNotice.set}
+            <Editor project={project} report={report} update={update} busy={busy} mixKeySave={mixKeySave} captionNotice={captionNotice.set}
               videoURL={sourceURL} previewURL={previewURL} previewMedia={()=>editorAction("preview")}
               previewPending={()=>startingPreview() || state()?.preview?.state==="running"}
               exportMedia={exportMedia} exportUnavailable={offline}
