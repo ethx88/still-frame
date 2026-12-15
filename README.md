@@ -1,4 +1,5 @@
-# Stillframe 0.5.90 source preview for macOS
+# Stillframe 0.5.91 source preview for macOS
+In 0.5.91, interrupted magnification and focus drags cannot change the wrong Zoom clip after switching clips or tabs, removing a clip, or waiting through an edit lock.
 
 The Frame color filters now show when editing is temporarily locked. After the current save, preview or export ends, choose the filter again; the app does not replay a blocked choice.
 

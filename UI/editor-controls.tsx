@@ -1,6 +1,6 @@
 import {buildClusterSelection, buildLaneHitIndex} from "./caption-preview.mjs";
 import {captionLaneRuns} from "./caption-lane.mjs";
-import { computed, effect, inputModality, platform, signal, Text, View, type JSX, type GestureResponderEvent } from "nsh";
+import { cleanup, computed, effect, inputModality, platform, signal, Text, View, type JSX, type GestureResponderEvent } from "nsh";
 import { Slider, Input } from "nsh/base";
 
 export const C = {
@@ -103,11 +103,29 @@ export function Adjust(props: {
   id: string; label: string; value: number; disabled?: boolean;
   min: number; max: number; step: number; format?: "pct" | "scale" | "px";
   keyboardSaving?: boolean;
+  gestureOwner?: () => object | undefined;
   change: (value: number, keyboard?: boolean) => void;
 }) {
   const webMix=platform.name==="web" && props.keyboardSaving!==undefined;
   const dragging = signal<number | undefined>(undefined);
-  // Only levels bound to a busy state discard their local drag preview.
+  const owner = props.gestureOwner;
+  const webOwner = !!owner && platform.name === "web";
+  let ticket: { owner: object | undefined } | undefined, disposed = false;
+  const owns = () => !disposed && ticket?.owner !== undefined && ticket.owner === owner?.();
+  if (owner) {
+    // Watch continuously so returning to a previous selection or unlocking
+    // before pointerup doesn't revive a stale gesture. A detached Slider can
+    // still report its final value, so guard the old callback too.
+    effect(() => {
+      const current = owner();
+      if (ticket && ticket.owner !== current) {
+        ticket.owner = undefined;
+        dragging.set(undefined);
+      }
+    });
+    cleanup(() => { disposed = true; ticket = undefined; });
+  }
+  // A disabled control discards its local drag preview.
   // A late release is not a new change after the lock clears.
   let pointer:number|undefined, pointerInput=false, cancelled=false;
   const discard = () => {cancelled=true; dragging.set(undefined);};
@@ -133,11 +151,23 @@ export function Adjust(props: {
     style={holdingKeyFocus()?{...track.style,pointerEvents:"none"}:track.style}
     trackStyle={props.disabled ? { ...track.trackStyle, cursor: "default", opacity: 0.4 } : track.trackStyle}
     onChange={(e) => {
+      if (owner) {
+        if (disposed) return;
+        // Key and accessibility increments can start with a change event.
+        // A Web pointer drag must have started on this mounted control.
+        if (!ticket && (!webOwner || inputModality() !== "pointer")) ticket = { owner: owner() };
+        if (!owns()) return;
+      }
       if (!props.disabled && !cancelled && typeof e.value === "number") dragging.set(e.value);
     }}
     onChangeEnd={(e) => {
       // The SDK can also send a release for a key pressed with a held pointer.
-      if (webMix && pointer!==undefined) return;
+      if ((webMix || webOwner) && pointer!==undefined) return;
+      if (owner) {
+        const valid = owns();
+        ticket = undefined;
+        if (!valid) { dragging.set(undefined); return; }
+      }
       const key=webMix && !pointerInput && inputModality()==="keyboard";
       pointerInput=false;
       if(cancelled) {cancelled=false;dragging.set(undefined);return;}
@@ -151,21 +181,35 @@ export function Adjust(props: {
       </View>
       <View style={row}>
         <Action id={props.id + "-minus"} hint={"Decrease " + props.label} label="−" small
-          disabled={props.disabled || n() <= props.min} run={() => end(n() - props.step)} />
-        {webMix ? <View style={{flex:1,minWidth:0}}
+          disabled={props.disabled || n() <= props.min} run={() => end((owner ? props.value : n()) - props.step)} />
+        {webMix || owner ? <View style={{flex:1,minWidth:0}}
           onTouchStartCapture={e=>{
-            if(e.touches.length>1) {discard();return;}
+            if (e.touches.length > 1) {
+              if (owner) ticket = { owner: undefined };
+              discard();
+              return;
+            }
+            if (owner) ticket = { owner: props.disabled ? undefined : owner() };
             pointer=e.identifier;
             pointerInput=true;
             cancelled=!!props.disabled;
           }}
           onTouchEndCapture={e=>{if(pointer===e.identifier) pointer=undefined;}}
-          onTouchCancelCapture={e=>{if(pointer===e.identifier) {pointer=undefined; discard();}}}
+          onTouchCancelCapture={e=>{
+            if(pointer===e.identifier) {
+              if (owner) ticket = { owner: undefined };
+              pointer=undefined; discard();
+            }
+          }}
           onKeyDown={e=>{
-            if(pointer===undefined && adjustKeys.has(e.key)) {pointerInput=false;cancelled=false;}
+            if(pointer===undefined && adjustKeys.has(e.key)) {
+              // Allow a fresh key after pointercancel, not while still held.
+              if (owner) ticket = undefined;
+              pointerInput=false;cancelled=false;
+            }
           }}>{slider()}</View> : slider()}
         <Action id={props.id + "-plus"} hint={"Increase " + props.label} label="+" small
-          disabled={props.disabled || n() >= props.max} run={() => end(n() + props.step)} />
+          disabled={props.disabled || n() >= props.max} run={() => end((owner ? props.value : n()) + props.step)} />
       </View>
     </View>
   );

@@ -450,6 +450,13 @@ export function Editor(props: any) {
   }
 
   const historyPrompt = signal<{ stale: boolean }>();
+  const zoomAdjustLocked = () => busy() || !!props.previewPending?.() || !!historyPrompt();
+  const zoomGestureOwner = computed(() => {
+    const edit = project(), index = selectedZoom(), target = edit.zooms?.[index];
+    // Fresh on any project version, target, tab or lock transition. A zoom
+    // index alone can point at a different clip after insertion or removal.
+    return tab() === "Zoom" && !zoomAdjustLocked() && target ? { edit, index, target } : undefined;
+  });
   effect(() => {
     const ticket = historyPrompt();
     if (!ticket) return;
@@ -1142,11 +1149,11 @@ export function Editor(props: any) {
               </View>
               <If when={!!zoom()} else={<Hint text="Select a purple clip on the Zoom track or choose First above." />}>
                 <Section title="Selected zoom" note={describe(zoom()?.start ?? 0, zoom()?.end ?? 0)}>
-                  <Adjust label="Magnification" id="zoom-scale" value={zoom()?.scale ?? 1.75} min={1} max={8} step={0.25}
+                  <Adjust label="Magnification" id="zoom-scale" disabled={zoomAdjustLocked()} gestureOwner={zoomGestureOwner} value={zoom()?.scale ?? 1.75} min={1} max={8} step={0.25}
                     change={(scale) => updateZoom({ scale })} />
-                  <Adjust label="Horizontal focus" id="zoom-x" value={zoom()?.x ?? 0.5} min={0} max={1} step={0.01}
+                  <Adjust label="Horizontal focus" id="zoom-x" disabled={zoomAdjustLocked()} gestureOwner={zoomGestureOwner} value={zoom()?.x ?? 0.5} min={0} max={1} step={0.01}
                     format="pct" change={(x) => updateZoom({ x })} />
-                  <Adjust label="Vertical focus" id="zoom-y" value={zoom()?.y ?? 0.5} min={0} max={1} step={0.01}
+                  <Adjust label="Vertical focus" id="zoom-y" disabled={zoomAdjustLocked()} gestureOwner={zoomGestureOwner} value={zoom()?.y ?? 0.5} min={0} max={1} step={0.01}
                     format="pct" change={(y) => updateZoom({ y })} />
                   <View style={row}>
                     <Action id="zoom-range" grow label="Use current range" disabled={!hasSelectedMedia() || busy()}
