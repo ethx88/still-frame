@@ -657,3 +657,20 @@ and do not edit any asset reference or delete media. Test a screen-only draft
 and export with the webcam off, then restore the synthetic webcam and confirm
 it appears when explicitly enabled. No automatic retry, and no change to
 masks, captured audio, or other missing inputs.
+
+
+## Media recovery after a preview connection loss (0.5.84, Web)
+
+On a failed preview POST followed by a failed status GET, do not replay any
+mutation. Drop the visible draft URL. The next authenticated status may
+re-enable Draft only on the same editor project and matching slot/source,
+with a completed preview receipt. The old URL requires the old revision;
+a new revision also requires a new URL. Never reselect a player on recovery.
+Use the Source and Draft clocks already tracked by the editor.
+
+For a player error while the connected Web editor is idle, Reload video
+replaces the current video node only and loads the same validated media URL
+again, paused. Late events from a replaced instance must not move the clock
+or clear the current error. An undecodable file still shows an error, with
+no automatic retry. Browser Range requests for one player are not app
+retries. Never put the URL, credentials or raw player error in the hint.

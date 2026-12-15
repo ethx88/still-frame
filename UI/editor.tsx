@@ -109,6 +109,21 @@ export function Editor(props: any) {
   const rawRatio = signal(16 / 9);
   const src = () => rendered() ? previewURL() : sourceURL();
   const mediaError = signal(false), loaded = signal(false);
+  const webMedia = platform.name==="web";
+  const firstVideo = {}, reloadVideo = signal<object|undefined>();
+  const videoInstance = () => reloadVideo() ?? firstVideo;
+  const restartingVideo = () => !!reloadVideo() && !loaded() && !mediaError();
+  const canReloadVideo = () => webMedia && !!src() && !props.exportUnavailable?.() && !busy();
+  function retryVideo() {
+    if(!mediaError() || !canReloadVideo()) return;
+    clearScrub();
+    batch(()=>{
+      paused.set(true);
+      loaded.set(false);
+      mediaError.set(false);
+      reloadVideo.set({});
+    });
+  }
   const selectedZoom = signal(-1), selectedCaption = signal(-1);
   const zoom = (): Zoom | undefined => zooms()[selectedZoom()];
   const caption = (): Caption | undefined => captions()[selectedCaption()];
@@ -173,6 +188,12 @@ export function Editor(props: any) {
   let awaitingRender = false;
   let refreshingDraft = false;
   let chosePlayerDuringRender = false;
+  if(webMedia) effect(()=>{
+    if(props.exportUnavailable?.()) {
+      // A reconnect confirms availability, never permission to switch players.
+      awaitingRender=false;
+    }
+  });
 
   // New, server-generated zooms and imported / transcribed captions belong
   // to the same undo history as direct edits.
@@ -205,6 +226,7 @@ export function Editor(props: any) {
   });
   effect(() => {
     src();
+    reloadVideo.set(undefined);
     clearScrub();
     loaded.set(false);
     mediaError.set(false);
@@ -352,6 +374,36 @@ export function Editor(props: any) {
     }
   }
 
+  const player = (current:()=>boolean=()=>true) => (
+    <Video testID="player" ref={video} src={src()} paused={paused()} muted={muted()}
+      progressUpdateInterval={50} style={{ flex: 1, objectFit: "contain" }}
+      onLoad={(e) => {
+        if(!current()) return;
+        clearScrub();
+        loaded.set(true);
+        mediaError.set(false);
+        if (!rendered() && e.size.width > 0 && e.size.height > 0) rawRatio.set(e.size.width / e.size.height);
+        video?.seek(rendered() ? position() ?? 0 : playhead());
+      }}
+      onProgress={(e) => {
+        if (current() && !paused() && Number.isFinite(e.currentTime))
+          playhead.set(rendered() ? toSource(e.currentTime) : clamp(e.currentTime, 0, length));
+      }}
+      onEnd={() => {
+        if(!current()) return;
+        clearScrub();
+        paused.set(true);
+        playhead.set(rendered() ? toSource(duration()) : length);
+      }}
+      onError={() => {
+        if(!current()) return;
+        clearScrub();
+        if(webMedia) loaded.set(false);
+        mediaError.set(true);
+        paused.set(true);
+      }} />
+  );
+
   function renderDraft() {
     if (queued) clearScrub();
     paused.set(true);
@@ -364,7 +416,7 @@ export function Editor(props: any) {
   function togglePlay() {
     clearScrub();
     arrowRun = undefined;
-    if (!src()) return;
+    if (!src() || (webMedia && (mediaError() || restartingVideo()))) return;
     if (paused()) {
       const at = rendered() ? position() ?? 0 : playhead();
       if (at >= (rendered() ? duration() : length) - 0.01) {
@@ -795,21 +847,12 @@ export function Editor(props: any) {
             <If when={!!src()} else={<Hint text="No local video source available." />}>
               <View style={{ ...sourceSize(), borderRadius: corner(), overflow: "hidden", backgroundColor: "#07080a",
                 boxShadow: !rendered() && style().shadow ? "0 5px 14px #07080a55" : "none" }}>
-                <Video testID="player" ref={video} src={src()} paused={paused()} muted={muted()}
-                  progressUpdateInterval={50} style={{ flex: 1, objectFit: "contain" }}
-                  onLoad={(e) => {
-                    clearScrub();
-                    loaded.set(true);
-                    mediaError.set(false);
-                    if (!rendered() && e.size.width > 0 && e.size.height > 0) rawRatio.set(e.size.width / e.size.height);
-                    video?.seek(rendered() ? position() ?? 0 : playhead());
-                  }}
-                  onProgress={(e) => {
-                    if (!paused() && Number.isFinite(e.currentTime))
-                      playhead.set(rendered() ? toSource(e.currentTime) : clamp(e.currentTime, 0, length));
-                  }}
-                  onEnd={() => { clearScrub(); paused.set(true); playhead.set(rendered() ? toSource(duration()) : length); }}
-                  onError={() => { clearScrub(); mediaError.set(true); paused.set(true); }} />
+                <If when={webMedia} else={webMedia ? null : player()}>
+                  <Each of={[videoInstance()]}>{(entry)=>{
+                    const instance=entry();
+                    return player(()=>videoInstance()===instance);
+                  }}</Each>
+                </If>
                 <View testID="focus-canvas" focusable onPress={(e) => {
                   if (zoomEdit()) updateZoom({
                     x: rounded(clamp(e.position.x / sourceSize().width, 0, 1)),
@@ -853,8 +896,12 @@ export function Editor(props: any) {
               </View>
             </If>
             <If when={mediaError()}>
-              <View style={{ position: "absolute", padding: 12, backgroundColor: C.field, borderRadius: 8, maxWidth: "84%" }}>
-                <Hint text="This video could not play. Try a new preview or export an MP4." />
+              <View style={{ position: "absolute", padding: 12, gap: 6, backgroundColor: C.field, borderRadius: 8, maxWidth: "84%" }}>
+                <Hint text={!webMedia ? "This video could not play. Try a new preview or export an MP4." :
+                  props.exportUnavailable?.() ? "Video unavailable. Wait for the recorder to reconnect." : "This video could not play."} />
+                <If when={webMedia && !props.exportUnavailable?.() && !!src()}>
+                  <Action id="reload-video" label="Reload video" returnFocus={focusStage} disabled={!mediaError() || !canReloadVideo()} run={retryVideo} />
+                </If>
               </View>
             </If>
           </View>
@@ -864,7 +911,7 @@ export function Editor(props: any) {
           <Action id="prev-cut" returnFocus={focusStage} label="Prev cut" hint="Previous clip start" small
             disabled={prevCutDisabled()} run={() => jumpCut(false)} />
           <Action id="back" hint="Back one second" label="−1 s" run={() => nudge(-1)} small />
-          <Action id="play" label={paused() ? "Play" : "Pause"} disabled={!src() || mediaError()} run={togglePlay} />
+          <Action id="play" label={paused() ? "Play" : "Pause"} disabled={!src() || mediaError() || restartingVideo()} run={togglePlay} />
           <Action id="forward" hint="Forward one second" label="+1 s" run={() => nudge(1)} small />
           <Action id="next-cut" returnFocus={focusStage} label="Next cut" hint="Next clip start" small
             disabled={nextCutDisabled()} run={() => jumpCut(true)} />
