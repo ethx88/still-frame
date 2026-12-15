@@ -687,3 +687,7 @@ Probe screenshots from actual packaged Web at portrait, landscape and
 square sizes; sample background away from the source picture, shadow,
 rounded edges and stroke. Compare the matching Draft and export bytes
 against the prior release. Layout changes must not rebuild media or save.
+
+## Global tracking-gap Review (0.5.86)
+
+Consecutive global Review presses walk the existing start/mask-order warning list by mask ordinal and kept source interval, even when a previous seek's midpoint passes the next warning's start. The editor drops that cursor on a new play, seek, view, mask or cut intent. Per-mask Inspect still uses chronological selection within its mask. Navigation changes neither the saved project nor fail-closed rendering. Run the NSH gap-review.test.tsx regressions from the release suite; validate with synthetic nested, coincident and disjoint gaps in the packaged Web app. Native macOS remains unverified.
