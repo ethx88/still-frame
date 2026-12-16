@@ -152,10 +152,86 @@ struct WriterPressure: Codable {
     }
 }
 
+// Opt-in screen-only aggregate diagnostics. No timestamps, media, or
+// source identifiers are serialized by these types.
+@inline(__always)
+func incrementCaptureCount(_ value: inout UInt32) {
+    if value < .max { value += 1 }
+}
+
+struct ScreenCaptureSignals: Codable {
+    // Complete callbacks that already passed the existing sample, clock and
+    // image guards. ScreenCaptureKit may not deliver callbacks when idle.
+    private(set) var complete = UInt32(0)
+    private(set) var outsideRecording = UInt32(0)
+    mutating func completed() { incrementCaptureCount(&complete) }
+    mutating func excluded() { incrementCaptureCount(&outsideRecording) }
+}
+
+enum ScreenPictureOrigin: Equatable {
+    case source, interleaveHold, stopTail
+}
+
+struct ScreenWriterOutcomeCounts: Codable {
+    fileprivate(set) var sourceWritten = UInt32(0)
+    fileprivate(set) var sourcePressure = UInt32(0)
+    fileprivate(set) var sourceTimestampRejected = UInt32(0)
+    fileprivate(set) var sourceOvertakenByHold = UInt32(0)
+    fileprivate(set) var interleaveHeldWritten = UInt32(0)
+    fileprivate(set) var stopTailWritten = UInt32(0)
+    fileprivate(set) var holdPressure = UInt32(0)
+    fileprivate(set) var holdTimestampRejected = UInt32(0)
+}
+
+/// Observes the writer's decisions after the fact; it does not own the
+/// writer clock. Stamp is CMTime in the recorder and an integer in tests.
+struct ScreenWriterOutcomes<Stamp> {
+    private(set) var counts = ScreenWriterOutcomeCounts()
+    private var lastAcceptedSource: Stamp?
+    private var previousWasHold = false
+
+    mutating func wrote(_ origin: ScreenPictureOrigin, pts: Stamp) {
+        previousWasHold = origin != .source
+        switch origin {
+        case .source:
+            lastAcceptedSource = pts
+            incrementCaptureCount(&counts.sourceWritten)
+        case .interleaveHold:
+            incrementCaptureCount(&counts.interleaveHeldWritten)
+        case .stopTail:
+            incrementCaptureCount(&counts.stopTailWritten)
+        }
+    }
+
+    mutating func pressure(_ origin: ScreenPictureOrigin) {
+        if origin == .source { incrementCaptureCount(&counts.sourcePressure) }
+        else { incrementCaptureCount(&counts.holdPressure) }
+    }
+
+    mutating func rejectedTimestamp(_ origin: ScreenPictureOrigin, pts: Stamp,
+                                    laterThan: (Stamp, Stamp) -> Bool) {
+        // The caller already observed pts <= the last successful write.
+        // Only a genuinely newer real frame can be overtaken by a hold.
+        if origin != .source {
+            incrementCaptureCount(&counts.holdTimestampRejected)
+        } else if previousWasHold, let lastAcceptedSource, laterThan(pts, lastAcceptedSource) {
+            incrementCaptureCount(&counts.sourceOvertakenByHold)
+        } else {
+            incrementCaptureCount(&counts.sourceTimestampRejected)
+        }
+    }
+}
+
+struct ScreenCaptureFlow: Codable {
+    let signals: ScreenCaptureSignals
+    let writer: ScreenWriterOutcomeCounts
+}
+
 struct CaptureMetadata: Codable {
     let width: Int
     let height: Int
     let duration: Double
     let events: [CursorEvent]
     var writerPressure: [String: WriterPressure]? = nil
+    var screenFlow: ScreenCaptureFlow? = nil
 }

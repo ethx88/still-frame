@@ -38,13 +38,15 @@ private final class MovieFile {
     private(set) var lastPicture: CMTime?
     private(set) var lastSound: CMTime?
     private(set) var pressure = WriterPressure()
+    private(set) var screenFlow: ScreenWriterOutcomes<CMTime>?
 
     init(url: URL, size: FrameSize?, fps: Int, audioChannels: Int, start: CMTime,
-         repeatLast: Bool = false) throws {
+         repeatLast: Bool = false, countScreenFlow: Bool = false) throws {
         let asset = try AVAssetWriter(outputURL: url, fileType: size == nil ? .m4a : .mov)
         self.writer = asset
         self.frameStep = CMTime(value: 1, timescale: CMTimeScale(fps))
         self.repeatLast = repeatLast
+        self.screenFlow = countScreenFlow ? ScreenWriterOutcomes<CMTime>() : nil
 
         func input(_ type: AVMediaType, settings: [String: Any]) throws -> AVAssetWriterInput {
             let result = AVAssetWriterInput(mediaType: type, outputSettings: settings)
@@ -88,13 +90,18 @@ private final class MovieFile {
         CaptureError(writer.error?.localizedDescription ?? "Không ghi được \(writer.outputURL.lastPathComponent).")
     }
 
-    func append(_ sample: CMSampleBuffer, video isVideo: Bool, pts: CMTime) throws {
+    func append(_ sample: CMSampleBuffer, video isVideo: Bool, pts: CMTime,
+                origin: ScreenPictureOrigin = .source) throws {
         guard writer.status == .writing else { throw error }
         guard let input = isVideo ? video : audio else { return }
-        if let previous = isVideo ? lastPicture : lastSound, pts <= previous { return }
+        if let previous = isVideo ? lastPicture : lastSound, pts <= previous {
+            if isVideo { screenFlow?.rejectedTimestamp(origin, pts: pts, laterThan: { $0 > $1 }) }
+            return
+        }
         // Backpressure may drop video frames, but preserve their true elapsed times.
         guard input.isReadyForMoreMediaData else {
             pressure.skip(video: isVideo)
+            if isVideo { screenFlow?.pressure(origin) }
             return
         }
         let adjusted = try retime(sample, to: pts)
@@ -102,6 +109,7 @@ private final class MovieFile {
         if isVideo {
             lastPicture = pts
             if repeatLast { retainedFrame = adjusted }
+            screenFlow?.wrote(origin, pts: pts)
         } else {
             lastSound = pts
         }
@@ -110,7 +118,8 @@ private final class MovieFile {
     /// Keep the screen track interleaved with system audio even while its contents are static.
     func extendStillFrame(until now: CMTime) throws {
         if let retainedFrame, let lastPicture, CMTimeSubtract(now, lastPicture).seconds > 1 {
-            try append(retainedFrame, video: true, pts: CMTimeSubtract(now, CMTime(value: 1, timescale: 5)))
+            try append(retainedFrame, video: true, pts: CMTimeSubtract(now, CMTime(value: 1, timescale: 5)),
+                       origin: .interleaveHold)
         }
     }
 
@@ -127,7 +136,7 @@ private final class MovieFile {
                 if video?.isReadyForMoreMediaData == true || writer.status != .writing { break }
                 Thread.sleep(forTimeInterval: 0.005)
             }
-            try append(retainedFrame, video: true, pts: tail)
+            try append(retainedFrame, video: true, pts: tail, origin: .stopTail)
             // Under sustained pressure the synthetic tail may still be skipped.
             // Never cancel an otherwise usable screen file over a held frame:
             // the renderer also extends the last frame to the metadata duration.
@@ -167,6 +176,7 @@ final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, AVCaptureVide
     private var sealed = false
     private var micError: Error?
     private var cameraError: Error?
+    private var screenSignals: ScreenCaptureSignals?
     private lazy var micURL = options.directory.appendingPathComponent("mic-\(UUID().uuidString).partial.m4a")
     private lazy var cameraURL = options.directory.appendingPathComponent("camera-\(UUID().uuidString).partial.mov")
 
@@ -174,6 +184,8 @@ final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, AVCaptureVide
         self.options = options
         self.size = plan.size
         self.pointer = CursorSampler(plan: plan)
+        self.screenSignals = ProcessInfo.processInfo.environment["STILLFRAME_CAPTURE_FLOW"] == "1" ?
+            ScreenCaptureSignals() : nil
         self.onStart = onStart
         self.onFailure = onFailure
     }
@@ -193,7 +205,7 @@ final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, AVCaptureVide
     private func begin(at start: CMTime) throws {
         screen = try MovieFile(url: options.directory.appendingPathComponent("screen.mov"),
                                size: size, fps: options.fps, audioChannels: options.systemAudio ? 2 : 0,
-                               start: start, repeatLast: true)
+                               start: start, repeatLast: true, countScreenFlow: screenSignals != nil)
         epoch = start
         pointer.sample(at: 0)
         let timer = DispatchSource.makeTimerSource(queue: queue)
@@ -228,8 +240,12 @@ final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, AVCaptureVide
                             as? [[SCStreamFrameInfo: Any]],
                       let status = info.first?[.status] as? Int, SCFrameStatus(rawValue: status) == .complete
                 else { return }
+                screenSignals?.completed()
                 if epoch == nil, stopAt == nil { try begin(at: pts) }
-                guard accepts(pts), let screen else { return }
+                guard accepts(pts), let screen else {
+                    screenSignals?.excluded()
+                    return
+                }
                 let first = screen.lastPicture == nil
                 try screen.append(sample, video: true, pts: pts)
                 if first && screen.lastPicture != nil { onStart() }
@@ -307,9 +323,12 @@ final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, AVCaptureVide
         var counters = ["screen": screen.pressure]
         if let camera { counters["camera"] = camera.pressure }
         if let microphone { counters["mic"] = microphone.pressure }
+        let flow = screenSignals.flatMap { signals in
+            screen.screenFlow.map { ScreenCaptureFlow(signals: signals, writer: $0.counts) }
+        }
         let metadata = CaptureMetadata(width: size.width, height: size.height, duration: duration,
                                        events: pointer.track.events.filter { $0.t <= duration },
-                                       writerPressure: counters)
+                                       writerPressure: counters, screenFlow: flow)
         group.notify(queue: queue) {
             do {
                 if screen.writer.status != .completed { throw screen.error }

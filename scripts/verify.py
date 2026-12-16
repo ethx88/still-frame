@@ -156,6 +156,10 @@ def main():
             run(["swiftc", "-module-cache-path", tmp / "modules", "-swift-version", "5", "-parse-as-library", "Capture/Contract.swift",
                  "Capture/Tests/ContractTests.swift", "-o", tmp / "contract-tests"])
             run([tmp / "contract-tests"])
+            run(["swiftc", "-module-cache-path", tmp / "modules", "-swift-version", "5", "-parse-as-library",
+                 "Capture/Contract.swift", "Capture/Tests/ScreenFlowTests.swift",
+                 "-o", tmp / "screen-flow-tests"])
+            run([tmp / "screen-flow-tests"])
         else:
             print("SKIP: no swiftc; contract and Swift parse checks not run.")
     print("Portable checks complete. macOS build, permissions and real capture require separate QA.")
