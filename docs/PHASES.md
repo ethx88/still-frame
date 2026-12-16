@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.103 preview.**
+**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.104 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -675,3 +675,9 @@ Nếu một thư mục tên `project.json` chặn thao tác lưu, Stillframe hư
 **Đã làm:** Trong **Source → Motion**, chọn In/Out của đoạn đang chuyển động (tối đa 30 giây), chọn mục tiêu 30/60 fps đã dùng lúc quay rồi bấm kiểm tra. Xem khoảng trung bình, khoảng lớn nhất và đi tới vị trí đó. Đo từ track màn hình đã lưu; không render, xuất, tự lưu hay đọc mic. Kết quả cũ không theo sang dự án, vùng, đồng hồ hoặc lựa chọn fps khác. Đoạn đứng yên có thể giữ nguyên hình lâu; đây không phải đếm khung hình rớt.
 
 **Còn lại:** Ưu tiên kiểm tra quay thật khi kéo cửa sổ/cuộn nhanh trên macOS; cân nhắc lựa chọn quay 1080p60 riêng khi đo lặp lại cho thấy tải ở độ phân giải cao. Chưa kiểm chứng trên Mac; không đổi luồng quay, cấu hình mặc định, thời gian hình–tiếng, giao diện nhận dạng âm thanh, mask, hoặc tốc độ Draft.
+
+**16/12 · Phase 4, 0.5.104 preview: bộ đếm cục bộ cho phiên quay kiểm thử.**
+
+**Đã làm:** Bật riêng bằng `STILLFRAME_CAPTURE_FLOW=1` mới ghi nhóm số đếm `screenFlow` vào metadata hiện có. Tách khung thật đã ghi, khung giữ lúc đứng yên/cuối phiên, bộ ghi chưa sẵn sàng và khung thật đến sau bị từ chối bởi mốc của một khung giữ. Không ghi từng khung, âm thanh, đường dẫn hoặc dữ liệu nhận dạng. Tắt cờ thì không có nhóm số đếm mới. Không đổi lịch ghi, thứ tự kiểm tra, lọc nguồn, mask, màu, phần thu tiếng, dừng/lưu hay giao diện.
+
+**Còn lại:** Thử các phiên đối chứng cuộn nhanh và kéo cửa sổ ở 30/60 fps trên Mac với mốc hình/tiếng. Chưa biết cơ chế mô phỏng khung giữ có xảy ra khi quay thật hay không. Chỉ cân nhắc 1080p60 riêng hoặc thay cách xử lý thời điểm ghi sau khi đo được điểm nghẽn; không đổi mặc định theo số liệu Linux.
