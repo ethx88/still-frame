@@ -1,4 +1,6 @@
-# Stillframe 0.5.97 source preview for macOS
+# Stillframe 0.5.98 source preview for macOS
+
+In the Web editor, the manual zoom canvas no longer takes keyboard focus while it is placing a zoom point. Enter or Space cannot save a fabricated top-left point. Use the Horizontal focus and Vertical focus sliders with a keyboard; mouse and touch still place a point on the canvas.
 
 An imported SRT timestamp now converts once from its exact millisecond value. At an unchanged time boundary, this avoids a false sub-millisecond cue when exporting a file again. Real timing conflicts still reject the export. SRT exports use the edited timeline; imports use the source timeline.
 

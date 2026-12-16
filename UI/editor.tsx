@@ -899,12 +899,16 @@ export function Editor(props: any) {
                     return player(()=>videoInstance()===instance);
                   }}</Each>
                 </If>
-                <View testID="focus-canvas" focusable onPress={(e) => {
-                  if (zoomEdit()) updateZoom({
-                    x: rounded(clamp(e.position.x / sourceSize().width, 0, 1)),
-                    y: rounded(clamp(e.position.y / sourceSize().height, 0, 1)),
-                  });
-                  else togglePlay();
+                <View testID="focus-canvas" focusable={!webMedia || !zoomEdit()} onPress={(e) => {
+                  if (zoomEdit()) {
+                    // Keyboard activation has no pointer position. Do not
+                    // save a fabricated top-left point on the Web canvas.
+                    if (webMedia && e.clickCount === 0) return;
+                    updateZoom({
+                      x: rounded(clamp(e.position.x / sourceSize().width, 0, 1)),
+                      y: rounded(clamp(e.position.y / sourceSize().height, 0, 1)),
+                    });
+                  } else togglePlay();
                 }} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, cursor: zoomEdit() ? "crosshair" : "pointer" }}>
                   <If when={zoomEdit()}>
                     <View style={{

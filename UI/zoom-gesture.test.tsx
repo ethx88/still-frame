@@ -81,3 +81,26 @@ test("A Zoom drag belongs to its original selection",async()=>{
   expect(app.accessibility(magnification)?.value).toBe("2");
   expect(posts(app)).toEqual([]);
 });
+
+for (const key of ["enter", "space"]) test("Web Zoom: Tab skips the pointer-placement canvas before "+key,async()=>{
+  let project={title:"Horizon",screen:"screen.mov",duration:4,
+    segments:[{start:0,end:2,rate:1},{start:2.5,end:4,rate:1}],captions:[],zooms,style:{}};
+  const status=()=>({phase:"editing",projectId:"demo",project,
+    sourceUrl:"http://127.0.0.1:"+bridgePort+"/media/source/sample.mov",
+    preview:{state:"idle"},export:{state:"idle"}});
+  const app=await open("./main.tsx",{platform:"web",width:1180,height:780,clock:{},network:{
+    [api+"status"]:()=>({body:status()}),
+    ["POST "+api+"project"]:req=>{project=JSON.parse(req.body!).project;return {body:status()};},
+  }});
+  await app.waitFor("editor");
+  await app.press("tab-Zoom");
+  await app.press("next-zoom");
+  await app.type("timecode","8");await app.clear("timecode");
+  await app.keyboard.press("tab"); // Render preview
+  await app.keyboard.press("tab"); // Timeline
+  await app.keyboard.press("tab"); // Prev cut, not pointer-placement canvas
+  await app.keyboard.press(key);
+  await app.wait(1500);
+  expect(app.shows("00:00.00 / 00:04.00")).toBe(true);
+  expect(posts(app)).toEqual([]);
+});

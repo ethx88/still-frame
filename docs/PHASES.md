@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.97 preview.**
+**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.98 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -638,3 +638,14 @@ thanh hoặc quy tắc che vùng nhạy cảm. Chưa kiểm macOS native.
 khung không hiện. SRT xuất và PCM không đổi. Kiểm ảnh trước khi nén tại
 24/30/60 fps với nguồn VFR và các đoạn đã chỉnh tốc độ: 305/309 khung giữ
 nguyên từng byte, bốn khung đổi theo thời điểm chữ; vùng đã che không đổi.
+
+**16/12 · Phase 4, 0.5.98 preview: không đổi điểm Zoom khi bấm phím trên khung hình.**
+Khi chọn một đoạn Zoom, Enter hoặc Space không có tọa độ chuột. Bản Web
+cũ có thể lưu nhầm góc trên trái. Bản này bỏ khung đặt điểm Zoom khỏi
+thứ tự Tab và bỏ qua lần kích hoạt bàn phím ở đó. Vẫn chỉnh được bằng
+hai thanh Horizontal focus, Vertical focus hoặc đặt điểm bằng chuột/chạm.
+
+**Kiểm định:** Web/Linux đóng gói với video tổng hợp, Tab/Enter/Space,
+phím tua và phát bình thường, chuột/chạm gần gốc tọa độ. So Draft/MP4,
+Undo và lần chỉnh tiếp theo. Không thay bộ dựng, mask, hoặc đường xử lý
+native. Chưa kiểm macOS native.
