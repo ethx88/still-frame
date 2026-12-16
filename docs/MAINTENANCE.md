@@ -790,3 +790,20 @@ another arrow without refocusing. Exercise two window sizes, real held
 acknowledgements, a rejected save, mouse release through an unrelated save,
 deliberate Tab/pointer/blur and switching projects. Compare the 9:16 Draft,
 MP4 and decoded audio against 0.5.92 for the same saved style.
+
+### Pointer and click cut boundaries (0.5.94)
+
+The pointer compositor uses the first output frame at or after each exact
+decimal cut boundary; the last cut remains the fallback for the tail.
+Fixed-point frame bounds are outward-rounded. Only an ambiguous ceiling
+uses the rational prefix, never a global time tolerance or per-frame
+rational arithmetic. The existing source-time interpolation, event
+lookahead and halo lifetime still apply inside the selected cut. Do not
+reuse this change to relax the renderer's video, audio or privacy clocks.
+
+Run `python3 -B Render/test_pointer_clock.py` for 15/24/30/59/60-fps
+clocks, mixed rates, ±1 ns and cuts shorter than one frame. On packaged
+Web with an authenticated bridge, render a labeled 60 Hz synthetic
+source at 30 fps with both effects, each alone, and neither. Compare the
+first frames around exact and fractional cuts in both Draft and MP4;
+check source-frame order, PCM, PTS and an ordinary unaffected control.
