@@ -62,6 +62,11 @@ class Cadence(unittest.TestCase):
         w = capture.cadence(["pts=-10|something=2", "pts=-9"], F(1, 30), 30, F(0), None, None)
         self.assertEqual(33.333333, w["measuredWindow"]["worstIntervalMs"])
 
+    def test_source_window_rejects_nonzero_first_packet(self):
+        with self.assertRaisesRegex(capture.DiagnosticError, "Source clock"):
+            capture.cadence(pts([60,61,62]), F(1,60), 60, F(0), F(1), None, True)
+        self.assertEqual(3, capture.cadence(pts([0,1,2]), F(1,60), 60, F(0), F(1), None, True)["measuredWindow"]["samples"])
+
     def test_audio_summary_does_not_invent_missing_clocks(self):
         a = {"codec_type": "audio", "time_base": "1/48000", "start_pts": 480, "duration_ts": 1000}
         self.assertEqual(10, capture.audio_summary([a], F(0))["containerStartOffsetFromScreenMs"])

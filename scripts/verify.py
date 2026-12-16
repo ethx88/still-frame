@@ -29,7 +29,7 @@ def check_assembly(tmp, tools):
     # actual recorder and no existing pictures, movies or projects.
     src = tmp / "Stillframe QA.app/Contents/Resources/Studio"
     mac.stage_runtime(src, tools)
-    needed = ("UI/main.tsx", "UI/editor.tsx", "Core/timeline.mjs", "Demo/events.json",
+    needed = ("UI/main.tsx", "UI/editor.tsx", "Core/timeline.mjs", "Core/source-motion.mjs", "scripts/check-capture-motion.py", "Demo/events.json",
               "Demo/screen.mov", "Demo/camera.mov", "Render/render.py", "Render/draft_seek.py", "Render/track_mask.py", "bridge.mjs", "subtitles.mjs", "session.py")
     for name in needed:
         mac.require((src / name).is_file(), f"Not staged: {name}")

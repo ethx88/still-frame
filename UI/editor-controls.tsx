@@ -37,7 +37,7 @@ export function clock(seconds: number, detail = true) {
 
 export function Action(props: {
   label: string; run: () => void; id?: string; hint?: string; disabled?: boolean;
-  tone?: "primary" | "quiet" | "danger"; selected?: boolean; grow?: boolean; small?: boolean;
+  tone?: "primary" | "quiet" | "danger"; selected?: boolean; grow?: boolean; small?: boolean; tight?: boolean;
   returnFocus?: () => void;
 }) {
   // Tab focus only. An unrelated state change or pointer press must never
@@ -62,7 +62,7 @@ export function Action(props: {
       style={{
         flex: props.grow ? 1 : undefined, minWidth: 0, height: props.small ? 25 : 31,
         justifyContent: "center", alignItems: "center", borderRadius: 7,
-        paddingHorizontal: props.small ? 7 : 10, cursor: props.disabled ? "default" : "pointer",
+        paddingHorizontal: props.tight ? 2 : props.small ? 7 : 10, cursor: props.disabled ? "default" : "pointer",
         opacity: props.disabled ? 0.4 : 1,
         backgroundColor: primary() ? C.accent : props.selected ? "#55332f" :
           props.tone === "quiet" ? "transparent" : C.key,

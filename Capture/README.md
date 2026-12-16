@@ -13,6 +13,8 @@ The bundled helper targets macOS 15+ and runs on the current Mac's architecture.
 
 ## Read-only recording cadence check
 
+For a quick check after stopping, open **Source → Motion** in the editor, set In and Out around a moving passage of at most 30 seconds, select the original capture target (30/60 fps), and choose **Check motion**. The panel reads the saved screen track only. It measures observed intervals, not dropped frames, and does not sample audio, change the recorder, play or render anything automatically. To inspect the worst interval, choose the explicit **Go to** action. The box does not infer the capture target or equate the editor’s Export FPS with the recording. The Source panel declines tracks with reordered frames or a nonzero/unsupported Source clock; the standalone CLI remains the broader inspection tool.
+
 After stopping a recording, point the CLI at its original project directory (not a Draft or exported file). Pass the capture FPS selected at record time, not a rate guessed from the file. For example, a test scene with deliberate fast scrolling from second 2 to 12 and a deliberately static reference from second 15 to 20:
 
 ```sh

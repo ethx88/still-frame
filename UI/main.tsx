@@ -5,6 +5,7 @@ import { bridgePort, bridgeToken } from "./connection";
 import { Action, Label, Picker, clockText, ink, soft, edge, accent, row, panel } from "./controls";
 import { Recorder, type Sources, type StartRequest } from "./capture";
 import { Editor } from "./editor";
+import type { MotionHandle, MotionReport } from "./source-motion";
 import type { SliderSaveKey } from "./editor-controls";
 
 type Page = "record"|"library"|"edit"|"live";
@@ -12,7 +13,7 @@ type Phase = "idle"|"starting"|"recording"|"stopping"|"editing"|"error";
 type Job = { state:"idle"|"running"|"done"|"error"; url?:string; path?:string;
   progress?:number; rev?:string; requestId?:string; requestSlot?:string; available?:boolean; message?:string; index?:number; lostCount?:number; backend?:"vision"|"swift"|"opencv" };
 type Status = { phase:Phase; projectId?:string; project?:any; error?:string; warning?:string|null; sourceUrl?:string;
-  export:Job; exportSlot?:string; preview:Job; waitPreview?:boolean; previewTitleStable?:boolean; transcription?:Job; transcriptionReceipts?:boolean; tracking?:Job };
+  export:Job; exportSlot?:string; motionEpoch?:string; preview:Job; waitPreview?:boolean; previewTitleStable?:boolean; transcription?:Job; transcriptionReceipts?:boolean; tracking?:Job };
 type ProjectItem = { id:string; title?:string; updatedAt:string; duration:number };
 const origin="http://127.0.0.1:"+bridgePort;
 const STOP_KEY="mod+shift+2";
@@ -555,6 +556,17 @@ function App() {
       throw Error(unknownTranscription);
     }
   }
+  function checkMotion(fps:30|60,startUs:number,endUs:number):MotionHandle {
+    const pin={projectId:id(),epoch:state()?.motionEpoch,requestId:newRequestId()};
+    const result=request("source-motion",{...pin,fps,startUs,endUs}).then(reply=>{
+      if (reply?.requestId!==pin.requestId) throw Error("Source motion reply did not match this check.");
+      return reply as MotionReport;
+    }).catch(error=>{
+      if (error instanceof HTTPFailure) throw Error(problem(error));
+      throw Error("Could not check this Source. Try again.");
+    });
+    return {result,cancel:()=>{void request("source-motion/cancel",pin).catch(()=>{});}};
+  }
   function editorAction(action:"export"|"preview"|"transcribe"|"autozooms"|"captions/export"|"track-mask",args:object={}) {
     if(!canEdit()) return;
     const target=id();
@@ -825,6 +837,7 @@ function App() {
           <Each of={id()?[id()]:[]}>{()=>
             <Editor project={project} report={report} update={update} busy={editorBusy} sliderKeySave={sliderKeySave} captionNotice={captionNotice.set} srtDraft={srtDraft.set}
               videoURL={sourceURL} previewURL={previewURL} previewMedia={()=>editorAction("preview")}
+              motionIdentity={()=>state()?.motionEpoch || ""} checkMotion={checkMotion}
               previewPending={()=>transcriptionUnconfirmed() || startingPreview() || state()?.preview?.state==="running"}
               exportMedia={exportMedia} exportUnavailable={offline}
               trackMask={(index:number,anchor?:number)=>editorAction("track-mask",{index,anchor,projectId:id()})}
