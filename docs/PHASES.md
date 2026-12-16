@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.99 preview.**
+**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.100 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -653,3 +653,7 @@ native. Chưa kiểm macOS native.
 **16/12 · Phase 4, 0.5.99 preview: phản hồi Copy path thuộc đúng lần xuất.**
 Kết quả sao chép đến trễ không đổi trạng thái của dự án khác hoặc làm mất đường dẫn của lần xuất mới. Nếu lần sao chép hiện tại bị từ chối, đường dẫn vẫn chọn được và có thể bấm Copy path để thử lại. Không ghi lại clipboard khi đổi dự án; không đổi tệp nguồn, Draft, mask hay bộ dựng.
 **Cách kiểm:** Với hai dự án tổng hợp trong NSH Web/Linux, cho clipboard trả lời chậm sau khi đổi dự án và sau hai lần xuất liên tiếp trong cùng dự án. So sánh trạng thái/đường dẫn, số lần gửi xuất, hình đã giải mã, mốc khung hình và PCM với 0.5.98; đối chiếu việc chọn đường dẫn và sao chép lại khi còn ở cùng kết quả xuất. Chưa kiểm clipboard hay giao diện native với macOS.
+
+**16/12 · Phase 4, 0.5.100 preview: phục hồi trạng thái tạo phụ đề cục bộ.**
+Nếu mất phản hồi sau khi bridge nhận lệnh, editor chỉ lấy lại kết quả khớp dự án và đúng yêu cầu đã gửi. Không tự chạy lại. Nếu chưa xác nhận được, editor tạm khóa việc ghi đè và hướng dẫn mở lại từ Projects; yêu cầu đến muộn với phiên dự án cũ bị từ chối. Giữ bản nháp SRT chưa nhập, không tự ghi đè hay xóa tệp nguồn.
+**Cách kiểm:** Dùng bản Web trên Linux và một bộ phát SRT thử nghiệm hoàn toàn cục bộ với mic tổng hợp; so xác nhận bình thường, phản hồi thất lạc trước/sau khi bridge nhận, mở lại dự án và lệnh tới muộn. So khung hình/PCM của bản dựng sau khôi phục và Undo/Redo. Đây không phải kiểm thử độ chính xác nhận dạng Whisper hoặc macOS native.

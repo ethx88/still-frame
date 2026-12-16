@@ -83,7 +83,7 @@ function isAuthorized(value) {
 }
 function status() {
   return {phase, project, projectId, error, warning, export:exportJob, exportSlot, preview:previewJob, waitPreview:true, previewTitleStable:true,
-    transcription, tracking, sourceUrl:projectId && project ? media('source', projectId) : null};
+    transcription, transcriptionReceipts:true, tracking, sourceUrl:projectId && project ? media('source', projectId) : null};
 }
 async function exists(path) {
   try { return (await stat(path)).isFile(); } catch (e) { if (e.code !== 'ENOENT') throw e; return false; }
@@ -442,14 +442,24 @@ function runLocal(cmd,args,timeout=0) {
 
 async function transcribe(body) {
   if (!project?.mic || !projectId) conflict('Record microphone audio before generating captions.');
+  const hasReceipt = ['requestId','exportSlot','projectId'].some(key => body[key] !== undefined);
+  if (hasReceipt && (!validExportKey(body.requestId) || !validExportKey(body.exportSlot) ||
+      typeof body.projectId !== 'string' || !idPattern.test(body.projectId))) bad('Invalid transcription request identity.');
   if (!whisperModel || !(await exists(resolve(whisperModel)))) throw new Problem(503,'Configure a local Whisper model with STILLFRAME_WHISPER_MODEL.');
   if (active || locked || exportJob.state === 'running' || previewJob.state === 'running' || transcription.state === 'running' || tracking.state === 'running') conflict('Wait for the current operation to finish.');
+  // Validate against the live project after the model stat. Reopening even
+  // the same project advances this slot and rejects a delayed submission.
+  if (hasReceipt && (body.projectId !== projectId || body.exportSlot !== exportSlot)) conflict('The project changed before transcription. Check the open project.');
+  if (!project?.mic || !projectId) conflict('Record microphone audio before generating captions.');
   if (project.captions?.length && body.replace !== true) conflict('This project already has captions. Remove them or explicitly replace them.');
-  const language=body.language || 'auto';
+  const language = body.language || 'auto';
   if (typeof language !== 'string' || !/^(?:auto|[a-z]{2,3})$/.test(language)) bad('Invalid speech language.');
-  const dir=projectDir(projectId);
+  const dir = projectDir(projectId);
   const tag=join(dir,'.transcription-'+randomBytes(8).toString('hex'));
-  transcription={available:true,state:'running'};
+  const identity=hasReceipt ? {requestId:body.requestId,requestSlot:body.exportSlot} : {};
+  const setJob=next => { transcription={available:true,...next,...identity}; };
+  if (hasReceipt) exportSlot=exportKey();
+  setJob({state:'running'});
   void (async () => {
     try {
       await runLocal(process.env.STILLFRAME_FFMPEG || 'ffmpeg',['-v','error','-nostdin','-i',join(dir,fileNames.mic),'-vn','-ac','1','-ar','16000','-c:a','pcm_s16le',tag+'.wav']);
@@ -458,8 +468,8 @@ async function transcribe(body) {
       if (!captions.length) throw Error('No speech captions were generated.');
       const candidate=constrainAssets({...project,captions},project);
       await persistEdits(candidate);
-      transcription={available:true,state:'done'};
-    } catch (e) { transcription={available:true,state:'error',message:e.message}; }
+      setJob({state:'done'});
+    } catch (e) { setJob({state:'error',message:e.message}); }
     finally { await Promise.all([tag+'.wav',tag+'.srt'].map(p=>rm(p,{force:true}).catch(()=>{}))); }
   })();
   return status();

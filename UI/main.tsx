@@ -12,7 +12,7 @@ type Phase = "idle"|"starting"|"recording"|"stopping"|"editing"|"error";
 type Job = { state:"idle"|"running"|"done"|"error"; url?:string; path?:string;
   progress?:number; rev?:string; requestId?:string; requestSlot?:string; available?:boolean; message?:string; index?:number; lostCount?:number; backend?:"vision"|"swift"|"opencv" };
 type Status = { phase:Phase; projectId?:string; project?:any; error?:string; warning?:string|null; sourceUrl?:string;
-  export:Job; exportSlot?:string; preview:Job; waitPreview?:boolean; previewTitleStable?:boolean; transcription?:Job; tracking?:Job };
+  export:Job; exportSlot?:string; preview:Job; waitPreview?:boolean; previewTitleStable?:boolean; transcription?:Job; transcriptionReceipts?:boolean; tracking?:Job };
 type ProjectItem = { id:string; title?:string; updatedAt:string; duration:number };
 const origin="http://127.0.0.1:"+bridgePort;
 const STOP_KEY="mod+shift+2";
@@ -23,6 +23,7 @@ const rendering = (s:Status|null) =>
 class HTTPFailure extends Error {}
 // A correlation ID, not a credential. Avoid a browser-only crypto API.
 const newRequestId=()=>Array.from({length:4},()=>Math.floor(Math.random()*0x100000000).toString(16).padStart(8,"0")).join("");
+const unknownTranscription="Could not confirm local transcription. Reopen this project from Projects before editing.";
 const unknownExport="Could not confirm the export. Check the project output before retrying.";
 async function request(path:string, payload?:object) {
   const post=payload!==undefined;
@@ -113,11 +114,13 @@ function App() {
   }
   const phase=computed(()=>state()?.phase ?? "idle");
   const busy=computed(()=>!!pending() || rendering(state()) || !!delay() || active(phase()));
-  const canEdit=()=>page()==="edit" && !!project() && !busy();
+  const transcriptionUnconfirmed=signal(false);
+  const editorBusy=()=>busy() || transcriptionUnconfirmed();
+  const canEdit=()=>page()==="edit" && !!project() && !editorBusy();
   function canRename() {
     if (canEdit()) return true;
     const s=state();
-    return page()==="edit" && !!project() && s?.previewTitleStable===true &&
+    return !transcriptionUnconfirmed() && page()==="edit" && !!project() && s?.previewTitleStable===true &&
       s.preview.state==="running" && !pending() && !delay() && !active(phase()) && !contentDirty() &&
       s.export?.state!=="running" && s.tracking?.state!=="running" && s.transcription?.state!=="running";
   }
@@ -131,6 +134,17 @@ function App() {
   // rejected run unconfirmed across successive "running" status snapshots.
   let previewRunMatchesEditor=false;
   let interruptedDraft:{id:string; project:unknown; slot:string; source:string; url:string; rev:string}|undefined;
+  let ownTranscription:{projectId:string;requestId:string;exportSlot:string}|null=null;
+  let checkTranscriptionUntil=0;
+  function clearTranscription() {
+    ownTranscription=null;
+    transcriptionUnconfirmed.set(false);
+    checkTranscriptionUntil=0;
+  }
+  const matchesTranscription=(s:Status)=>!!ownTranscription && s?.projectId===ownTranscription.projectId &&
+    !!s.transcription && s.transcription.requestId===ownTranscription.requestId &&
+    s.transcription.requestSlot===ownTranscription.exportSlot &&
+    (s.transcription.state==="running" || s.transcription.state==="done" || s.transcription.state==="error");
   let ownExport:{projectId:string;requestId:string;exportSlot:string}|null=null;
   const matchesExport=(s:Status)=>!!ownExport && s?.projectId===ownExport.projectId &&
     !!s.export && s.export.requestId===ownExport.requestId && s.export.requestSlot===ownExport.exportSlot &&
@@ -166,6 +180,14 @@ function App() {
   function adopt(s:Status, forceProject=false, confirmPreview=true) {
     if (!mounted) return;
     const old=state(), launch=startingKind;
+    const transcriptMatch=matchesTranscription(s);
+    const sameTranscriptEditor=page()==="edit" && !!id() && s.projectId===id();
+    if(ownTranscription && (forceProject || (s.projectId && s.projectId!==ownTranscription.projectId))) clearTranscription();
+    else if(transcriptMatch) {
+      if(transcriptionUnconfirmed() && s.transcription?.state==="running" && sameTranscriptEditor) report("");
+      transcriptionUnconfirmed.set(false);
+      if(s.transcription?.state!=="running") clearTranscription();
+    }
     const interrupted=offline() ? interruptedDraft : undefined;
     interruptedDraft=undefined;
     const sameEditor=!forceProject && page()==="edit" && s.phase==="editing" && !!s.project &&
@@ -196,7 +218,9 @@ function App() {
     if (s.tracking?.state==="done" && old?.tracking?.state==="running") {
       replaceProject(s); report(s.tracking.message || "Mask tracking finished. Review the rendered preview.");
     }
-    if (s.transcription?.state==="done" && old?.transcription?.state==="running") {
+    const legacyTranscript=!s.transcriptionReceipts || !s.transcription?.requestId;
+    if (s.transcription?.state==="done" && sameTranscriptEditor &&
+        (transcriptMatch || (legacyTranscript && !ownTranscription && old?.transcription?.state==="running"))) {
       replaceProject(s); report("Captions ready. Review the transcript before export.");
     }
     if (s.preview?.state==="idle") previewURL.set("");
@@ -224,7 +248,9 @@ function App() {
       }
     }
     for (const name of ["preview","transcription","tracking"] as const) {
-      if (s[name]?.state==="error" && old?.[name]?.state!=="error") {
+      if (s[name]?.state==="error" &&
+          (name!=="transcription" || (sameTranscriptEditor && (transcriptMatch || (legacyTranscript && !ownTranscription)))) &&
+          (old?.[name]?.state!=="error" || (name==="transcription" && transcriptMatch))) {
         // The previous draft URL is no longer served after a failed refresh.
         // Keep the source clock and let the editor return to the original.
         if (name==="preview") previewURL.set("");
@@ -494,6 +520,41 @@ function App() {
       if(rejected) throw error;
     }
   }
+  async function sendTranscription(target:string,args:object) {
+    const before=state(), slot=before?.exportSlot;
+    if(!before?.transcriptionReceipts || !slot) {
+      adopt(await request("transcribe",args));
+      return;
+    }
+    if(!target || target!==id() || before.projectId!==target) throw Error("Project changed before transcription.");
+    const run=ownTranscription={projectId:target,exportSlot:slot,requestId:newRequestId()};
+    try {
+      const result:Status=await request("transcribe",{...args,...run});
+      if(!matchesTranscription(result)) throw Error(unknownTranscription);
+      adopt(result);
+      return;
+    } catch(error) {
+      if(error instanceof HTTPFailure) { clearTranscription(); throw error; }
+      if(!mounted || ownTranscription!==run) return;
+      try {
+        const recovered:Status=await request("status");
+        if(!mounted || ownTranscription!==run) return;
+        if(matchesTranscription(recovered) || (recovered.projectId && recovered.projectId!==run.projectId)) {
+          adopt(recovered);
+          return;
+        }
+      } catch {
+        if(!mounted || ownTranscription!==run) return;
+        offline.set(true);
+      }
+      // An idle or unrelated status cannot rule out a request that will
+      // arrive later. Block stale edits until a matching receipt or a
+      // deliberate reopen (which changes the slot at the bridge).
+      transcriptionUnconfirmed.set(true);
+      checkTranscriptionUntil=Date.now()+8000;
+      throw Error(unknownTranscription);
+    }
+  }
   function editorAction(action:"export"|"preview"|"transcribe"|"autozooms"|"captions/export"|"track-mask",args:object={}) {
     if(!canEdit()) return;
     const target=id();
@@ -503,6 +564,7 @@ function App() {
         if(id()!==target) throw Error("Project changed before export. Check the open project.");
         await sendExport(args); return;
       }
+      if(action==="transcribe") { await sendTranscription(target,args); return; }
       if(action==="preview") {
         // The bridge retires the old URL as soon as it accepts a refresh.
         // Keep the current player mounted but block reopening that URL, even
@@ -619,7 +681,8 @@ function App() {
     return ()=>{alive=false;clearInterval(timer); hotkey.set(false); GlobalShortcut.unregister(STOP_KEY);};
   });
   const timer=setInterval(()=>{
-    if(offline() || active(phase()) || rendering(state()) || !state()) void poll();
+    if(offline() || active(phase()) || rendering(state()) || !state() ||
+       (transcriptionUnconfirmed() && Date.now()<checkTranscriptionUntil)) void poll();
   },750);
   cleanup(()=>{mounted=false;clearInterval(timer);clearInterval(delayTimer);cancelScheduledSave();});
   void poll();
@@ -629,6 +692,7 @@ function App() {
     if(offline()) return "Local recorder unavailable. Retrying…";
     if(failure()) return failure();
     if(pending()) return pending()+"…";
+    if(transcriptionUnconfirmed() && page()==="edit") return unknownTranscription;
     if(s?.export?.state==="running") return progress(matchesExport(s)?exporting():"Exporting",s.export);
     if(s?.preview?.state==="running") return progress("Rendering preview",s.preview);
     if(s?.tracking?.state==="running") return s.tracking.backend==="vision" ? "Following mask with Apple Vision…" : s.tracking.backend==="swift" ? "Following mask with Swift…" : "Following mask target locally…";
@@ -759,9 +823,9 @@ function App() {
         </If>
         <If when={page()==="edit" && !!project()}>
           <Each of={id()?[id()]:[]}>{()=>
-            <Editor project={project} report={report} update={update} busy={busy} sliderKeySave={sliderKeySave} captionNotice={captionNotice.set} srtDraft={srtDraft.set}
+            <Editor project={project} report={report} update={update} busy={editorBusy} sliderKeySave={sliderKeySave} captionNotice={captionNotice.set} srtDraft={srtDraft.set}
               videoURL={sourceURL} previewURL={previewURL} previewMedia={()=>editorAction("preview")}
-              previewPending={()=>startingPreview() || state()?.preview?.state==="running"}
+              previewPending={()=>transcriptionUnconfirmed() || startingPreview() || state()?.preview?.state==="running"}
               exportMedia={exportMedia} exportUnavailable={offline}
               trackMask={(index:number,anchor?:number)=>editorAction("track-mask",{index,anchor,projectId:id()})}
               tracking={()=>state()?.tracking || {state:"idle"}}

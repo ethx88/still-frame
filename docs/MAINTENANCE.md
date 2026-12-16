@@ -901,3 +901,23 @@ only browser clipboard acknowledgements; verify trusted real writes and
 failure with the browser's fallback declined, then verify one output per
 explicit export, prior files intact, exact frame/PTS/PCM parity and no
 project edit. Native clipboard behavior needs a Mac.
+
+### Local transcript receipt and uncertain acknowledgement (0.5.100)
+
+Supported bridges advertise transcriptionReceipts. A request with a complete
+project ID, slot and request ID consumes the slot only on acceptance and
+publishes its own matching running/done/error receipt. A deliberate reopen
+rotates the slot; an old request cannot later affect the same or a different
+project. Clients without the capability retain the earlier endpoint
+contract. A definite validation response stays an error. After ambiguous
+transport, get status without re-running transcription. Only adopt a matching
+receipt for the open project. If status is idle, unavailable, or unrelated,
+keep the editor fenced against writes until a confirmed receipt appears or the
+project is deliberately reopened through Projects; reconnect checks do not
+send a second transcription. Never infer ownership from captions alone.
+
+The test uses a local deterministic SRT emitter after real microphone
+extraction, not Whisper recognition. Confirm old preview retirement only
+for the actual successful content change, manual SRT text still editable,
+capsule output/PCM, Undo/Redo, before-dispatch and after-acceptance failure,
+delayed old-slot submission and equivalent media on the ordinary path.
