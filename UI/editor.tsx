@@ -4,6 +4,7 @@ import { buildCaptionPreview } from "./caption-preview.mjs";
 import { buildRangeSelection, canSplitAt, keepsMediaOutside } from "./range-selection.mjs";
 import { decodeSelectedSrt, SRT_PICK_OPTIONS, SrtFileError } from "./srt-picker";
 import { FRAME_GUIDE_ANGLE, webFrameGuideAngle } from "./frame-guide";
+import { SourceMotion } from "./source-motion";
 import {
   buildPlaybackIndex, createHistory, cut, DEFAULT_STYLE, outputDuration, outputToSource,
   PLAYBACK_INDEX_MIN_SEGMENTS, setSpeed, sourceToOutput,
@@ -17,6 +18,7 @@ import { Action, Adjust, type SliderSaveKey, C, clamp, clock, ColorField, field,
 const swatches = ["#19253D", "#57488D", "#256463", "#9D4E44", "#E1D7C9", "#101115"];
 const aspects = ["16:9", "9:16", "1:1", "4:5", "4:3", "source"];
 const tabs = ["Frame", "Zoom", "Mask", "Mix", "Text"];
+const motionTabs = [...tabs, "Motion"];
 type TrackingStatus = { state: string; index?: number; message?: string; lostCount?: number };
 const maskFields = (m: Area) => [m.x, m.y, m.width, m.height].map(v => String(Math.round(v * 10000) / 100));
 const inSpan = (m: Mask, t: number) => t >= m.start && t < m.end;
@@ -1050,13 +1052,17 @@ export function Editor(props: any) {
 
       <View testID="inspector" style={{ width: 292, backgroundColor: C.panel, borderLeftWidth: 1, borderColor: C.line }}>
         <View style={{ ...row, paddingHorizontal: 12, height: 49, gap: 3 }}>
-          <Each of={tabs}>{(name) => (
-            <Action id={"tab-" + name()} label={name()} selected={tab() === name()} grow tone="quiet" small
+          <Each of={props.motionIdentity?.() ? motionTabs : tabs}>{(name) => (
+            <Action id={"tab-" + name()} label={name()} selected={tab() === name()} grow tone="quiet" small tight={!!props.motionIdentity?.()}
               run={() => { forgetGap(); tab.set(name()); if (name() === "Mask") mode(false); }} />
           )}</Each>
         </View>
         <Rule />
         <Scroll testID="inspector-scroll" style={{ flex: 1 }} contentStyle={{ padding: 16, gap: 18 }}>
+          <If when={tab() === "Motion" && !!props.motionIdentity?.()}>
+            <SourceMotion source={()=>!rendered()} available={()=>!busy() && !!sourceURL() && !props.exportUnavailable?.()}
+              identity={props.motionIdentity} range={()=>[start(),end()]} run={props.checkMotion} jump={t=>seek(t)} />
+          </If>
           <If when={tab() === "Frame"}>
             <Section title="Canvas" note={style().aspect}>
               <View style={{ ...row, flexWrap: "wrap" }}>

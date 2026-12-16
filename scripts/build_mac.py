@@ -82,8 +82,8 @@ def info(name, bundle_id, executable, icon=True):
         "CFBundleExecutable": executable,
         "CFBundleDevelopmentRegion": "vi",
         "CFBundlePackageType": "APPL",
-        "CFBundleShortVersionString": "0.5.102",
-        "CFBundleVersion": "95",
+        "CFBundleShortVersionString": "0.5.103",
+        "CFBundleVersion": "96",
         "CFBundleSupportedPlatforms": ["MacOSX"],
         "LSMinimumSystemVersion": MAC_TARGET,
         "LSUIElement": True,
@@ -101,7 +101,8 @@ def info(name, bundle_id, executable, icon=True):
 
 
 def app_files():
-    runtime = ["bridge.mjs", "subtitles.mjs", "Core/timeline.mjs", "Core/timeline.d.mts",
+    runtime = ["bridge.mjs", "subtitles.mjs", "Core/timeline.mjs", "Core/timeline.d.mts", "Core/source-motion.mjs",
+               "scripts/check-capture-motion.py",
                "Demo/events.json", "Demo/screen.mov", "Demo/camera.mov", "UI/nsh.json",
                "UI/main.tsx", "Render/render.py"]
     for path in (ROOT / "Render").glob("*.py"):

@@ -8,6 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { formatEditedSrt, parseSrt, SrtTimingConflict } from './subtitles.mjs';
+import { createSourceMotion } from './Core/source-motion.mjs';
 import { autoZooms, createProject, trackingWarnings, validateProject } from './Core/timeline.mjs';
 
 const base = dirname(fileURLToPath(import.meta.url));
@@ -40,7 +41,7 @@ let active = null, project = null, projectId = null, phase = 'idle', error = nul
 let exportJob = {state:'idle'}, previewJob = {state:'idle'};
 const exportKey = () => randomBytes(16).toString('hex');
 const validExportKey = value => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value);
-let exportSlot = exportKey();
+let exportSlot = exportKey(), motionEpoch = exportKey();
 const previewWaiters = new Set(), mediaResponses = new Set();
 // Keep the existing UI heartbeat and progress updates. A preview status
 // response may wake earlier once its validated result is published.
@@ -77,12 +78,18 @@ class Problem extends Error {
 const bad = error => { throw new Problem(400, error); };
 const conflict = error => { throw new Problem(409, error); };
 
+const motion=createSourceMotion({data,python:process.env.STILLFRAME_PYTHON || 'python3',
+  script:join(base,'scripts','check-capture-motion.py'),
+  context:()=>({ready:!exiting && !active && !locked && phase==='editing' &&
+    previewJob.state!=='running' && exportJob.state!=='running',id:projectId,epoch:motionEpoch,duration:project?.duration}),
+  register:child=>{jobs.add(child);jobGroups.add(child);},
+  unregister:child=>jobs.delete(child), signal:signalJob});
 function isAuthorized(value) {
   return typeof value === 'string' && value.length === auth.length &&
     Buffer.byteLength(value) === auth.length && timingSafeEqual(Buffer.from(value), auth);
 }
 function status() {
-  return {phase, project, projectId, error, warning, export:exportJob, exportSlot, preview:previewJob, waitPreview:true, previewTitleStable:true,
+  return {phase, project, projectId, error, warning, export:exportJob, exportSlot, motionEpoch, preview:previewJob, waitPreview:true, previewTitleStable:true,
     transcription, transcriptionReceipts:true, tracking, sourceUrl:projectId && project ? media('source', projectId) : null};
 }
 async function exists(path) {
@@ -108,6 +115,7 @@ function retirePreview() {
   if (previewJob.state !== 'running') previewJob={state:'idle'};
 }
 function switchProject(next,id) {
+  motion.reset(); motionEpoch=exportKey();
   retirePreview();
   project=next; projectId=id; exportSlot=exportKey(); projectRevision++; previewRevision++; tracking={state:'idle'};
 }
@@ -216,6 +224,7 @@ async function finishCapture(run, code) {
 async function startCapture(body) {
   if (active || locked || exportJob.state === 'running' || previewJob.state === 'running' || transcription.state === 'running' || tracking.state === 'running') conflict('Wait for the current operation to finish.');
   const id = randomUUID(), dir = projectDir(id), args = captureArgs(body, dir);
+  motion.reset();
   locked = true;
   try {
     await mkdir(dir,{mode:0o700});
@@ -337,6 +346,7 @@ async function renderMedia(body, preview) {
     if (preview) setPreviewJob(x);
     else exportJob = {...x, ...(hasReceipt ? {requestId:body.requestId,requestSlot:body.exportSlot} : {})};
   };
+  motion.interrupt();
   locked = true;
   if (!preview) {
     // Claim the slot before the first await: a status check can overtake a
@@ -653,6 +663,8 @@ const server = createServer(async (req,res) => {
         } finally { locked = false; }
         value=status(); break;
       }
+      case 'POST /api/source-motion': value=await motion.check(await body(req),res); break;
+      case 'POST /api/source-motion/cancel': value=motion.cancel(await body(req)); break;
       case 'POST /api/track-mask': value=await trackMask(await body(req)); break;
       case 'POST /api/transcribe': value=await transcribe(await body(req)); break;
       case 'POST /api/captions/import': {
@@ -686,14 +698,15 @@ const server = createServer(async (req,res) => {
       case 'POST /api/export': value=await renderMedia(await body(req),false); break;
       default: throw new Problem(404,'Not found.');
     }
-    send(res,200,value);
-  } catch (e) { if (!res.headersSent) send(res,e.status || 500,{error:e.message}); else res.destroy(); }
+    if (!res.destroyed) send(res,200,value);
+  } catch (e) { if (!res.destroyed && !res.headersSent) send(res,e.status || 500,{error:e.message}); else res.destroy(); }
 });
 server.on('error',e => { console.error(e.message); process.exitCode = 1; });
 server.listen(configPort,'127.0.0.1',() => console.log('Stillframe bridge listening on ' + origin));
 function shutdown() {
   if (exiting) return;
   exiting = true;
+  motion.reset();
   for (const done of previewWaiters) done();
   server.close();
   // A player that stopped reading must not keep the app alive during quit.

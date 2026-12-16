@@ -47,10 +47,10 @@ def find_probe():
     raise DiagnosticError("FFprobe is unavailable. Use the FFmpeg toolchain installed for Stillframe.")
 
 
-def streams(ffprobe, file):
+def streams(ffprobe, file, screen_only=False):
     args = [ffprobe, "-v", "error", "-protocol_whitelist", "file", "-f", "mov", "-enable_drefs", "0", "-show_entries",
             "stream=codec_name,codec_type,has_b_frames,time_base,start_pts,duration_ts,sample_rate,channels",
-            "-of", "json", "-i", file]
+            *(["-select_streams", "v"] if screen_only else []), "-of", "json", "-i", file]
     try:
         result = subprocess.run(args, capture_output=True, check=True, timeout=20)
         doc = json.loads(result.stdout)
@@ -153,7 +153,7 @@ class Window:
         }
 
 
-def cadence(lines, base, fps, lo, hi, static):
+def cadence(lines, base, fps, lo, hi, static, source_time=False):
     windows = [Window(base, fps, lo, hi)]
     if static:
         windows.append(Window(base, fps, *static))
@@ -170,6 +170,8 @@ def cadence(lines, base, fps, lo, hi, static):
             raise DiagnosticError("Screen timestamps are not strictly increasing in packet order.")
         previous = value
         if first is None:
+            if source_time and value != 0:
+                raise DiagnosticError("The original video does not start on the Source clock.")
             first = value
         relative = value-first
         for window in windows:
@@ -186,14 +188,15 @@ def cadence(lines, base, fps, lo, hi, static):
     }
 
 
-def read_cadence(ffprobe, file, base, fps, lo, hi, static):
+def read_cadence(ffprobe, file, base, fps, lo, hi, static, source_time=False):
     args = [ffprobe, "-v", "error", "-protocol_whitelist", "file", "-f", "mov", "-enable_drefs", "0", "-select_streams", "v:0",
-            "-show_packets", "-show_entries", "packet=pts", "-of", "compact=p=0:nk=0", "-i", file]
+            "-show_packets", "-show_entries", "packet=pts", "-of", "compact=p=0:nk=0",
+            *(["-read_intervals", f"%{float(hi):.6f}"] if source_time else []), "-i", file]
     try:
         with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                               text=True, encoding="ascii", errors="replace") as proc:
             try:
-                result = cadence(proc.stdout, base, fps, lo, hi, static)
+                result = cadence(proc.stdout, base, fps, lo, hi, static, source_time)
             except BaseException:
                 proc.kill()
                 raise
@@ -204,20 +207,24 @@ def read_cadence(ffprobe, file, base, fps, lo, hi, static):
         raise DiagnosticError("Cannot run FFprobe on the local recording.") from None
 
 
-def diagnose(folder, fps, lo, hi, static):
+def diagnose(folder, fps, lo, hi, static, source_time=False):
     if not folder.is_dir():
         raise DiagnosticError("Choose a local folder containing a completed recording.")
     file = local_file(folder, "screen.mov", required=True)
     ffprobe = find_probe()
-    rows = streams(ffprobe, file)
+    rows = streams(ffprobe, file, source_time)
     video = [r for r in rows if r.get("codec_type") == "video"]
     if len(video) != 1 or video[0].get("codec_name") != "h264" or video[0].get("has_b_frames") != 0:
         raise DiagnosticError("Expected one H.264 screen track without frame reordering, as written by Capture.")
     try:
         base = time_base(video[0])
+        if source_time and ticks(video[0].get("start_pts")) != 0:
+            raise ValueError
     except ValueError:
         raise DiagnosticError("The screen track has no usable timestamp clock.") from None
-    data = read_cadence(ffprobe, file, base, fps, lo, hi, static)
+    data = read_cadence(ffprobe, file, base, fps, lo, hi, static, source_time)
+    if source_time:
+        return data
     try:
         screen_start = ticks(video[0]["start_pts"])*base
     except (ValueError, KeyError):
@@ -245,15 +252,18 @@ def main():
     parser.add_argument("--end", type=seconds_arg, help="Exclusive motion-window end, same clock.")
     parser.add_argument("--static", type=seconds_arg, nargs=2, metavar=("START", "END"),
                         help="Optional manually labeled static reference, separate from the motion interval.")
+    parser.add_argument("--source-window", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.end is not None and args.end <= args.start:
         parser.error("The window end must be after its start.")
+    if args.source_window and (args.end is None or args.end-args.start > 30 or args.static):
+        parser.error("Motion checks require one Source window of at most 30 seconds.")
     if args.static:
         start, end = args.static
         if end <= start or not (end <= args.start or (args.end is not None and args.end <= start)):
             parser.error("The static reference must be positive length and disjoint from the measured window.")
     try:
-        print(json.dumps(diagnose(args.folder.absolute(), args.fps, args.start, args.end, args.static), indent=2))
+        print(json.dumps(diagnose(args.folder.absolute(), args.fps, args.start, args.end, args.static, args.source_window), indent=2))
     except DiagnosticError as error:
         print(str(error), file=sys.stderr)
         return 2

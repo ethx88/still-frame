@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.102 preview.**
+**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.103 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -669,3 +669,9 @@ Nếu một thư mục tên `project.json` chặn thao tác lưu, Stillframe hư
 **Đã làm:** Thêm lệnh chẩn đoán tùy chọn, chỉ đọc mốc thời gian trong `screen.mov` sau khi dừng quay, theo mốc 30/60 fps được chọn lúc quay. Đo khoảng cách trung bình, lớn nhất và vị trí của khoảng lớn nhất; vùng đứng yên do người kiểm đánh dấu được báo riêng. Không chạy trong lúc quay, không đổi UI, cài đặt ghi, mask, Draft hay export. Mốc đầu của track âm thanh trong tệp không phải phép đo độ lệch hình–tiếng thực tế.
 
 **Còn lại:** Đo cùng cảnh cuộn/kéo trên Mac thật, lặp 60 fps và 30 fps ở cùng kích cỡ, tách đoạn đứng yên và đo hình/tiếng bằng tín hiệu mốc. Chưa kiểm ScreenCaptureKit hoặc xác nhận độ mượt trên Mac. Chỉ đổi luồng ghi khi phép đo cho thấy điểm nghẽn và cách sửa giữ nguyên hình, tiếng và mốc thời gian.
+
+**16/12 · Phase 4, 0.5.103 preview: kiểm tra nhịp của bản quay gốc ngay trong Source.**
+
+**Đã làm:** Trong **Source → Motion**, chọn In/Out của đoạn đang chuyển động (tối đa 30 giây), chọn mục tiêu 30/60 fps đã dùng lúc quay rồi bấm kiểm tra. Xem khoảng trung bình, khoảng lớn nhất và đi tới vị trí đó. Đo từ track màn hình đã lưu; không render, xuất, tự lưu hay đọc mic. Kết quả cũ không theo sang dự án, vùng, đồng hồ hoặc lựa chọn fps khác. Đoạn đứng yên có thể giữ nguyên hình lâu; đây không phải đếm khung hình rớt.
+
+**Còn lại:** Ưu tiên kiểm tra quay thật khi kéo cửa sổ/cuộn nhanh trên macOS; cân nhắc lựa chọn quay 1080p60 riêng khi đo lặp lại cho thấy tải ở độ phân giải cao. Chưa kiểm chứng trên Mac; không đổi luồng quay, cấu hình mặc định, thời gian hình–tiếng, giao diện nhận dạng âm thanh, mask, hoặc tốc độ Draft.
