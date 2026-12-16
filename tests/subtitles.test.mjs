@@ -131,3 +131,48 @@ test('normalizing spacers is independent of indexed versus simple SRT timing',()
   assert.ok(rows.length>500);
   assert.ok(rows.every(x=>x.end>x.start));
 });
+
+test('SRT millisecond boundaries have one seconds conversion, including hour and minute fields',()=>{
+  assert.deepEqual(parseSrt(
+    '1\n00:00:01.140 --> 00:00:01,150\nĐường về\n\n'+
+    '2\n19:23:47,301 --> 19:23:50.100\nGiờ\n\n'+
+    '3\n9999:59:58.997 --> 9999:59:59,999\nĐà Nẵng\n',
+    36_000_000),[
+    cue(1140/1000,1150/1000,'Đường về'),
+    cue(69_827_301/1000,69_830_100/1000,'Giờ'),
+    cue(35_999_998_997/1000,35_999_999_999/1000,'Đà Nẵng')]);
+});
+
+test('SRT round trips at a fractional split when the source and edited clocks agree',()=>{
+  const segments=[cut(0,1.14),cut(1.14,3)];
+  const text='Đường về Đà Nẵng 🎵';
+  const project={duration:3,segments,captions:[cue(0,3,'Đường về\n \t\nĐà Nẵng 🎵')]};
+  const snapshot=structuredClone(project);
+  const first=formatEditedSrt(project);
+  const imported=parseSrt(first,3);
+  assert.deepEqual(imported,[cue(0,1.14,text),cue(1.14,3,text)]);
+  const oneLine=formatEditedSrt({...project,captions:[cue(0,3,text)]});
+  assert.equal(formatEditedSrt({...project,captions:imported}),oneLine);
+  assert.equal(formatEditedSrt({...project,captions:parseSrt(oneLine,3)}),oneLine);
+  assert.deepEqual(project,snapshot);
+});
+
+test('centisecond split matrix preserves exact sidecar bytes through two exports',()=>{
+  for (let i=1;i<6000;i++) {
+    const t=i/100;
+    const segments=[cut(0,t),cut(t,60)];
+    const project={duration:60,segments,captions:[cue(0,60,'Đường về')]};
+    const first=formatEditedSrt(project);
+    const imported=parseSrt(first,60);
+    assert.equal(imported[0].end,t);
+    assert.equal(imported[1].start,t);
+    assert.equal(formatEditedSrt({...project,captions:imported}),first);
+  }
+});
+
+test('exact SRT parsing does not permit a genuine occupied sub-millisecond slot',()=>{
+  const captions=parseSrt('1\n00:00:00,000 --> 00:00:00,396\nĐầu\n\n'+
+    '2\n00:00:00,396 --> 00:00:00,397\nNgắn\n\n'+
+    '3\n00:00:00,397 --> 00:00:00,401\nSau\n',1);
+  assert.throws(()=>formatEditedSrt(single(captions,4)),conflict);
+});

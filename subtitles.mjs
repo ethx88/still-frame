@@ -3,7 +3,9 @@ const cue = new RegExp('^' + stamp + '\\s+-->\\s+' + stamp + '(?:\\s+.*)?$');
 function secs(parts) {
   let [h,m,s,ms] = parts.map(Number);
   if (m > 59 || s > 59) return NaN;
-  return h*3600 + m*60 + s + ms/1000;
+  // Convert once from exact SRT milliseconds. Adding fractional seconds to
+  // whole seconds can put an imported cue one float past an identical cut.
+  return (h*3_600_000 + m*60_000 + s*1000 + ms)/1000;
 }
 export function parseSrt(raw,duration) {
   if (typeof raw !== 'string' || !Number.isFinite(duration) || duration <= 0 || raw.length > 2_000_000) throw Error('Invalid subtitle source.');

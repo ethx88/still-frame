@@ -1,4 +1,6 @@
-# Stillframe 0.5.95 source preview for macOS
+# Stillframe 0.5.96 source preview for macOS
+
+An imported SRT timestamp now converts once from its exact millisecond value. At an unchanged time boundary, this avoids a false sub-millisecond cue when exporting a file again. Real timing conflicts still reject the export. SRT exports use the edited timeline; imports use the source timeline.
 
 In Source, stepping from an exact 1/30-second keyboard grid position reaches the exact next grid position. This prevents Split from saving an unintended near-zero segment at some cut edges. The keyboard step is independent of source or export FPS; typed/off-grid times and Draft navigation are unchanged. Checked on the packaged Web preview, not native macOS.
 
