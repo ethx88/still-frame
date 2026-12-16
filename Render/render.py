@@ -574,7 +574,11 @@ class Graph:
                      f"crop={side}:{side},setsar=1{flip}[camSquare]")
             first = first_camera_frame(assets["camera"], streams["camera"]["video"], self.cuts, self.fps, self.frames)
             base = av_enhance.composite_camera(self, base, style, rec, motion, w, h, sw, sh, side, first)
-        if subtitles and art.captions(self.tmp/"text.ass", subtitles, self.cuts, w, h):
+        # Video/zoom and the canvas or other overlay branches above retain
+        # the same zero-based PTS grid at self.fps. Pass it only to burn-in;
+        # audio and the standalone SRT keep their original clocks.
+        if subtitles and art.captions(self.tmp/"text.ass", subtitles, self.cuts,
+                                      w, h, self.fps, self.frames):
             self.add(f"[{base}]ass=filename=text.ass[captioned]")
             base = "captioned"
         if gif:

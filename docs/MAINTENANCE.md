@@ -846,3 +846,23 @@ still rejects without changing earlier sidecars or the project.
 Run `node --test tests/subtitles.test.mjs` for a 5,999-split matrix and
 hour/minute limits. Compare real packed bridge export/import and smoke
 test Draft/MP4 pixels, PTS and PCM against the last tested release.
+
+### Frame-aligned burned captions (0.5.97)
+
+Keep ASS text, layer order and clipped spans. Project caption time is still
+source time, and Source guides and standalone SRT are not burn-in clocks.
+For the five editor speeds, build the edited clock from exact decimal cut
+coordinates. After intersecting each cue with kept cuts, use the first
+frame at or after each endpoint. An empty frame range emits no Dialogue.
+For CFR frame n>0 the last ASS centisecond strictly before n/fps is still
+strictly after the previous frame for integer fps≤60. Use 0 for frame zero.
+Only the ASS Dialogue thresholds change; never retime a compositor,
+change the mask graph, or add a subtitle filter to a frame-empty result.
+Valid hand-authored speeds outside the editor keep their prior behavior.
+59.94 Hz source footage is valid; render output presets are integer rates.
+
+Use `python3 -B Render/test_caption_clock.py` for exact frame membership,
+disjoint/overlapping cuts and cues, no-frame cases, and actual filter-input
+CFR PTS. Compare ordinary packed Web/SRT import, Draft and MP4 30/60
+against the 66–266 ms cue, 60–260 ms control and an interval containing
+exactly one frame. A sidecar comparison alone cannot verify burn-in.
