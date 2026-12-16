@@ -978,3 +978,16 @@ For the short moving 1080p/4K source fixtures and a 6 s selection late in a
 120 s source, three paired medians (30→60) were 1.04→1.51, 2.14→2.61 and
 1.28→1.59 seconds; peak per-process RSS medians were about 203→211, 307→336
 and 126→132 MiB. Reconfirm on an actual Mac before judging native performance.
+
+### Capture warning: do not infer source loss from a writer aggregate (0.5.106)
+
+`writerPressure` still counts rejected writer submissions, including repeated
+screen pictures such as a static/closing hold, plus audio buffers. The user
+warning only lists positive components and suggests reviewing the relevant
+part of the recording. It neither recommends an FPS nor attributes a cause
+based on those totals. The lab-only `screenFlow` stays optional and is not
+needed for the warning. Replay controls in `Capture/Tests/ScreenFlowTests.swift`
+cover the exact 600-tick/s 60 fps closing boundary at 30→31 ticks, writer
+ready/blocked, real source pressure and audio-only pressure. Capture decisions
+and presentation clocks are not changed. The Linux replay is not a macOS
+measurement.

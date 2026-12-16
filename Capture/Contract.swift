@@ -152,6 +152,22 @@ struct WriterPressure: Codable {
     }
 }
 
+/// The legacy counters include both true screen updates and repeated or
+/// closing holds. An unavailable input is not an estimate of missed capture
+/// updates, and cannot select a recording FPS (or a cause) after the fact.
+func writerPressureWarning(skippedVideo: Int, skippedAudio: Int) -> String? {
+    guard skippedVideo > 0 || skippedAudio > 0 else { return nil }
+    var skipped: [String] = []
+    if skippedVideo > 0 { skipped.append("\(skippedVideo) lượt ghi hình (có thể gồm khung giữ)") }
+    if skippedAudio > 0 { skipped.append("\(skippedAudio) gói âm thanh") }
+    let check = skippedVideo > 0 && skippedAudio > 0
+        ? "Xem và nghe lại video để kiểm tra chuyển động và âm thanh."
+        : skippedVideo > 0
+            ? "Xem lại video để kiểm tra chuyển động."
+            : "Nghe lại video để kiểm tra âm thanh."
+    return "Bộ ghi chưa sẵn sàng nên đã bỏ qua " + skipped.joined(separator: " và ") + ". " + check
+}
+
 // Opt-in screen-only aggregate diagnostics. No timestamps, media, or
 // source identifiers are serialized by these types.
 @inline(__always)
