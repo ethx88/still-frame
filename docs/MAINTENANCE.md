@@ -756,3 +756,18 @@ frames and exact MP4 bytes after a rejected gesture. The NSH test file
 `UI/zoom-gesture.test.tsx` covers the simulated headless path; also check the
 real packaged Web player and bridge. Do not change the renderer or masks to
 fix a gesture ownership bug, or treat this as native macOS validation.
+
+### Standalone SRT cue text (0.5.92)
+
+Export treats empty or ASCII-space/tab-only lines inside each cue body as
+separator-like and removes them in the sidecar only. Leave other text,
+including indentation, accents, nonbreaking spaces and single line breaks
+(LF/CRLF/CR), alone. The source caption, burn-in renderer, import validation,
+cue numbering, cut mapping, and 1 ms timing repair do not change. Import
+already flattens cue whitespace. Exported times refer to the edited video;
+use a matching edited source for reimport when playback alignment matters.
+Use tests/subtitles.test.mjs for ordinary byte parity, dense and small cut
+paths, whitespace/EOL pairs, and timing conflicts. On packed Web, edit a
+caption across mixed-rate cuts, export it and verify that the app accepts
+its own sidecar. Check that export alone does not save the project or
+rerender video, and a rejected malformed SRT still leaves the draft intact.

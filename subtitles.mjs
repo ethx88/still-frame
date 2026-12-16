@@ -87,6 +87,22 @@ function fitMilliseconds(rows) {
 }
 
 
+// A blank line ends an SRT cue. Remove separator-like lines only from the
+// cue body, leaving authored text (and the burn-in renderer) untouched.
+function sidecarText(text) {
+  if (!/[\r\n]/.test(text)) return text;
+  const lines = text.split(/(\r\n|[\r\n])/);
+  const blank = line => /^[ \t]*$/.test(line);
+  let first = 0, last = lines.length - 1;
+  while (first < last && blank(lines[first])) first += 2;
+  while (last > first && blank(lines[last])) last -= 2;
+  for (let i = first + 2; i < last; i += 2) {
+    // Keep the original newline after the preceding nonempty row.
+    if (blank(lines[i])) { lines[i] = ''; lines[i+1] = ''; }
+  }
+  return lines.join('');
+}
+
 export function formatEditedSrt(project) {
   const segments = project.segments || [{start:0,end:project.duration,rate:1}];
   const captions = project.captions || [];
@@ -137,5 +153,5 @@ export function formatEditedSrt(project) {
   out.sort((a,b)=>a.start-b.start || a.end-b.end);
   if (needsFit) fitMilliseconds(out);
   return out.map((x,i)=>
-    (i+1)+'\n'+clock(x.from)+' --> '+clock(x.to)+'\n'+x.text.replace(/\r?\n\r?\n/g,'\n')+'\n').join('\n');
+    (i+1)+'\n'+clock(x.from)+' --> '+clock(x.to)+'\n'+sidecarText(x.text)+'\n').join('\n');
 }

@@ -1,4 +1,6 @@
-# Stillframe 0.5.91 source preview for macOS
+# Stillframe 0.5.92 source preview for macOS
+
+In 0.5.92, standalone SRT export removes blank spacer lines inside each cue so they cannot be mistaken for cue boundaries. This only affects the sidecar: saved captions and video burn-in keep their authored spacing. SRT import still uses original source times and flattens whitespace; import into a matching edited video to reuse exported times.
 In 0.5.91, interrupted magnification and focus drags cannot change the wrong Zoom clip after switching clips or tabs, removing a clip, or waiting through an edit lock.
 
 The Frame color filters now show when editing is temporarily locked. After the current save, preview or export ends, choose the filter again; the app does not replay a blocked choice.
