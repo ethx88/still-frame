@@ -1,4 +1,4 @@
-# Stillframe 0.5.101 source preview for macOS
+# Stillframe 0.5.102 source preview for macOS
 
 In the Web editor, the manual zoom canvas no longer takes keyboard focus while it is placing a zoom point. Enter or Space cannot save a fabricated top-left point. Use the Horizontal focus and Vertical focus sliders with a keyboard; mouse and touch still place a point on the canvas.
 
@@ -145,6 +145,10 @@ On the first recording, macOS may ask for Screen & System Audio Recording, Micro
 2. Record and stop. Stillframe keeps the screen video, optional audio/camera tracks and pointer events separately for editing.
 3. Edit ranges, speed and framing. Customize zoom, webcam shape, border, background, pointer effects and audio. Choose **Highlight** or **Sensitive** and add a timed mask. For moving pixels in an existing recording, follow the local visual-tracking setup in `docs/MASKS.md`. Inspect the original or render an edited draft before export.
 4. Export H.264/AAC or HEVC/AAC MP4 with a quality preset, or a silent GIF. Edits and exports stay local. Masks do not alter the source recording. Blur and highlight are not redaction; inspect any sensitive export frame by frame before sharing.
+
+### Optional: inspect timing in an original recording
+
+The read-only source preview includes a [recording cadence diagnostic](Capture/README.md#read-only-recording-cadence-check) for 30/60 fps captures. It checks the saved screen stream rather than the speed of playback or Draft. It is not run during recording and does not change the capture settings, audio, or project.
 
 ### Optional: generate local captions
 

@@ -934,3 +934,11 @@ validation. Do not move/replace an external blocker or make an automatic
 retry. Keep the dirty edit, history, current-project ownership and old
 render receipts subject to the existing validity rules. Test with a
 directory at the actual destination and with controlled unexpected I/O.
+
+### Original capture cadence baseline (0.5.102)
+
+Prioritize smooth original recordings, especially fast scrolling and window movement. Keep source, system/mic audio, and A/V clock intact. Local speech recognition is basic maintenance, not the priority. Distinguish original recording PTS from the fixed-rate Draft/export clocks. Do not change ScreenCaptureKit or encoder settings based on Linux or average-FPS evidence alone.
+
+Run `python3 -B tests/test_capture_motion.py` and use the [offline measurement procedure](../Capture/README.md#read-only-recording-cadence-check). The measurement is opt-in and has no capture hot-path work; it scans saved H.264 screen packets in order, uses integer time-base math, and rejects missing/reordered timestamps. A manually labeled separate static reference never adds to the main motion-window count. Intervals above 1.5 nominal periods are observations, not drop counts. Existing writer-pressure counters include held submissions; neither statistic proves upstream OS loss. The diagnostic reports only container timing and presence of system/mic tracks, not playback offsets through devices or the time of spoken words. The waveform and frame files are not modified and pointer-event files are not read.
+
+Before tuning the native capture queue, record a non-sensitive scene with static, fast scrolling, window movement and separately identifiable audio/video markers. The recorder already offers Capture frame rate (30 fps default in the app; 60 fps selectable) separately from the export frame rate. Compare repeats on actual hardware at fixed size and rate, then vary one knob at a time; separate clock gaps from expected static holds and verify real decoded audio/PTS and stop/recovery. If high-resolution 60 fps demonstrably overloads the current path, A/B a bounded 1080p60 capture option with the same selection, clock and audio configuration before considering a default change. Portable fixtures do not prove native capture speed, device behavior or smoothness.
