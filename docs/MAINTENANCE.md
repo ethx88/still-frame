@@ -866,3 +866,19 @@ disjoint/overlapping cuts and cues, no-frame cases, and actual filter-input
 CFR PTS. Compare ordinary packed Web/SRT import, Draft and MP4 30/60
 against the 66–266 ms cue, 60–260 ms control and an interval containing
 exactly one frame. A sidecar comparison alone cannot verify burn-in.
+
+### Pointer-only placement in the Web Zoom canvas (0.5.98)
+
+When a manual zoom is selected in Source, the Web placement canvas is
+not a Tab stop. Ignore a keyboard-synthesized press (click count zero)
+on that canvas rather than inventing a source coordinate. Do not reject
+a real pointer coordinate of zero. Other player shortcuts and the native
+view follow their original path; the two named focus sliders are still
+reachable by keyboard.
+
+Run `UI/zoom-gesture.test.tsx`. On packaged Web with the real bridge and
+two synthetic zooms, start with an off-center focus, tab through it,
+and exercise Enter and Space separately. There must be no autosave or
+history item. Check a real pointer and touchscreen placement near (0,0),
+arrow adjustment, Undo, and ordinary playback outside placement mode.
+Compare Draft and MP4 frames, PTS and PCM for equivalent saved projects.
