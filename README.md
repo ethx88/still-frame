@@ -1,4 +1,4 @@
-# Stillframe 0.5.100 source preview for macOS
+# Stillframe 0.5.101 source preview for macOS
 
 In the Web editor, the manual zoom canvas no longer takes keyboard focus while it is placing a zoom point. Enter or Space cannot save a fabricated top-left point. Use the Horizontal focus and Vertical focus sliders with a keyboard; mouse and touch still place a point on the canvas.
 

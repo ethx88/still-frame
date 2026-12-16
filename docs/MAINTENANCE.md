@@ -921,3 +921,16 @@ extraction, not Whisper recognition. Confirm old preview retirement only
 for the actual successful content change, manual SRT text still editable,
 capsule output/PCM, Undo/Redo, before-dispatch and after-acceptance failure,
 delayed old-slot submission and equivalent media on the ordinary path.
+
+### Existing-project save diagnostics (0.5.101)
+
+Only direct content/title saves translate unexpected errors from the atomic
+write to the existing project settings. A real rename-over-directory of
+`project.json` gives an actionable path-free message; other raw write errors
+from these two save routes give generic guidance, while known storage/quota
+and validation responses retain their existing statuses and messages. Do
+not change failures for rendering, loading, other project mutations or
+validation. Do not move/replace an external blocker or make an automatic
+retry. Keep the dirty edit, history, current-project ownership and old
+render receipts subject to the existing validity rules. Test with a
+directory at the actual destination and with controlled unexpected I/O.
