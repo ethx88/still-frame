@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.101 preview.**
+**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.102 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -661,3 +661,11 @@ Nếu mất phản hồi sau khi bridge nhận lệnh, editor chỉ lấy lại 
 **16/12 · Phase 4, 0.5.101 preview: hướng dẫn khi dự án chưa lưu được.**
 Nếu một thư mục tên `project.json` chặn thao tác lưu, Stillframe hướng dẫn giữ ứng dụng mở, dời thư mục chặn ra khỏi dự án rồi bấm **Save** lại. Lỗi ghi chưa xác định cũng không hiện đường dẫn nội bộ. Không tự dời tệp, thử lưu lại, bỏ phần chưa lưu hay thay đổi Undo/Redo. Thông báo hết dung lượng và các đường xử lý xuất/phát giữ nguyên.
 **Cách kiểm:** Chặn thật việc ghi đè trong dự án tổng hợp bằng thư mục trùng tên, rồi so bản Web/Linux trước/sau khi lưu nội dung và đổi tên. Kiểm trạng thái bận, chi tiết lỗi, thử lại bằng Save, bản dựng, MP4 và âm thanh. Chưa kiểm hệ thống tệp macOS.
+
+**16/12 · Phase 4, 0.5.102 preview: lấy mốc đo độ đều của video quay gốc.**
+
+**Ưu tiên:** Độ mượt của video quay gốc, đặc biệt khi cuộn nhanh hoặc kéo cửa sổ. Giữ nguyên hệ thống/mic và đồng bộ hình–tiếng. Nhận dạng giọng nói cục bộ chỉ bảo trì cơ bản; không đổi mặc định theo mẫu thử nhỏ.
+
+**Đã làm:** Thêm lệnh chẩn đoán tùy chọn, chỉ đọc mốc thời gian trong `screen.mov` sau khi dừng quay, theo mốc 30/60 fps được chọn lúc quay. Đo khoảng cách trung bình, lớn nhất và vị trí của khoảng lớn nhất; vùng đứng yên do người kiểm đánh dấu được báo riêng. Không chạy trong lúc quay, không đổi UI, cài đặt ghi, mask, Draft hay export. Mốc đầu của track âm thanh trong tệp không phải phép đo độ lệch hình–tiếng thực tế.
+
+**Còn lại:** Đo cùng cảnh cuộn/kéo trên Mac thật, lặp 60 fps và 30 fps ở cùng kích cỡ, tách đoạn đứng yên và đo hình/tiếng bằng tín hiệu mốc. Chưa kiểm ScreenCaptureKit hoặc xác nhận độ mượt trên Mac. Chỉ đổi luồng ghi khi phép đo cho thấy điểm nghẽn và cách sửa giữ nguyên hình, tiếng và mốc thời gian.

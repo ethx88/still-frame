@@ -122,6 +122,7 @@ def main():
     run([tools["node"], "--test", *tests])
     for test in sorted(ROOT.glob("Render/test_*.py")):
         run([sys.executable, "-B", test])
+    run([sys.executable, "-B", ROOT / "tests/test_capture_motion.py"])
     with TemporaryDirectory(prefix="Stillframe portable QA ") as directory:
         tmp = Path(directory)
         src = check_assembly(tmp, tools)

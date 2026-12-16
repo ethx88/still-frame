@@ -11,6 +11,20 @@ The bundled helper targets macOS 15+ and runs on the current Mac's architecture.
 - `events.json` contains `width`, `height` in recorded pixels, `duration` in seconds, and `events` with `t` (seconds), `x`, `y` (normalized, top-left origin), `kind` (`move`, `click`, `up`, `hide`). Cursor and button state are sampled at approximately 60 Hz only while recording. No typed characters, keyboard hooks or Accessibility events are captured. Extremely quick clicks can be missed, and a moved or obscured window can take approximately 100 ms to update the pointer mapping. Hardware load can reduce the effective frame or sample rate. The optional `writerPressure` object counts skipped submissions when each writer input reports backpressure (including held frames). It does not measure upstream device or OS drops. The helper warns if any such skips occur and preserves the original presentation clock.
 - Keep raw projects private. Display capture includes the selected area, which may include notifications. A display crop does **not** crop audio: system audio follows ScreenCaptureKit's content filter. Window capture can include sound from the same application, not just one tab.
 
+## Read-only recording cadence check
+
+After stopping a recording, point the CLI at its original project directory (not a Draft or exported file). Pass the capture FPS selected at record time, not a rate guessed from the file. For example, a test scene with deliberate fast scrolling from second 2 to 12 and a deliberately static reference from second 15 to 20:
+
+```sh
+python3 -B scripts/check-capture-motion.py "/local/path/to/recording" --fps 60 --start 2 --end 12 --static 15 20
+```
+
+Windows use seconds from the first screen presentation timestamp, inclusive start and exclusive end. Change the ranges for the actual recording. The optional static reference must be disjoint from the main window; its independently reported intervals are not counted as problems in the motion window. No image analysis infers whether a scene was static. Choose a passage known to contain motion. If fewer than two samples land inside, there is no estimate.
+
+The JSON reports mean/worst intervals, the position of the worst interval, and intervals strictly greater than 1.5 times the selected frame period. A large interval does not prove an OS or writer drop; identical screen contents can legitimately leave a gap. If intervals look uneven during deliberate motion, compare the same scene with a smaller selected region or 30 fps before changing defaults. System/mic fields describe separate container track offsets, not physical A/V sync, recognition or audio continuity. Ambiguous or unreadable mic metadata is not counted against video pacing. Keep the test clip and report local unless sharing is intended.
+
+No recording, permission prompt, render, upload, media modification, or pointer log read is performed. The tool uses FFprobe’s local stream metadata and packet timestamps without requesting a full video decode. H.264 packets are not sorted or stored; reordered/nonmonotonic input is rejected. See [FFprobe packet documentation](https://ffmpeg.org/ffprobe.html) and [ScreenCaptureKit idle status](https://developer.apple.com/documentation/screencapturekit/scframestatus/idle).
+
 ## Portable check
 
 Run from the repository root with a Swift compiler:
