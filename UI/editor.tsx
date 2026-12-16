@@ -194,6 +194,10 @@ export function Editor(props: any) {
   cleanup(clearScrub);
   let previousURL = previewURL();
   let awaitingRender = false;
+  let wantedProfile: "draft30" | "motion60" = "draft30";
+  effect(()=>{
+    if(props.draftFailure?.()) awaitingRender=false;
+  });
   let refreshingDraft = false;
   let chosePlayerDuringRender = false;
   if(webMedia) effect(()=>{
@@ -218,7 +222,7 @@ export function Editor(props: any) {
     const url = previewURL();
     if (queued) clearScrub();
     arrowRun = undefined;
-    if (url && url !== previousURL && awaitingRender) {
+    if (url && url !== previousURL && awaitingRender && (props.draftProfile?.() || "draft30")===wantedProfile) {
       awaitingRender = false;
       untracked(() => {
         const keepCurrentMode = refreshingDraft || chosePlayerDuringRender;
@@ -422,14 +426,15 @@ export function Editor(props: any) {
       }} />
   );
 
-  function renderDraft() {
+  function renderDraft(motion60=false) {
     forgetGap();
     if (queued) clearScrub();
     paused.set(true);
     refreshingDraft = rendered();
     chosePlayerDuringRender = false;
     awaitingRender = true;
-    props.previewMedia?.();
+    wantedProfile=motion60 ? "motion60" : "draft30";
+    props.previewMedia?.(motion60 ? "motion60" : undefined);
   }
 
   function togglePlay() {
@@ -864,7 +869,7 @@ export function Editor(props: any) {
       <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
         <View style={{ ...row, paddingHorizontal: 15, height: 47 }}>
           <Action label="Source" id="source" selected={!rendered()} small run={() => mode(false)} />
-          <Action label="Draft" id="draft" disabled={!previewURL() || !!props.previewPending?.()} selected={rendered()} small run={() => mode(true)} />
+          <Action label={props.draftProfile?.()==="motion60" ? "Draft 60" : "Draft"} id="draft" disabled={!previewURL() || !!props.previewPending?.()} selected={rendered()} small run={() => mode(true)} />
           <View style={{ flex: 1 }} />
           <Input testID="timecode" accessibilityLabel="Go to time" autoCorrect={false} autoCapitalize="none"
             placeholder="mm:ss.sss" selectTextOnFocus maxLength={15}
@@ -878,8 +883,8 @@ export function Editor(props: any) {
           </View>
           <Action label="Undo" id="undo" returnFocus={focusStage} small disabled={!undoable() || busy()} run={() => historyStep(true)} />
           <Action label="Redo" id="redo" returnFocus={focusStage} small disabled={!redoable() || busy()} run={() => historyStep(false)} />
-          <Action id="render-preview" returnFocus={focusStage} label={previewURL() ? "Refresh draft" : "Render preview"}
-            disabled={busy() || staged() || !props.previewMedia} run={renderDraft} />
+          <Action id="render-preview" returnFocus={focusStage} label={props.draftProfile?.()==="motion60" ? "Render Draft 30" : previewURL() ? "Refresh draft" : "Render preview"}
+            disabled={busy() || staged() || !props.previewMedia} run={()=>renderDraft()} />
         </View>
 
         {/* The raw player shows framing and caption guides. Only the rendered
@@ -1062,6 +1067,14 @@ export function Editor(props: any) {
           <If when={tab() === "Motion" && !!props.motionIdentity?.()}>
             <SourceMotion source={()=>!rendered()} available={()=>!busy() && !!sourceURL() && !props.exportUnavailable?.()}
               identity={props.motionIdentity} range={()=>[start(),end()]} run={props.checkMotion} jump={t=>seek(t)} />
+            <If when={!!props.motionDraftSupported?.()}>
+              <Section title="Edited motion" note="Draft only">
+                <Hint text="Render the edit at 60 fps and standard Draft size. Slower than the regular draft; does not change recording or export." />
+                <Action id="render-motion-draft" label="Render Draft · 60 fps" grow
+                  disabled={busy() || staged() || !!props.exportUnavailable?.() || props.draftProfile?.()==="motion60"}
+                  run={()=>renderDraft(true)} />
+              </Section>
+            </If>
           </If>
           <If when={tab() === "Frame"}>
             <Section title="Canvas" note={style().aspect}>
@@ -1274,7 +1287,7 @@ export function Editor(props: any) {
                 }>
                   <View style={row}>
                     <Action id="review-motion" label="Render draft" grow
-                      disabled={busy() || !props.previewMedia || dirtyMask()} run={renderDraft} />
+                      disabled={busy() || !props.previewMedia || dirtyMask()} run={()=>renderDraft()} />
                     <Action id="clear-tracking" label="Clear path" small tone="danger"
                       disabled={busy() || dirtyMask()} run={clearTracking} />
                   </View>

@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.104 preview.**
+**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.105 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -681,3 +681,12 @@ Nếu một thư mục tên `project.json` chặn thao tác lưu, Stillframe hư
 **Đã làm:** Bật riêng bằng `STILLFRAME_CAPTURE_FLOW=1` mới ghi nhóm số đếm `screenFlow` vào metadata hiện có. Tách khung thật đã ghi, khung giữ lúc đứng yên/cuối phiên, bộ ghi chưa sẵn sàng và khung thật đến sau bị từ chối bởi mốc của một khung giữ. Không ghi từng khung, âm thanh, đường dẫn hoặc dữ liệu nhận dạng. Tắt cờ thì không có nhóm số đếm mới. Không đổi lịch ghi, thứ tự kiểm tra, lọc nguồn, mask, màu, phần thu tiếng, dừng/lưu hay giao diện.
 
 **Còn lại:** Thử các phiên đối chứng cuộn nhanh và kéo cửa sổ ở 30/60 fps trên Mac với mốc hình/tiếng. Chưa biết cơ chế mô phỏng khung giữ có xảy ra khi quay thật hay không. Chỉ cân nhắc 1080p60 riêng hoặc thay cách xử lý thời điểm ghi sau khi đo được điểm nghẽn; không đổi mặc định theo số liệu Linux.
+
+
+**16/12 · Phase 4, 0.5.105 preview: xem chuyển động của bản đã dựng ở 60 fps khi cần.**
+
+**Đã làm:** Trong **Motion → Edited motion**, chủ động bấm **Render Draft · 60 fps** để dựng ở kích thước Draft hiện có. Bản Draft thường vẫn 30 fps, không tự dựng lại. Đây không phải tốc độ quay hay tùy chọn fps khi xuất MP4. Nút kiểm tra nhịp hình Source vẫn chỉ đọc track gốc. Khi đổi profile mà bản mới lỗi, chỉ giữ bản trước nếu đúng dự án, cùng nội dung đã lưu và các tệp nguồn vẫn không đổi.
+
+**Đã kiểm trên Linux:** Nguồn cuộn/kéo nhanh 1080p tổng hợp, cắt 0,4 giây: Draft 60 có 336/336 khung đúng thứ tự và mốc thời gian; âm thanh giải mã trùng Draft 30. Bản Draft 30 mặc định vẫn trùng từng byte với 0.5.104 trên mẫu. Phụ đề qua đoạn cắt hiển thị đúng mốc; vùng Sensitive che đặc không lộ dấu thử, kể cả ở các mốc mất dấu trong bài thử. Ở kích thước Draft 960 × 540, ba cặp lượt xen kẽ cho thời gian trung vị 1,04 → 1,51 giây trên mẫu nguồn 1080p; bản 60 fps có thể mất nhiều thời gian/dung lượng hơn.
+
+**Còn lại:** Kiểm tra lựa chọn mới trên macOS. Không tuyên bố tăng độ mượt khi ghi; ưu tiên tiếp theo vẫn là đo quay thật 30/60 khi cuộn nhanh/kéo cửa sổ, với mốc hình/tiếng riêng. Không đổi thiết lập Capture, mask hay nhận dạng âm thanh.

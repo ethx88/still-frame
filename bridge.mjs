@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, copyFile, readFile, writeFile, rename, rm, readdir, stat } from 'node:fs/promises';
+import { mkdir, copyFile, readFile, writeFile, rename, rm, readdir, lstat, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +39,7 @@ function signalJob(p,signal='SIGTERM') {
 }
 let active = null, project = null, projectId = null, phase = 'idle', error = null, warning = null;
 let exportJob = {state:'idle'}, previewJob = {state:'idle'};
+let retainedPreview = null, previewFilePin = null;
 const exportKey = () => randomBytes(16).toString('hex');
 const validExportKey = value => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value);
 let exportSlot = exportKey(), motionEpoch = exportKey();
@@ -64,6 +65,7 @@ function waitForPreview(res) {
 function setPreviewJob(next) {
   previewJob = next;
   if (next.state !== 'running') {
+    retainedPreview = null;
     for (const done of previewWaiters) done();
   }
 }
@@ -89,7 +91,7 @@ function isAuthorized(value) {
     Buffer.byteLength(value) === auth.length && timingSafeEqual(Buffer.from(value), auth);
 }
 function status() {
-  return {phase, project, projectId, error, warning, export:exportJob, exportSlot, motionEpoch, preview:previewJob, waitPreview:true, previewTitleStable:true,
+  return {phase, project, projectId, error, warning, export:exportJob, exportSlot, motionEpoch, preview:previewJob, waitPreview:true, previewTitleStable:true, previewProfiles:true,
     transcription, transcriptionReceipts:true, tracking, sourceUrl:projectId && project ? media('source', projectId) : null};
 }
 async function exists(path) {
@@ -110,7 +112,8 @@ async function atomic(path, value) {
   }
 }
 function retirePreview() {
-  const rev=previewJob.rev, id=projectId;
+  const rev=previewJob.rev || retainedPreview?.rev, id=projectId;
+  retainedPreview=null; previewFilePin=null;
   if (rev && id) void rm(join(projectDir(id),'preview-'+rev+'.mp4'),{force:true}).catch(()=>{});
   if (previewJob.state !== 'running') previewJob={state:'idle'};
 }
@@ -316,6 +319,17 @@ async function listProjects() {
   else await Promise.all([scan(),scan()]);
   return {projects:items.filter(Boolean).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt))};
 }
+async function draftInputs(dir,p) {
+  // Only fixed asset names from constrainAssets, no contents or paths in receipts.
+  try {
+    const pins=await Promise.all(Object.entries(fileNames).filter(([key])=>p[key]).map(async ([key,name])=>{
+      const v=await lstat(join(dir,name),{bigint:true});
+      if(!v.isFile()) throw Error('Draft input changed');
+      return [key,v.dev,v.ino,v.size,v.mtimeNs,v.ctimeNs];
+    }));
+    return pins.length ? pins : null;
+  } catch { return null; }
+}
 async function renderMedia(body, preview) {
   if (!project || !projectId) conflict('Open or record a project first.');
   if (active || locked || exportJob.state === 'running' || previewJob.state === 'running' || transcription.state === 'running' || tracking.state === 'running') conflict('Wait for the current operation to finish.');
@@ -325,6 +339,14 @@ async function renderMedia(body, preview) {
         typeof body.projectId !== 'string' || !idPattern.test(body.projectId)) bad('Invalid export request identity.');
     if (body.projectId !== projectId) conflict('Project changed before export. Check the open project.');
     if (body.exportSlot !== exportSlot) conflict('The export slot has changed. Check the project output before retrying.');
+  }
+  const profile = preview ? body.profile : undefined;
+  if (profile !== undefined) {
+    if (!['draft30','motion60'].includes(profile) || !validExportKey(body.requestId) ||
+        typeof body.projectId!=='string' || !idPattern.test(body.projectId) ||
+        ['width','height','fps','quality','codec','kind'].some(key=>body[key]!==undefined))
+      bad('Choose a supported Draft profile.');
+    if (body.projectId!==projectId) conflict('Project changed before rendering. Check the open project.');
   }
   const kind = preview ? 'mp4' : body.kind;
   if (!['mp4','gif'].includes(kind)) bad('Choose mp4 or gif.');
@@ -343,7 +365,7 @@ async function renderMedia(body, preview) {
   const snapshot = join(dir,'.render-' + rev + '.json');
   const output = join(dir,preview ? 'preview-' + rev + '.mp4' : 'Stillframe-' + new Date().toISOString().replace(/[:.]/g,'-') + '-' + rev.slice(0,5) + '.' + kind);
   const setJob = x => {
-    if (preview) setPreviewJob(x);
+    if (preview) setPreviewJob({...x, ...(profile ? {profile,attempt:body.requestId} : {})});
     else exportJob = {...x, ...(hasReceipt ? {requestId:body.requestId,requestSlot:body.exportSlot} : {})};
   };
   motion.interrupt();
@@ -363,7 +385,7 @@ async function renderMedia(body, preview) {
     if (kind === 'mp4') args.push('--quality',quality,'--codec',codec);
     if (preview) args.push('--preview-job');
     for (const key of ['width','height','fps']) if (body[key] !== undefined) args.push('--' + key,String(body[key]));
-    if (preview && body.fps === undefined) args.push('--fps','30');
+    if (preview && body.fps === undefined) args.push('--fps',profile==='motion60'?'60':'30');
     if (preview && body.width === undefined && body.height === undefined) {
       if (['source','original','auto'].includes(project.style?.aspect)) {
         // Let the renderer preserve the source aspect. Limit only when the
@@ -380,7 +402,17 @@ async function renderMedia(body, preview) {
         args.push('--width',String(w),'--height',String(h));
       }
     }
-    const prior = previewJob;
+    const prior = previewJob, draftProject=project;
+    const pinned = preview ? await draftInputs(dir,draftProject) : null;
+    if (exiting) throw new Problem(503,'Stillframe is shutting down.');
+    if (profile && !pinned) {
+      retirePreview();
+      throw new Problem(409,'Could not verify the recording for this Draft.');
+    }
+    // Only a profile switch retains one current, authorized file during the new render.
+    const retain = !!profile && prior.state==='done' && !!prior.rev &&
+      (prior.profile || 'draft30')!==profile && pinned && isDeepStrictEqual(previewFilePin,pinned);
+    if (retain) retainedPreview={projectId:id,revision,rev:prior.rev,pinned,draftProject};
     const startedAt=Date.now();
     const p = spawn(process.env.STILLFRAME_PYTHON || 'python3',args,{detached:true,stdio:['ignore','pipe','pipe']});
     jobs.add(p); jobGroups.add(p);
@@ -407,21 +439,32 @@ async function renderMedia(body, preview) {
         // Starting the new job already retires the old draft URL. Remove just
         // that exact generated file even if the new encoder fails. A
         // shutdown interrupt still preserves the last completed draft.
-        if (preview && prior.rev && (!exiting || code===0)) {
+        if (preview && prior.rev && !retain && (!exiting || code===0)) {
           await rm(join(dir,'preview-' + prior.rev + '.mp4'),{force:true}).catch(()=>{});
         }
         if (code !== 0 || !(await exists(output))) throw Error(cause || stderr.trim() || (preview ? 'Preview failed.' : 'Export failed.'));
+        const sameInputs = preview && pinned && isDeepStrictEqual(pinned,await draftInputs(dir,draftProject));
+        if (profile && !sameInputs) throw new Problem(409,'The recording changed while rendering this Draft.');
+        if (retain && !exiting) await rm(join(dir,'preview-' + prior.rev + '.mp4'),{force:true}).catch(()=>{});
         if (preview && previewRevision !== revision) {
           await rm(output,{force:true});
           setJob({state:'idle'});
           return;
         }
+        if (preview) previewFilePin=sameInputs?pinned:null;
         const elapsedMs=Date.now()-startedAt;
         setJob(preview ? {state:'done',url:media('preview',id,rev),rev,elapsedMs} :
           {state:'done',path:output,elapsedMs,kind,...(kind==='mp4'?{codec,quality}:{})});
       } catch (e) {
         await rm(output,{force:true}).catch(() => {});
-        setJob(preview && previewRevision !== revision ? {state:'idle'} : {state:'error',message:e.message});
+        const stillCurrent=retain && !exiting && isDeepStrictEqual(pinned,await draftInputs(dir,draftProject)) &&
+          previewRevision===revision;
+        if (retain && !stillCurrent && !exiting) await rm(join(dir,'preview-' + prior.rev + '.mp4'),{force:true}).catch(()=>{});
+        if (!stillCurrent && preview) previewFilePin=null;
+        if (stillCurrent) {
+          setPreviewJob({...prior, switchFailure:{profile, attempt:body.requestId}});
+        } else setJob(preview && previewRevision !== revision ? {state:'idle'} :
+          {state:'error', message:profile ? 'Could not render the selected Draft. Try again.' : e.message});
       } finally { await rm(snapshot,{force:true}).catch(() => {}); }
     });
   } catch (e) {
@@ -567,7 +610,13 @@ async function serveMedia(req,res,url) {
   if (!match || !idPattern.test(match[2]) || match[2] !== projectId) throw new Problem(404,'Media not found.');
   const [,kind,id] = match;
   const rev = url.searchParams.get('rev');
-  if (kind === 'preview' && (!rev || !/^[a-f0-9]{16}$/.test(rev) || previewJob.rev !== rev)) throw new Problem(404,'Preview not found.');
+  const held=retainedPreview;
+  const servingHeld = kind==='preview' && previewJob.state==='running' &&
+    held?.projectId===id && held.revision===previewRevision && held.rev===rev &&
+    isDeepStrictEqual(held.pinned,await draftInputs(projectDir(id),held.draftProject)) &&
+    retainedPreview===held && projectId===id && previewJob.state==='running';
+  if (kind === 'preview' && (!rev || !/^[a-f0-9]{16}$/.test(rev) || (previewJob.rev !== rev && !servingHeld)))
+    throw new Problem(404,'Preview not found.');
   const path = join(projectDir(id),kind === 'source' ? 'screen.mov' : 'preview-' + rev + '.mp4');
   if (!(await exists(path))) throw new Problem(404,'Media not found.');
   const {size} = await stat(path);
