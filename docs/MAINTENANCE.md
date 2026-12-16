@@ -807,3 +807,22 @@ Web with an authenticated bridge, render a labeled 60 Hz synthetic
 source at 30 fps with both effects, each alone, and neither. Compare the
 first frames around exact and fractional cuts in both Draft and MP4;
 check source-frame order, PCM, PTS and an ordinary unaffected control.
+
+### Exact Source keyboard step grid (0.5.95)
+
+Only Source arrow runs starting on an exact existing 1/30-second grid
+position use integer tick addition before dividing. This grid belongs to
+the keyboard, not the recording or export frame rate. No epsilon or
+minimum clip duration is added. Do not alter typed seeks, off-grid
+anchors, Draft clock conversion, saved edits or render behavior.
+
+Run the NSH `keyboard-steps.test.tsx` cases. In the packed Web editor,
+open kept ranges [0, 2.3), [3.4, 3.7), [5.4, 7.4) with known source frame
+IDs and 48 kHz audio. From 3.4 in Source, press right nine times, then S.
+Check disabled Split, unchanged Range, saved project and cached Draft
+with no POST. Compare a typed 3.7 and the equivalent Draft seam.
+Verify an intentional off-grid seek still permits a split, then check
+a normal Split/Cut/Trim with Undo/Redo and compare decoded frame IDs,
+PTS and PCM for two gaps. A fixture at 60 fps must still use 1/30-second
+key steps, and its frame IDs differ from the 30 fps fixture. Native
+macOS keyboard behavior and real capture are not verified by these tests.

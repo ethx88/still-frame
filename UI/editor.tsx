@@ -332,7 +332,12 @@ export function Editor(props: any) {
     const draft = rendered();
     const run = arrowRun ?? { origin: draft ? position() ?? 0 : playhead(), source: playhead(), ticks: 0 };
     run.ticks += ticks;
-    const t = run.origin + run.ticks / 30;
+    // In Source, combine integer ticks before dividing if the origin was
+    // already on the key-step grid. No tolerance: off-grid edits stay exact.
+    const anchorTick = draft ? NaN : Math.round(run.origin * 30);
+    const targetTick = anchorTick + run.ticks;
+    const t = anchorTick / 30 === run.origin && Number.isSafeInteger(targetTick)
+      ? targetTick / 30 : run.origin + run.ticks / 30;
     seek(run.ticks === 0 ? run.source : draft ? toSource(t) : t);
     // seek clears the sequence. Never carry overshoot into the reverse step.
     if (t > 0 && t < (draft ? duration() : length) && rendered() === draft) arrowRun = run;
