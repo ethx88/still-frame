@@ -826,3 +826,23 @@ a normal Split/Cut/Trim with Undo/Redo and compare decoded frame IDs,
 PTS and PCM for two gaps. A fixture at 60 fps must still use 1/30-second
 key steps, and its frame IDs differ from the 30 fps fixture. Native
 macOS keyboard behavior and real capture are not verified by these tests.
+
+### Exact millisecond input for SRT round trips (0.5.96)
+
+SRT timestamps accumulate integer milliseconds across hours, minutes and
+seconds, then divide once. The supported four-digit hour range remains
+exact in integer arithmetic. Do not add a fuzzy intersection to the
+export formatter or round typed project times. The real no-slot error,
+source clock for import, edited clock for export and line folding remain.
+
+Use a three-second source split at 1.14 s and 1.15 s, with both touching
+1× segments kept so both clocks agree. Export, import replacing captions,
+and export again. Require exact UTF-8 bytes for a single-line cue;
+for an authored multiline cue with an internal whitespace-only
+spacer, compare both time boundaries and the unchanged import text
+normalization documented in 0.5.92 rather than comparing authored
+line breaks. Recheck an occupied one-millisecond source cue at 4×
+still rejects without changing earlier sidecars or the project.
+Run `node --test tests/subtitles.test.mjs` for a 5,999-split matrix and
+hour/minute limits. Compare real packed bridge export/import and smoke
+test Draft/MP4 pixels, PTS and PCM against the last tested release.
