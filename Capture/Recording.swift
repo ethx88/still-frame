@@ -358,11 +358,10 @@ final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, AVCaptureVide
                 if self.options.systemAudio && screen.lastSound == nil {
                     warnings.append("Không nhận được âm thanh hệ thống.")
                 }
-                let droppedVideo = files.reduce(0) { $0 + $1.pressure.skippedVideoFrames }
-                let droppedAudio = files.reduce(0) { $0 + $1.pressure.skippedAudioBuffers }
-                if droppedVideo > 0 || droppedAudio > 0 {
-                    let advice = self.options.fps == 60 ? "Hãy thử 30 fps." : "Hãy thử thu nhỏ vùng quay."
-                    warnings.append("Bộ ghi đã bỏ qua \(droppedVideo) khung hình và \(droppedAudio) gói âm thanh. " + advice)
+                let skippedVideo = files.reduce(0) { $0 + $1.pressure.skippedVideoFrames }
+                let skippedAudio = files.reduce(0) { $0 + $1.pressure.skippedAudioBuffers }
+                if let message = writerPressureWarning(skippedVideo: skippedVideo, skippedAudio: skippedAudio) {
+                    warnings.append(message)
                 }
                 continuation.resume(returning: RecordingResult(duration: duration, warnings: warnings))
             } catch { continuation.resume(throwing: error) }

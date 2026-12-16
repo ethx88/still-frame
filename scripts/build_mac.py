@@ -82,7 +82,7 @@ def info(name, bundle_id, executable, icon=True):
         "CFBundleExecutable": executable,
         "CFBundleDevelopmentRegion": "vi",
         "CFBundlePackageType": "APPL",
-        "CFBundleShortVersionString": "0.5.105",
+        "CFBundleShortVersionString": "0.5.106",
         "CFBundleVersion": "97",
         "CFBundleSupportedPlatforms": ["MacOSX"],
         "LSMinimumSystemVersion": MAC_TARGET,

@@ -4,6 +4,7 @@ private enum Event {
     case screen(Int, ready: Bool)
     case timer(Int, ready: Bool)
     case tail(Int)
+    case stop(Int, step: Int, ready: Bool)
     case audio(Int, ready: Bool)
 }
 
@@ -18,6 +19,7 @@ private struct Replay {
     var flow: ScreenWriterOutcomes<Int>?
     var lastPicture: Int?
     var lastAudio: Int?
+    var endedAt: Int?
     var pressure = WriterPressure()
     init(observed: Bool) { flow = observed ? ScreenWriterOutcomes<Int>() : nil }
 
@@ -31,6 +33,13 @@ private struct Replay {
         case let .tail(pts):
             guard let lastPicture, pts > lastPicture else { return nil }
             return picture(.stopTail, pts, ready: true)
+        case let .stop(stop, step, ready):
+            guard let last = lastPicture else { return nil }
+            let end = max(stop, last + step)
+            endedAt = end
+            let tail = end - step
+            guard tail > last else { return nil }
+            return picture(.stopTail, tail, ready: ready)
         case let .audio(pts, ready):
             if let lastAudio, pts <= lastAudio { return nil }
             guard ready else { pressure.skip(video: false); return nil }
@@ -65,8 +74,9 @@ private struct ScreenFlowTests {
         try oldShapeAndPrivacy()
         lateRealFramesAndHolds()
         pressureAndOrdering()
+        stopWarningReplay()
         longReadOnlyReplay()
-        print("PASS: portable screen flow (saturation, optional schema/privacy, delayed real frame/hold, pressure, 7200-motion parity).")
+        print("PASS: portable screen flow (saturation, optional schema/privacy, delayed real frame/hold, stop 30/31, capture pressure wording, 7200-motion parity).")
     }
 
     static func oldShapeAndPrivacy() throws {
@@ -137,6 +147,54 @@ private struct ScreenFlowTests {
         var portable = ScreenWriterOutcomes<Int>()
         portable.rejectedTimestamp(.stopTail, pts: 100, laterThan: >)
         precondition(portable.counts.holdTimestampRejected == 1)
+    }
+
+    static func stopWarningReplay() {
+        for (name, stop, ready, real, audio) in [
+            ("edge-ready",30,true,true,true),
+            ("edge-pressure",30,false,true,true),
+            ("tail-ready",31,true,true,true),
+            ("tail-pressure",31,false,true,true),
+            ("real-screen-pressure",30,true,false,true),
+            ("audio-only-pressure",30,true,true,false),
+            ("combined",31,false,false,false),
+        ] {
+            var on = Replay(observed: true), off = Replay(observed: false)
+            let events: [Event] = [.screen(0,ready:true),.audio(1,ready:true),
+                .screen(10,ready:real),.audio(11,ready:audio),.screen(20,ready:true),
+                .audio(21,ready:true),.stop(stop,step:10,ready:ready)]
+            let a=events.compactMap { on.event($0) }, b=events.compactMap { off.event($0) }
+            precondition(a == b && on.lastPicture == off.lastPicture && on.lastAudio == off.lastAudio)
+            let warning = writerPressureWarning(skippedVideo:on.pressure.skippedVideoFrames,
+                                                skippedAudio:on.pressure.skippedAudioBuffers)
+            let counts=on.flow!.counts
+            let expectedVideo = (real ? 0 : 1) + (stop > 30 && !ready ? 1 : 0)
+            precondition(on.endedAt == stop && off.endedAt == stop)
+            precondition(on.lastPicture == (stop > 30 && ready ? 21 : 20) && on.lastAudio == 21)
+            precondition(counts.sourceWritten == (real ? 3 : 2))
+            precondition(counts.sourcePressure == (real ? 0 : 1))
+            precondition(counts.holdPressure == (stop > 30 && !ready ? 1 : 0))
+            precondition(counts.holdTimestampRejected == 0)
+            precondition(counts.stopTailWritten == (stop > 30 && ready ? 1 : 0))
+            precondition(on.pressure.skippedVideoFrames == expectedVideo && off.pressure.skippedVideoFrames == expectedVideo)
+            precondition(on.pressure.skippedAudioBuffers == (audio ? 0 : 1))
+            precondition(on.pressure.skippedAudioBuffers == off.pressure.skippedAudioBuffers)
+            precondition(a.filter{ $0.kind == 0 }.map(\.pts) == (real ? [0,10,20] : [0,20]))
+            precondition(a.filter{ $0.kind == 3 }.map(\.pts) == (audio ? [1,11,21] : [1,21]))
+            precondition(on.flow != nil && off.flow == nil)
+            switch name {
+            case "tail-pressure", "real-screen-pressure":
+                // Identical aggregates must not imply that a capture update
+                // was lost in the held-only case, nor select a lower fps.
+                precondition(warning == "Bộ ghi chưa sẵn sàng nên đã bỏ qua 1 lượt ghi hình (có thể gồm khung giữ). Xem lại video để kiểm tra chuyển động.")
+            case "audio-only-pressure":
+                precondition(warning == "Bộ ghi chưa sẵn sàng nên đã bỏ qua 1 gói âm thanh. Nghe lại video để kiểm tra âm thanh.")
+            case "combined":
+                precondition(warning == "Bộ ghi chưa sẵn sàng nên đã bỏ qua 2 lượt ghi hình (có thể gồm khung giữ) và 1 gói âm thanh. Xem và nghe lại video để kiểm tra chuyển động và âm thanh.")
+            default:
+                precondition(warning == nil)
+            }
+        }
     }
 
     static func longReadOnlyReplay() {

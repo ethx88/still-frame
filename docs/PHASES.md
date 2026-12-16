@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.105 preview.**
+**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.106 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -690,3 +690,9 @@ Nếu một thư mục tên `project.json` chặn thao tác lưu, Stillframe hư
 **Đã kiểm trên Linux:** Nguồn cuộn/kéo nhanh 1080p tổng hợp, cắt 0,4 giây: Draft 60 có 336/336 khung đúng thứ tự và mốc thời gian; âm thanh giải mã trùng Draft 30. Bản Draft 30 mặc định vẫn trùng từng byte với 0.5.104 trên mẫu. Phụ đề qua đoạn cắt hiển thị đúng mốc; vùng Sensitive che đặc không lộ dấu thử, kể cả ở các mốc mất dấu trong bài thử. Ở kích thước Draft 960 × 540, ba cặp lượt xen kẽ cho thời gian trung vị 1,04 → 1,51 giây trên mẫu nguồn 1080p; bản 60 fps có thể mất nhiều thời gian/dung lượng hơn.
 
 **Còn lại:** Kiểm tra lựa chọn mới trên macOS. Không tuyên bố tăng độ mượt khi ghi; ưu tiên tiếp theo vẫn là đo quay thật 30/60 khi cuộn nhanh/kéo cửa sổ, với mốc hình/tiếng riêng. Không đổi thiết lập Capture, mask hay nhận dạng âm thanh.
+
+**16/12 · Phase 4, 0.5.106 preview: phân biệt cảnh báo bộ ghi chưa sẵn sàng với mất hình thật.**
+
+**Đã làm:** Cảnh báo chỉ nêu các lượt ghi hình (có thể gồm khung giữ) hoặc gói âm thanh bị bỏ qua, và nhắc xem/nghe lại phần tương ứng. Không suy ra cần hạ xuống 30 fps từ một số gộp có thể chỉ do khung giữ cuối phiên. Không đổi bộ đếm, metadata, nhịp thu hình/tiếng, thời điểm dừng, bộ ghi hay thiết lập mặc định.
+
+**Đã kiểm trên cloud:** Replay Swift ở 60 fps mô phỏng kết thúc trước/sau đúng một tick. Ở ca bộ ghi không nhận khung giữ cuối, vẫn nhận đủ 3 hình thật và 3 mốc âm thanh nhưng bản cũ khuyên 30 fps. Kiểm cả ca thật sự từ chối lượt ghi hình, audio-only và ca gộp. Các mốc hình/tiếng, kết quả khi tắt/bật thống kê và metadata giữ như cũ. Chưa xác nhận tình huống này xảy ra khi quay macOS thật.
