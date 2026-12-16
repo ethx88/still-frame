@@ -2,6 +2,7 @@
 import bisect
 import math
 from dataclasses import dataclass
+from fractions import Fraction
 
 
 def number(x):
@@ -168,20 +169,54 @@ def path_expression(values, var="n", offset=1, tol=.65):
     return tree(rows, var)
 
 
+def _cut_end_frames(cuts, fps):
+    """Yield the first output frame in or after each following cut."""
+    def span(c):
+        return fps * (Fraction(str(c.end)) - Fraction(str(c.start))) / Fraction(str(c.rate))
+
+    # Accumulate an outward-rounded interval in fixed-point *frames*. This
+    # is not a tolerance: if the endpoints give different ceilings, resolve
+    # the exact decimal/rational prefix. Usually no growing denominator is
+    # needed, even with many distinct rates in a saved project.
+    unit = 1 << 64
+    low = high = exact_count = 0
+    exact = Fraction()
+    for i in range(len(cuts) - 1):
+        length = span(cuts[i])
+        tick, remainder = divmod(length.numerator * unit, length.denominator)
+        low += tick
+        high += tick + bool(remainder)
+        first = -(-low // unit)
+        if first != -(-high // unit):
+            for j in range(exact_count, i):
+                exact += span(cuts[j])
+            exact += length
+            exact_count = i + 1
+            first = math.ceil(exact)
+            low, remainder = divmod(exact.numerator * unit, exact.denominator)
+            high = low + bool(remainder)
+        yield first
+
+
 def cursor_tracks(events, cuts, motion, frames, width, height, smooth):
     """Project cursor and each click separately, without crossing a cut or hide."""
     times = [e[0] for e in events]
     clicks = [e for e in events if e[3] in ("click", "down", "mousedown")]
     clicks_at = [e[0] for e in clicks]
     cut_index = 0
+    cut_frames = _cut_end_frames(cuts, motion.fps)
+    next_cut_frame = next(cut_frames, frames)
     pointer, halo, phase = [], [], []
     hidden = (-10000., -10000.)
     for frame in range(frames):
         t = frame / motion.fps
-        while cut_index + 1 < len(cuts) and t >= cuts[cut_index].stop:
+        while frame >= next_cut_frame:
             cut_index += 1
+            next_cut_frame = next(cut_frames, frames)
         cut = cuts[cut_index]
-        source = cut.start + (t - cut.offset) * cut.rate
+        # The first included frame can precede the floating-point offset
+        # by a rounding error. Don't read before the selected cut's start.
+        source = cut.start + ((t - cut.offset) * cut.rate if t >= cut.offset else 0.)
         i = bisect.bisect_right(times, source + 1e-8) - 1
         pos = hidden
         if i >= 0 and events[i][3] != "hide":

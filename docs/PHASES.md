@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.93 preview.**
+**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.94 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -586,3 +586,14 @@ chỉnh sửa mới. Chuyển focus hoặc đổi thẻ không đưa tiêu đi�
 phím mới sau lưu hoặc lỗi lưu, không tự gửi lại, thao tác chuột và chuyển dự
 án cùng tên, Draft và MP4 dọc 9:16 trên nguồn tổng hợp. Hành vi Zoom và nguồn
 xuất không đổi. Chưa kiểm chứng ứng dụng native hay VoiceOver trên macOS.
+
+**16/12 · Phase 4, 0.5.94 preview: con trỏ và vòng click đổi cảnh đúng khung.**
+Ở dự án có đoạn 1×, 2×, 0,5× rồi 1×, một khung đầu cảnh mới từng còn
+con trỏ hoặc vòng click của cảnh trước. Bản này chọn đoạn theo mốc
+nửa mở trên lưới khung xuất, không làm tròn điểm cắt về khung gần nhất.
+
+**Kiểm định:** đối chiếu Draft và MP4 trên Web/Linux đóng gói với nguồn
+60 Hz tổng hợp, test tách riêng hai công tắc, điểm cắt trùng khung
+và lệch khung, giữ nguyên PCM và mốc hình nguồn. Không thay đổi mask,
+ghi hình, lớp video gốc hay việc tính tuổi vòng click; chưa kiểm chứng
+trên macOS.

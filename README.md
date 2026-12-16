@@ -1,4 +1,4 @@
-# Stillframe 0.5.93 source preview for macOS
+# Stillframe 0.5.94 source preview for macOS
 
 In the Web preview, the Padding, Corners, Border, Camera size and Camera border sliders keep their keyboard focus during their own autosave. They still block edits until saving ends. Moving to another control never moves focus back. This does not change native controls or rendering.
 
