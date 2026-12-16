@@ -81,3 +81,53 @@ test('dense and simple paths give identical text; check each sub-ms repair',()=>
     cue(3.835,3.89,'ends here'),cue(3.89,3.936,'begins here')]};
   assert.throws(()=>formatEditedSrt(impossible),conflict);
 });
+
+test('standalone SRT drops interior cue separators without losing text or moving timing',()=>{
+  const start='Phố lên đèn  ', end=' \tMưa vừa tạnh 🎵';
+  const segments=[cut(0,.8),cut(1.2,2.4,1.5),cut(2.8,3.8,.5)];
+  const expectedTimes=[[50,350],[600,800],[800,1600],[1600,2400],[2900,3500]];
+  for (const firstBreak of ['\n','\r\n','\r']) {
+    for (const spacer of ['', '\n', '\r\n', '\r', '  \t\n', '\r\n\t\r  \n']) {
+      const captions=[cue(.05,.35,'Mở đầu'),cue(.6,3.2,start+firstBreak+spacer+end),cue(3.45,3.75,'Gặp lại')];
+      const project={duration:4,segments,captions}, save=structuredClone(project);
+      const srt=formatEditedSrt(project);
+      const firstEol=(firstBreak+spacer).match(/^(?:\r\n|[\r\n])/)[0];
+      const [a,...rest]=srt.split('\n\n');
+      assert.equal(a,'1\n00:00:00,050 --> 00:00:00,350\nMở đầu');
+      for (const [index, body] of rest.entries()) {
+        assert.equal(body.split('\n',1)[0],String(index+2));
+        if (index<3) assert.ok(body.endsWith(start+firstEol+end),JSON.stringify(body));
+      }
+      assert.deepEqual(parseSrt(srt,4),expectedTimes.map(([from,to],i)=>cue(from/1000,to/1000,
+        ['Mở đầu','Phố lên đèn Mưa vừa tạnh 🎵','Phố lên đèn Mưa vừa tạnh 🎵','Phố lên đèn Mưa vừa tạnh 🎵','Gặp lại'][i])));
+      assert.deepEqual(project,save);
+    }
+  }
+});
+
+test('ordinary SRT keeps bytes including indentation, NBSP and single line endings',()=>{
+  const texts=['Câu đầu', 'Câu 1\n  Câu 2', 'Câu 1\r\n  Câu 2', 'Câu 1\rCâu 2', 'A\n\u00a0\nB'];
+  const p=single(texts.map(text=>cue(.125,.5,text)));
+  assert.equal(formatEditedSrt(p),texts.map((text,i)=>
+    (i+1)+'\n00:00:00,125 --> 00:00:00,500\n'+text+'\n').join('\n'));
+  const edited=single([cue(.1,.5,'Nhãn\n\nChú thích\n\n\nĐoạn cuối')]);
+  assert.deepEqual(parseSrt(formatEditedSrt(edited),1),[cue(.1,.5,'Nhãn Chú thích Đoạn cuối')]);
+  assert.throws(()=>parseSrt('1\n00:00:00,100 --> 00:00:00,500\nNhãn\n\nChú thích',1),/Invalid SRT cue timestamp/);
+});
+
+test('normalizing spacers is independent of indexed versus simple SRT timing',()=>{
+  const segments=Array.from({length:512},(_,i)=>cut(i*2,i*2+1,[.5,1,1.5,2][i%4]));
+  const captions=Array.from({length:1000},(_,i)=>{
+    const start=i*.95+.25;
+    return cue(start,start+.38,'Dòng '+i+(i%5===0?'\n \t\nPhần hai':''));
+  });
+  const clean=captions.map(c=>({...c,text:c.text.replace('\n \t\n','\n')}));
+  const formatted=formatEditedSrt({segments,captions});
+  assert.equal(formatted,formatEditedSrt({segments,captions:clean}));
+  const left=segments.slice(0,63);
+  const padded=[...left,cut(1022,1023)]; // No cues here; just enables indexed path.
+  assert.equal(formatEditedSrt({segments:padded,captions}),formatEditedSrt({segments:left,captions}));
+  const rows=parseSrt(formatted,2048);
+  assert.ok(rows.length>500);
+  assert.ok(rows.every(x=>x.end>x.start));
+});

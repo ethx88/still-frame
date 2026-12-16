@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.91 preview.**
+**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.92 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -565,3 +565,14 @@ Stillframe là ứng dụng quay màn hình và dựng video hướng tới macO
 **Kiểm định:** NSH Web/Linux đóng gói, bridge và FFmpeg thật với video tổng hợp. So với 0.5.90, ba ca đổi vùng khi giữ chuột giảm từ một yêu cầu ghi nhầm xuống không yêu cầu. Kiểm rời bảng rồi quay lại, đổi qua lại trước khi thả, xóa vùng làm dồn thứ tự, lưu thành công/lỗi, khóa dựng và Undo. MP4 đối chứng dài 3,40 giây, 102 hình ở 30 fps; bản sửa giữ nguyên từng byte sau khi thao tác cũ bị hủy. Tệp nguồn, bộ dựng, ghi hình và mask không đổi.
 
 **Tiếp theo:** Thử thao tác Zoom bằng chuột, trackpad và VoiceOver trên ứng dụng macOS khi có máy kiểm thử. Không suy ra hiệu năng xem trước trên Mac từ kết quả Linux.
+
+**16/12 · Phase 4, 0.5.92 preview: xuất SRT không tách nhầm câu ở dòng trống.**
+Bỏ dòng trống và dòng chỉ có dấu cách hoặc tab bên trong từng câu của tệp
+SRT để ứng dụng không đọc nhầm chúng thành ranh giới giữa hai câu. Mốc thời
+gian qua đoạn cắt và đổi tốc độ giữ nguyên. Không đổi chữ trong dự án,
+phụ đề gắn vào video hoặc cách đọc SRT hiện có. Tệp SRT xuất theo mốc video
+đã dựng; nếu cần khớp hình khi nhập lại, dùng video nguồn có cùng các mốc đó.
+
+**Kiểm định cần giữ:** NSH Web/Linux đóng gói với bridge thật, nguồn tổng hợp.
+Thử sửa bằng bàn phím, xuất và nhập lại ở hai kích thước cửa sổ. So mốc
+phụ đề, tệp dự án và video xuất; không suy ra kết quả trên macOS.
