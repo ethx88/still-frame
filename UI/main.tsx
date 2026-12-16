@@ -89,7 +89,9 @@ function App() {
   const page=signal<Page>("record"), state=signal<Status|null>(null), sources=signal<Sources|null>(null);
   const projects=signal<ProjectItem[]>([]), project=signal<any>(null), id=signal("");
   const pending=signal(""), message=signal(""), failure=signal(""), offline=signal(false);
-  const file=signal(""), dirty=signal(false), contentDirty=signal(false), previewURL=signal(""), sourceURL=signal("");
+  const receipt=signal<{path:string}|undefined>();
+  const file=()=>receipt()?.path || "";
+  const dirty=signal(false), contentDirty=signal(false), previewURL=signal(""), sourceURL=signal("");
   const captionNotice=signal(""), srtDraft=signal<object|undefined>();
   const sliderKeySave=signal<SliderSaveKey|undefined>();
   const startingPreview=signal(false);
@@ -134,14 +136,26 @@ function App() {
     !!s.export && s.export.requestId===ownExport.requestId && s.export.requestSlot===ownExport.exportSlot &&
     (s.export.state==="running" || s.export.state==="done" || s.export.state==="error");
 
-  function report(note:string) { message.set(String(note)); failure.set(""); file.set(""); }
-  function fail(error:any) { failure.set(problem(error)); message.set(""); file.set(""); }
-  function savedPath(path:string) { report("Saved"); file.set(path); }
+  function report(note:string) { message.set(String(note)); failure.set(""); receipt.set(undefined); }
+  function fail(error:any) { failure.set(problem(error)); message.set(""); receipt.set(undefined); }
+  function savedPath(path:string) { report("Saved"); receipt.set({path}); }
+  let copyRun=0;
   async function copyPath() {
+    const copied=receipt();
+    if (!copied) return;
+    const attempt=++copyRun;
+    // A clipboard response belongs to this receipt, not just its path.
+    // Leaving the editor or exporting again supersedes it, even for the
+    // same project or a repeated filename. Do not undo the clipboard write.
+    const current=()=>mounted && receipt()===copied && attempt===copyRun;
     try {
-      if (await Clipboard.writeText(file()) === "failed") throw Error("Copy failed. Select the path in the status bar instead.");
-      message.set("Path copied");
-    } catch(e) { fail(e); }
+      if (await Clipboard.writeText(copied.path) === "failed") throw Error();
+      if (current()) batch(()=>{ failure.set(""); message.set("Path copied"); });
+    } catch {
+      // The copy operation failed, not the export. Keep the path selectable
+      // and available to retry while its receipt is still displayed.
+      if (current()) batch(()=>{ failure.set("Copy failed. Select the path in the status bar instead."); message.set(""); });
+    }
   }
   function replaceProject(s:Status) {
     if (!s.project || !s.projectId) throw Error("No editable project was returned.");

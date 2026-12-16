@@ -882,3 +882,22 @@ and exercise Enter and Space separately. There must be no autosave or
 history item. Check a real pointer and touchscreen placement near (0,0),
 arrow adjustment, Undo, and ordinary playback outside placement mode.
 Compare Draft and MP4 frames, PTS and PCM for equivalent saved projects.
+
+### Clipboard ownership after export (0.5.99)
+
+A displayed export path represents one receipt, not just a string. A
+clipboard result may update the footer only while the same receipt and
+latest copy attempt are current. Opening Projects or another project,
+starting a later export, or replacing the saved path supersedes it even
+if a later receipt uses the same filename. Do not cancel or overwrite an
+already requested clipboard write; its result simply cannot alter another
+receipt. If the current request fails, retain the selectable path and Copy
+path button so an explicit retry or manual copy remains possible. This
+does not change bridge/media/export behavior or native clipboard policy.
+
+Use headless controlled clipboard results plus real packaged Web with two
+distinct synthetic projects and actual H.264/AAC exports. Hold/release
+only browser clipboard acknowledgements; verify trusted real writes and
+failure with the browser's fallback declined, then verify one output per
+explicit export, prior files intact, exact frame/PTS/PCM parity and no
+project edit. Native clipboard behavior needs a Mac.
