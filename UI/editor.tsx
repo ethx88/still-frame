@@ -11,7 +11,7 @@ import {
   removeMask, split, trim, updateMask, validateProject,
   type Caption, type Mask, type MaskKind, type Project, type ProjectStyle, type Zoom,
 } from "../Core/timeline.mjs";
-import { Action, Adjust, type MixKeyLevel, C, clamp, clock, ColorField, field, Hint, Lane, MaskOverlay, mono,
+import { Action, Adjust, type SliderSaveKey, C, clamp, clock, ColorField, field, Hint, Lane, MaskOverlay, mono,
   pct, ring, row, Rule, Section, Toggle, track, type Area } from "./editor-controls";
 
 const swatches = ["#19253D", "#57488D", "#256463", "#9D4E44", "#E1D7C9", "#101115"];
@@ -440,12 +440,12 @@ export function Editor(props: any) {
     paused.set(!paused());
   }
 
-  function commit(next: Project, mixLevel?: MixKeyLevel) {
+  function commit(next: Project, saveKey?: SliderSaveKey) {
     if (busy()) { props.report("Wait until the current job finishes before editing."); return; }
     try {
       const valid = validateProject(next);
       mode(false);
-      props.update(valid,mixLevel);
+      props.update(valid,saveKey);
     } catch (error) { props.report(String(error)); }
   }
 
@@ -511,12 +511,14 @@ export function Editor(props: any) {
     });
   }
 
-  function appearance(values: ProjectStyle, mixLevel?: MixKeyLevel) {
+  const ownsKeySave = (key: symbol) => props.sliderKeySave?.() === key;
+  const appearanceKey = (key?: true | symbol) => typeof key === "symbol" ? key : undefined;
+  function appearance(values: ProjectStyle, saveKey?: SliderSaveKey) {
     // Reapplying an effective value must not pause playback or retire the draft.
     const current = style();
     const keys = Object.keys(values) as (keyof ProjectStyle)[];
     if (keys.every(key => values[key] === current[key])) return;
-    commit({ ...project(), style: { ...current, ...values } },mixLevel);
+    commit({ ...project(), style: { ...current, ...values } },saveKey);
   }
   const setRange = (a: number, b: number) => {
     if (queued) clearScrub();
@@ -1080,9 +1082,9 @@ export function Editor(props: any) {
                 <Action label="Apply" id="set-hex" run={useColor} disabled={busy() || !hexInput().trim()} />
               </View>
               <Adjust label="Padding" id="padding" disabled={busy()} value={style().padding} min={0} max={0.35} step={0.01}
-                format="pct" change={(padding) => appearance({ padding })} />
+                format="pct" ownsKeySave={ownsKeySave} change={(padding, key) => appearance({ padding },appearanceKey(key))} />
               <Adjust label="Corners" id="corners" disabled={busy()} value={style().cornerRadius} min={0} max={96} step={2}
-                format="px" change={(cornerRadius) => appearance({ cornerRadius })} />
+                format="px" ownsKeySave={ownsKeySave} change={(cornerRadius, key) => appearance({ cornerRadius },appearanceKey(key))} />
             </Section>
             <Rule />
             <Section title="Finish">
@@ -1094,7 +1096,7 @@ export function Editor(props: any) {
                   apply={(backgroundGradient) => appearance({backgroundGradient})} />
               </If>
               <Adjust id="frame-border" disabled={busy()} label="Border" value={style().borderWidth} min={0} max={64} step={1}
-                format="px" change={(borderWidth) => appearance({borderWidth})} />
+                format="px" ownsKeySave={ownsKeySave} change={(borderWidth, key) => appearance({borderWidth},appearanceKey(key))} />
               <If when={style().borderWidth > 0}>
                 <ColorField id="border-color" applyDisabled={busy()} label="Border color" value={style().borderColor} apply={(borderColor) => appearance({borderColor})} />
               </If>
@@ -1293,7 +1295,7 @@ export function Editor(props: any) {
                 <Toggle id="camera-visible" disabled={busy()} label="Show camera" on={style().showCamera} change={(showCamera) => appearance({ showCamera })} />
                 <Toggle id="mirror" disabled={busy()} label="Mirror camera" on={style().mirrorCamera} change={(mirrorCamera) => appearance({ mirrorCamera })} />
                 <Adjust label="Camera size" id="camera-size" disabled={busy()} value={style().cameraScale} min={0.05} max={1} step={0.01}
-                  format="pct" change={(cameraScale) => appearance({ cameraScale })} />
+                  format="pct" ownsKeySave={ownsKeySave} change={(cameraScale, key) => appearance({ cameraScale },appearanceKey(key))} />
                 <View style={{ ...row, flexWrap: "wrap" }}>
                   <Each of={corners}>{(corner) => (
                     <View style={{ width: 124 }}>
@@ -1307,11 +1309,11 @@ export function Editor(props: any) {
             <Rule />
             <Section title="Audio mix">
               <Adjust id="system" disabled={busy()} label="System audio" value={style().systemVolume}
-                min={0} max={2} step={0.05} format="pct" keyboardSaving={props.mixKeySave?.()==="system"}
+                min={0} max={2} step={0.05} format="pct" keyboardSaving={props.sliderKeySave?.()==="system"}
                 change={(systemVolume,key) => appearance({ systemVolume },key?"system":undefined)} />
               <If when={!!project().mic} else={<Hint text="No separate microphone track was recorded." />}>
                 <Adjust id="mic" disabled={busy()} label="Microphone" value={style().micVolume}
-                  min={0} max={2} step={0.05} format="pct" keyboardSaving={props.mixKeySave?.()==="mic"}
+                  min={0} max={2} step={0.05} format="pct" keyboardSaving={props.sliderKeySave?.()==="mic"}
                   change={(micVolume,key) => appearance({ micVolume },key?"mic":undefined)} />
               </If>
               <If when={!!project().mic}>
@@ -1334,7 +1336,7 @@ export function Editor(props: any) {
                   }</Each>
                 </View>
                 <Adjust id="camera-border" disabled={busy()} label="Camera border" value={style().cameraBorderWidth} min={0} max={32} step={1}
-                  format="px" change={(cameraBorderWidth) => appearance({cameraBorderWidth})} />
+                  format="px" ownsKeySave={ownsKeySave} change={(cameraBorderWidth, key) => appearance({cameraBorderWidth},appearanceKey(key))} />
                 <If when={style().cameraBorderWidth > 0}>
                   <ColorField id="camera-color" applyDisabled={busy()} label="Border color" value={style().cameraBorderColor}
                     apply={(cameraBorderColor) => appearance({cameraBorderColor})} />

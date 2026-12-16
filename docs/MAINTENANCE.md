@@ -771,3 +771,22 @@ paths, whitespace/EOL pairs, and timing conflicts. On packed Web, edit a
 caption across mixed-rate cuts, export it and verify that the app accepts
 its own sidecar. Check that export alone does not save the project or
 rerender video, and a rejected malformed SRT still leaves the draft intact.
+
+### Appearance slider focus across own Web autosave (0.5.93)
+
+Padding, Corners, Border, Camera size and Camera border opt in. Only a
+Web keyboard edit's scheduled autosave can keep its initiating slider
+focusable with a Saving label. The token is local to the mounted slider;
+there is no focus call on completion. Keep edits and the adjust buttons
+locked; an unrelated save, click or drag does not get keyboard ownership.
+If the panel is unmounted, its replacement does not own the pending save.
+Animation, render settings, audio mixing, Zoom gestures and native behavior
+do not change. Under a save error keep the visible edit, allow an explicit
+Save or a fresh key, and never replay a blocked input.
+
+Run appearance-key-focus.test.tsx plus the Mix and Zoom tests. On packed
+Web, Tab to the thumb, change once, await acknowledgement, then press
+another arrow without refocusing. Exercise two window sizes, real held
+acknowledgements, a rejected save, mouse release through an unrelated save,
+deliberate Tab/pointer/blur and switching projects. Compare the 9:16 Draft,
+MP4 and decoded audio against 0.5.92 for the same saved style.
