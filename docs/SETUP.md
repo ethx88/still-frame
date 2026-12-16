@@ -37,11 +37,11 @@ Giao diện dùng TSX chạy trên Native Shell, nên không cần cài Rust ri�
 | Apple Silicon | [nsh-macos-arm64.tar.gz](https://github.com/longbridge/nsh/releases/download/v0.9.0/nsh-macos-arm64.tar.gz) | `eed54ce5bdcafee33fcc99d63203b5bfcae478cb805c72df35c8b65aa27a9913` |
 | Intel | [nsh-macos-x86_64.tar.gz](https://github.com/longbridge/nsh/releases/download/v0.9.0/nsh-macos-x86_64.tar.gz) | `e27d99b9fc0570549ad4589099aa2162baebabd48396e5487ceb6a462c3ee061` |
 
-Đối chiếu bằng `shasum -a 256 <đường-dẫn-gói>` trước khi giải nén. Giữ nguyên cả thư mục có `bin/` và `runtime/` ở nơi cố định. Ví dụ, nếu thư mục đó là `~/Tools/nsh`:
+Đối chiếu bằng `shasum -a 256 <đường-dẫn-gói>` trước khi giải nén. Giữ nguyên thư mục có cả `bin/` và `runtime/`, ví dụ `~/Tools/nsh-0.9.0`. Nếu ứng dụng khác dùng NSH 0.10, giữ nó ở một thư mục khác, không cài đè lên bản 0.9.0.
+Kiểm tra đúng bản 0.9.0 mà không thay `PATH` chung:
 
 ```sh
-export PATH="$HOME/Tools/nsh/bin:$PATH"
-nsh --version
+"$HOME/Tools/nsh-0.9.0/bin/nsh" --version
 ```
 
 ## 2. Tạo ứng dụng
@@ -49,15 +49,16 @@ nsh --version
 Giải nén mã nguồn. Trong Terminal, chuyển đến thư mục chứa `bridge.mjs`, rồi chạy:
 
 ```sh
-bash scripts/setup.command --doctor
-bash scripts/setup.command
-bash scripts/run.command
+PATH="$HOME/Tools/nsh-0.9.0/bin:$PATH" bash scripts/setup.command --doctor
+PATH="$HOME/Tools/nsh-0.9.0/bin:$PATH" bash scripts/setup.command
+PATH="$HOME/Tools/nsh-0.9.0/bin:$PATH" bash scripts/run.command
 ```
 
 - `--doctor` kiểm tra phiên bản, bộ lọc và trình biên dịch, không cài thêm gì.
 - `setup.command` biên dịch bằng Swift, kiểm tra đóng gói Native Shell và tạo **build/Stillframe.app** có chữ ký ad hoc trên máy. Không cần tài khoản Apple Developer.
 - `run.command` tự build nếu thiếu ứng dụng hoặc mã đã thay đổi. Cũng có thể mở trực tiếp **build/Stillframe.app** bằng Finder. Không mở riêng **Stillframe Capture.app** bên trong.
-- Bản build dùng công cụ trên Mac đã tạo nó. Không di chuyển hay gỡ NSH, FFmpeg, Python, Node hoặc Xcode sau khi build. Nếu đổi vị trí hoặc phiên bản, chạy lại `setup.command`. Không phân phối .app này như bộ cài độc lập.
+- Bản build ghi nhớ đường dẫn công cụ đã chọn. Khi mở bằng Finder, Stillframe kiểm tra phiên bản ở đường dẫn NSH đã lưu, không dò bản khác trong `PATH`. Nếu NSH đã bị thay bằng bản ngoài 0.9.x, ứng dụng dừng trước khi đóng gói giao diện hay mở dự án. Dùng lại thư mục 0.9.0 và chạy lệnh setup ở trên; Stillframe không tự tải hay ghi đè NSH.
+- Không di chuyển hay gỡ NSH, FFmpeg, Python, Node hoặc Xcode sau khi build. Nếu đổi vị trí hoặc phiên bản, chạy lại `setup.command`. Không phân phối .app này như bộ cài độc lập.
 
 ## 3. Thử trước khi cấp quyền
 

@@ -1,4 +1,4 @@
-# Stillframe 0.5.106 source preview for macOS
+# Stillframe 0.5.108 source preview for macOS
 
 In the Web editor, the manual zoom canvas no longer takes keyboard focus while it is placing a zoom point. Enter or Space cannot save a fabricated top-left point. Use the Horizontal focus and Vertical focus sliders with a keyboard; mouse and touch still place a point on the canvas.
 
@@ -128,7 +128,7 @@ In 0.5.9, the default Swift tracker accepts a mask that reaches the end of a vid
 
 ## Run on a Mac
 
-**Target:** macOS 15 or newer, with an Xcode toolchain that includes the macOS 15 SDK or later. Install **Native Shell (the Longbridge CLI)**, **Node.js 22+**, **Python 3.9+**, and **FFmpeg 7+ with ffprobe, libx264 and libass**. Make sure all of them are on your PATH. The [Native Shell installation guide](https://nsh.dev/docs/installation/) and [setup notes](docs/SETUP.md) explain the tooling.
+**Target:** macOS 15 or newer, with an Xcode toolchain that includes the macOS 15 SDK or later. Install **Native Shell 0.9.x (the Longbridge CLI; 0.9.0 tested)**, **Node.js 22+**, **Python 3.9+**, and **FFmpeg 7+ with ffprobe, libx264 and libass**. Make sure all of them are on your PATH. The [Native Shell installation guide](https://nsh.dev/docs/installation/) and [setup notes](docs/SETUP.md) explain the tooling.
 
 Unzip Stillframe, open Terminal in its directory, then run:
 

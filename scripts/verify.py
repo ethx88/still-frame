@@ -1,6 +1,7 @@
 """Portable checks: source, release UI, disposable launch and real codec paths."""
 import argparse
 import ast
+from contextlib import nullcontext
 import json
 import os
 from pathlib import Path
@@ -95,9 +96,11 @@ conn.close()
     url = f"http://127.0.0.1:{port}/api/status"
     local = dict(tools)
     local.setdefault("nsh", tools["node"])
+    # The no-NSH mode tests only the bridge with an injected window, not a CLI.
+    cli_probe = nullcontext() if "nsh" in tools else patch.object(session, "require_nsh_version")
     previous = os.umask(0o077)
     try:
-        with patch.object(session, "PORT", port), patch.object(session, "HEALTH", url), \
+        with cli_probe, patch.object(session, "PORT", port), patch.object(session, "HEALTH", url), \
              patch.object(session, "app_command", fake_window), \
              patch.dict(os.environ, {"STILLFRAME_DATA": str(tmp / "temporary demo")}):
             session.launch(src, local)
@@ -122,6 +125,7 @@ def main():
     run([tools["node"], "--test", *tests])
     for test in sorted(ROOT.glob("Render/test_*.py")):
         run([sys.executable, "-B", test])
+    run([sys.executable, "-B", ROOT / "tests/test_nsh_startup.py"])
     run([sys.executable, "-B", ROOT / "tests/test_capture_motion.py"])
     with TemporaryDirectory(prefix="Stillframe portable QA ") as directory:
         tmp = Path(directory)
