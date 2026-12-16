@@ -98,3 +98,63 @@ test("Source: exact endpoints stay closed, but tiny intentional edits and gaps a
   await app.keyboard.press("s");await app.waitFor("Project saved.");
   expect(writes(app)).toEqual([[{...clips[0],end:.499999999},{...clips[0],start:.499999999},clips[1]]]);
 });
+
+const shortAtCut: Segment[] = [
+  {start:0,end:2.3,rate:1},
+  {start:3.4,end:3.7,rate:1},
+  {start:5.4,end:7.4,rate:1},
+];
+
+for (const dense of [false,true]) {
+  test("Source: exact-grid arrow ticks cannot Split at the end of a short clip (" +
+      (dense ? "indexed" : "linear") + ")",async()=>{
+    const clips = dense ? [...shortAtCut,...scene(9)] : shortAtCut;
+    const app=await editor(clips,dense ? 209 : 8);
+    await draft(app);
+    await app.press("source");
+    await jump(app,"3.4");await steps(app,9);
+    expect(app.enabled("split")).toBe(false);
+    await app.keyboard.press("s");await app.wait(1400);
+    expect(writes(app)).toEqual([]);
+    expect(app.enabled("draft")).toBe(true);
+    await steps(app,-1);
+    expect(app.enabled("split")).toBe(true);
+    await steps(app,1,-9);
+    expect(app.enabled("split")).toBe(false);
+    await jump(app,"4.4");await app.keyboard.press("shift+left");
+    expect(app.enabled("split")).toBe(false);
+    await app.keyboard.press("s");await app.wait(1400);
+    expect(writes(app)).toEqual([]);
+  });
+}
+
+test("Source: an off-grid keyboard origin still preserves an intended near-edge split",async()=>{
+  const app=await editor(shortAtCut,8);
+  const offGrid=3.399999999;
+  await jump(app,String(offGrid));await steps(app,9);
+  expect(app.enabled("split")).toBe(true);
+  await app.keyboard.press("s");await app.waitFor("Project saved.");
+  const t=offGrid+9/30;
+  expect(writes(app)).toEqual([[
+    shortAtCut[0],{...shortAtCut[1],end:t},{...shortAtCut[1],start:t},shortAtCut[2],
+  ]]);
+});
+
+test("Source: keyboard clamps at both ends and reverses from the clamped position",async()=>{
+  const app=await editor([{start:0,end:8,rate:1}],8);
+  await jump(app,"0.1");await steps(app,-4);
+  expect(app.shows("00:00.00 / 00:08.00")).toBe(true);
+  expect(app.enabled("split")).toBe(false);
+  await steps(app,1);
+  expect(app.shows("00:00.03 / 00:08.00")).toBe(true);
+  await jump(app,"7.9");await steps(app,4);
+  expect(app.shows("00:08.00 / 00:08.00")).toBe(true);
+  expect(app.enabled("split")).toBe(false);
+  await steps(app,-1);
+  expect(app.enabled("split")).toBe(true);
+  expect(writes(app)).toEqual([]);
+  await app.keyboard.press("s");await app.waitFor("Project saved.");
+  expect(writes(app)).toEqual([[
+    {start:0,end:239/30,rate:1},{start:239/30,end:8,rate:1},
+  ]]);
+});

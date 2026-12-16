@@ -1,4 +1,6 @@
-# Stillframe 0.5.94 source preview for macOS
+# Stillframe 0.5.95 source preview for macOS
+
+In Source, stepping from an exact 1/30-second keyboard grid position reaches the exact next grid position. This prevents Split from saving an unintended near-zero segment at some cut edges. The keyboard step is independent of source or export FPS; typed/off-grid times and Draft navigation are unchanged. Checked on the packaged Web preview, not native macOS.
 
 In the Web preview, the Padding, Corners, Border, Camera size and Camera border sliders keep their keyboard focus during their own autosave. They still block edits until saving ends. Moving to another control never moves focus back. This does not change native controls or rendering.
 
