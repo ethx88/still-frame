@@ -111,14 +111,23 @@ function switchProject(next,id) {
   retirePreview();
   project=next; projectId=id; exportSlot=exportKey(); projectRevision++; previewRevision++; tracking={state:'idle'};
 }
-async function persistEdits(candidate) {
+async function persistEdits(candidate,{directSave=false}={}) {
   if (!isDeepStrictEqual(candidate,project)) {
     // Title selects neither captured assets nor rendered text. Every other
     // field, including an unknown future field, still invalidates the draft.
     const {title:_previousTitle,...previousContent}=project;
     const {title:_nextTitle,...nextContent}=candidate;
     const changesPreview=!isDeepStrictEqual(previousContent,nextContent);
-    await atomic(join(projectDir(projectId),'project.json'),candidate);
+    const file=join(projectDir(projectId),'project.json');
+    try { await atomic(file,candidate); }
+    catch (e) {
+      // Only direct saves offer a Save retry. Preserve typed storage errors
+      // and leave other callers of this shared write on their existing path.
+      if (!directSave || e instanceof Problem) throw e;
+      if (e?.code==='EISDIR' && e.syscall==='rename' && e.dest===file)
+        throw new Problem(500,'A folder named project.json blocks this save. Keep Stillframe open, move that folder out of this project, then click Save again.');
+      throw new Problem(500,"Stillframe couldn't save these changes. Keep Stillframe open, check access to the project folder, then click Save again.");
+    }
     if (changesPreview) {
       retirePreview();
       previewRevision++;
@@ -616,7 +625,7 @@ const server = createServer(async (req,res) => {
         try {
           // Rename the current persisted contents, never overwrite them with
           // a client copy that may be older than the active draft.
-          await persistEdits({...project,title:input.title});
+          await persistEdits({...project,title:input.title},{directSave:true});
         } finally { locked=false; }
         value=status(); break;
       }
@@ -628,7 +637,7 @@ const server = createServer(async (req,res) => {
         try {
           const candidate = constrainAssets(input.project,project);
           if (candidate.duration !== project.duration) bad('Recorded source duration is immutable.');
-          await persistEdits(candidate);
+          await persistEdits(candidate,{directSave:true});
         } finally { locked=false; }
         value=status(); break;
       }

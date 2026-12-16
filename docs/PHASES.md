@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.100 preview.**
+**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.101 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -657,3 +657,7 @@ Kết quả sao chép đến trễ không đổi trạng thái của dự án kh
 **16/12 · Phase 4, 0.5.100 preview: phục hồi trạng thái tạo phụ đề cục bộ.**
 Nếu mất phản hồi sau khi bridge nhận lệnh, editor chỉ lấy lại kết quả khớp dự án và đúng yêu cầu đã gửi. Không tự chạy lại. Nếu chưa xác nhận được, editor tạm khóa việc ghi đè và hướng dẫn mở lại từ Projects; yêu cầu đến muộn với phiên dự án cũ bị từ chối. Giữ bản nháp SRT chưa nhập, không tự ghi đè hay xóa tệp nguồn.
 **Cách kiểm:** Dùng bản Web trên Linux và một bộ phát SRT thử nghiệm hoàn toàn cục bộ với mic tổng hợp; so xác nhận bình thường, phản hồi thất lạc trước/sau khi bridge nhận, mở lại dự án và lệnh tới muộn. So khung hình/PCM của bản dựng sau khôi phục và Undo/Redo. Đây không phải kiểm thử độ chính xác nhận dạng Whisper hoặc macOS native.
+
+**16/12 · Phase 4, 0.5.101 preview: hướng dẫn khi dự án chưa lưu được.**
+Nếu một thư mục tên `project.json` chặn thao tác lưu, Stillframe hướng dẫn giữ ứng dụng mở, dời thư mục chặn ra khỏi dự án rồi bấm **Save** lại. Lỗi ghi chưa xác định cũng không hiện đường dẫn nội bộ. Không tự dời tệp, thử lưu lại, bỏ phần chưa lưu hay thay đổi Undo/Redo. Thông báo hết dung lượng và các đường xử lý xuất/phát giữ nguyên.
+**Cách kiểm:** Chặn thật việc ghi đè trong dự án tổng hợp bằng thư mục trùng tên, rồi so bản Web/Linux trước/sau khi lưu nội dung và đổi tên. Kiểm trạng thái bận, chi tiết lỗi, thử lại bằng Save, bản dựng, MP4 và âm thanh. Chưa kiểm hệ thống tệp macOS.
