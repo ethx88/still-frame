@@ -11,7 +11,7 @@ import shutil
 import subprocess as sp
 import sys
 import tempfile
-from session import HOST_ID, stage_ui
+from session import HOST_ID, require_nsh_version, stage_ui
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
@@ -60,9 +60,7 @@ def toolchain(mac=False, need_nsh=False):
                 print(f"Lưu ý: FFmpeg thiếu {name} cho {feature}.")
     if need_nsh or shutil.which("nsh"):
         found["nsh"] = tool("nsh")
-        version = output(found["nsh"], "--version")
-        require(re.search(r"^nsh 0\.9\.\d+\b", version),
-                "Cần Native Shell của Longbridge phiên bản 0.9.x, không phải terminal shell trùng tên.")
+        require_nsh_version(found["nsh"])
     if mac:
         require(sys.platform == "darwin" and int(platform.mac_ver()[0].split(".")[0]) >= 15,
                 "Cần macOS 15 trở lên.")
@@ -82,7 +80,7 @@ def info(name, bundle_id, executable, icon=True):
         "CFBundleExecutable": executable,
         "CFBundleDevelopmentRegion": "vi",
         "CFBundlePackageType": "APPL",
-        "CFBundleShortVersionString": "0.5.106",
+        "CFBundleShortVersionString": "0.5.108",
         "CFBundleVersion": "97",
         "CFBundleSupportedPlatforms": ["MacOSX"],
         "LSMinimumSystemVersion": MAC_TARGET,

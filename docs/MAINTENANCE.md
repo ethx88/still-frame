@@ -991,3 +991,19 @@ cover the exact 600-tick/s 60 fps closing boundary at 30→31 ticks, writer
 ready/blocked, real source pressure and audio-only pressure. Capture decisions
 and presentation clocks are not changed. The Linux replay is not a macOS
 measurement.
+
+### NSH startup version guard (0.5.108)
+
+Build and the saved launcher share the NSH 0.9.x check in `scripts/session.py`.
+Probe the exact stored executable before staging or starting the local bridge.
+Do not search for a substitute or copy a binary. Show a recognized numeric
+version, not raw tool output or its path; missing, failed, or timed-out
+probes stop safely. Keep separate 0.9.0 and 0.10 installations and put the
+chosen bin first only for that app's shell command. See [Setup](SETUP.md).
+
+Run `python3 -B tests/test_nsh_startup.py` and `bash scripts/check.sh --require-nsh`.
+For a portable integration check, run the same Python entry as the launcher
+with a disposable resource tree and a sacrificial project sentinel; use
+official 0.9.0/0.10.0 and stop the macOS package subprocess at the boundary.
+The real packed Web check remains on 0.9.0. Finder and capture still need
+Mac QA.

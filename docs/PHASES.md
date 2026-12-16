@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.106 preview.**
+**Cập nhật: 17/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.108 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -696,3 +696,9 @@ Nếu một thư mục tên `project.json` chặn thao tác lưu, Stillframe hư
 **Đã làm:** Cảnh báo chỉ nêu các lượt ghi hình (có thể gồm khung giữ) hoặc gói âm thanh bị bỏ qua, và nhắc xem/nghe lại phần tương ứng. Không suy ra cần hạ xuống 30 fps từ một số gộp có thể chỉ do khung giữ cuối phiên. Không đổi bộ đếm, metadata, nhịp thu hình/tiếng, thời điểm dừng, bộ ghi hay thiết lập mặc định.
 
 **Đã kiểm trên cloud:** Replay Swift ở 60 fps mô phỏng kết thúc trước/sau đúng một tick. Ở ca bộ ghi không nhận khung giữ cuối, vẫn nhận đủ 3 hình thật và 3 mốc âm thanh nhưng bản cũ khuyên 30 fps. Kiểm cả ca thật sự từ chối lượt ghi hình, audio-only và ca gộp. Các mốc hình/tiếng, kết quả khi tắt/bật thống kê và metadata giữ như cũ. Chưa xác nhận tình huống này xảy ra khi quay macOS thật.
+
+**17/12 · Phase 4, 0.5.108 preview: kiểm tra lại NSH trước khi mở Stillframe.**
+
+**Đã làm:** Setup và trình khởi chạy cùng yêu cầu NSH 0.9.x. Nếu NSH đã lưu bị thay bằng 0.10 ở đúng đường dẫn cũ, Stillframe báo phiên bản và dừng trước khi đóng gói giao diện hoặc mở dự án. Bản 0.9.0 ở thư mục riêng vẫn dùng được song song NSH 0.10 của ứng dụng khác. Không tự đổi công cụ, tải hay sửa dữ liệu.
+
+**Đã kiểm trên cloud:** Dùng hai CLI Longbridge 0.9.0 và 0.10.0 ở đúng đường dẫn đã lưu; kiểm đường gọi của Python launcher đến trước lệnh đóng gói macOS, trường hợp NSH mất hoặc lỗi đọc phiên bản, và Web đóng gói với 0.9.0. Chưa mở từ Finder hay chạy phần quay macOS thật. Không đổi mask, tiếng, nhận dạng, bộ dựng hoặc nhịp quay.

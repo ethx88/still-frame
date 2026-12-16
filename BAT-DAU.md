@@ -1,8 +1,8 @@
-# Stillframe 0.5.10 (bản thử): Bắt đầu trên Mac
+# Stillframe (bản thử): Bắt đầu trên Mac
 
 Stillframe dùng Native Shell cho giao diện và ScreenCaptureKit của Apple để quay màn hình. Đây là bản mã nguồn để tự build, chưa phải bộ cài đã được Apple ký và công chứng.
 
-1. Trên **macOS 15 trở lên**, cài Xcode hoặc bộ công cụ có macOS SDK 15+, Native Shell **v0.9.0**, Node.js **22+**, Python 3 và FFmpeg có libx264, libass. Xem `docs/SETUP.md` để biết cách kiểm tra.
+1. Trên **macOS 15 trở lên**, cài Xcode hoặc bộ công cụ có macOS SDK 15+, Native Shell **v0.9.0**, Node.js **22+**, Python 3 và FFmpeg có libx264, libass. Xem `docs/SETUP.md` để kiểm tra và chọn đúng NSH nếu đã cài thêm bản 0.10.
 2. Giải nén, mở Terminal tại thư mục chứa `scripts`, rồi chạy:
 
    ```sh

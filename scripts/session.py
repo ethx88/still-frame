@@ -20,6 +20,26 @@ class LaunchError(RuntimeError):
     pass
 
 
+def require_nsh_version(nsh):
+    # Build and the saved Finder launcher share this gate. The manifest stays
+    # on >=0.9.0, <0.10.0; never dispatch by an ambient PATH at launch.
+    guidance = ("Giữ NSH 0.9.0 trong thư mục riêng, chọn đúng PATH rồi chạy lại "
+                "scripts/setup.command. Xem docs/SETUP.md.")
+    try:
+        banner = sp.check_output([nsh, "--version"], stdin=sp.DEVNULL, stderr=sp.DEVNULL,
+                                 text=True, errors="replace", timeout=5).strip()
+    except (OSError, sp.SubprocessError) as exc:
+        raise LaunchError(f"Không đọc được phiên bản Native Shell đã chọn. {guidance}") from exc
+    part = r"(0|[1-9][0-9]{0,5})"
+    match = re.match(rf"nsh {part}\.{part}\.{part}(?=[ \t+\r\n]|$)", banner)
+    if not match:
+        raise LaunchError(f"Không nhận diện được phiên bản Native Shell đã chọn. {guidance}")
+    major, minor, _ = match.groups()
+    if (major, minor) != ("0", "9"):
+        version = ".".join(match.groups())
+        raise LaunchError(f"Đang dùng Native Shell {version}; Stillframe cần 0.9.x. {guidance}")
+
+
 def stage_ui(src, work, token, *, tests=False):
     """Private copy only. Never save the connection file in the project or app."""
     if not re.fullmatch("[a-f0-9]{64}", token):
@@ -108,11 +128,13 @@ def health(bridge, token):
 
 
 def launch(src, tools):
-    os.umask(0o077)
-    # Finder starts with a different PATH from Terminal.
+    # Finder starts with a different PATH from Terminal. Use the saved CLI,
+    # but refuse a version changed in place before staging or starting jobs.
     for name, path in tools.items():
         if not os.access(path, os.X_OK):
             raise LaunchError(f"Thiếu {name}. Hãy chạy lại bash scripts/setup.command.")
+    require_nsh_version(tools["nsh"])
+    os.umask(0o077)
     os.environ["PATH"] = os.pathsep.join(dict.fromkeys(
         [str(Path(p).parent) for p in tools.values()] +
         [p for p in os.environ.get("PATH", "").split(os.pathsep) if p.startswith("/")] +
