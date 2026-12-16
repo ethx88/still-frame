@@ -1,6 +1,7 @@
 """Generate tiny raster assets locally; no Pillow or bundled fonts required."""
 from bisect import bisect_right
-from math import hypot, sqrt
+from fractions import Fraction
+from math import ceil, hypot, sqrt
 from motion import bounded
 
 
@@ -129,9 +130,27 @@ def rings(path, side, color='#3CC8FF'):
     pam(path, side*11, side, data)
 
 
-def captions(path, rows, cuts, w, h):
-    def stamp(value):
-        t = round(value * 100)
+# Only the editor's five speeds have a bounded common denominator. Keep the
+# previous ASS clock for other valid, hand-authored project rates.
+_CAPTION_SPEEDS = {.5, 1, 1.5, 2, 4}
+
+
+def _caption_clock(cuts, fps, frames):
+    """First CFR frame on or after each endpoint in exact decimal project time."""
+    def first(t):
+        return min(frames, ceil(t * fps))
+
+    clock, offset = [], Fraction(0)
+    for c in cuts:
+        a, b, rate = (Fraction(str(v)) for v in (c.start, c.end, c.rate))
+        stop = offset + (b - a) / rate
+        clock.append((a, rate, offset, first(offset), first(stop)))
+        offset = stop
+    return clock
+
+
+def captions(path, rows, cuts, w, h, fps, frames):
+    def stamp(t):
         return f"{t//360000}:{(t//6000)%60:02d}:{(t//100)%60:02d}.{t%100:02d}"
     size = max(11, round(min(w, h) * .048))
     header = f"""[Script Info]
@@ -147,20 +166,41 @@ Style: Default,Arial,{size},&H00FFFFFF,&H00FFFFFF,&H400D0911,&H80000000,-1,0,0,0
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     lines = []
+    # Graph.compose passes the output CFR lattice (PTS N in 1/fps). In a
+    # supported clock at <=60 fps choose a centisecond strictly between
+    # consecutive sample times, not the nearest centisecond to the SRT time.
+    # For frame zero, libass accepts 0. For n>0 this integer formula picks
+    # the last centisecond before n/fps; it is > (n-1)/fps even at 60 fps.
+    clock = (_caption_clock(cuts, fps, frames)
+             if type(fps) is int and 1 <= fps <= 60 and
+             all(c.rate in _CAPTION_SPEEDS for c in cuts) else None)
+    def edge(n):
+        return max(0, (100 * n - 1) // fps)
+
     # Render edits have validated, non-overlapping cuts in source order.
     ends = [c.end for c in cuts]
     escape = str.maketrans({"\\":"＼", "{":"｛", "}":"｝"})
     for start, end, raw in rows:
         # Do not let subtitle data add ASS overrides or extra Dialogue records.
         text = r"\N".join(raw.translate(escape).splitlines())
+        if clock is not None:
+            start_exact, end_exact = Fraction(str(start)), Fraction(str(end))
         i = bisect_right(ends, start)
         while i < len(cuts) and cuts[i].start < end:
             c = cuts[i]
             a, b = max(c.start, start), min(c.end, end)
             if b > a:
-                x, y = stamp(c.position(a)), stamp(c.position(b))
-                if x != y:
-                    lines.append(f"Dialogue: 0,{x},{y},Default,,0,0,0,,{text}\n")
+                if clock is not None:
+                    ca, rate, offset, first, last = clock[i]
+                    if a != c.start:
+                        first = min(frames, ceil((offset + (start_exact - ca) / rate) * fps))
+                    if b != c.end:
+                        last = min(frames, ceil((offset + (end_exact - ca) / rate) * fps))
+                    x, y = edge(first), edge(last)
+                else:
+                    x, y = round(c.position(a) * 100), round(c.position(b) * 100)
+                if x < y:
+                    lines.append(f"Dialogue: 0,{stamp(x)},{stamp(y)},Default,,0,0,0,,{text}\n")
             i += 1
     path.write_text(header + "".join(lines), encoding="utf-8")
     return bool(lines)

@@ -1,4 +1,4 @@
-# Stillframe 0.5.96 source preview for macOS
+# Stillframe 0.5.97 source preview for macOS
 
 An imported SRT timestamp now converts once from its exact millisecond value. At an unchanged time boundary, this avoids a false sub-millisecond cue when exporting a file again. Real timing conflicts still reject the export. SRT exports use the edited timeline; imports use the source timeline.
 

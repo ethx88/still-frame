@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.96 preview.**
+**Cập nhật: 16/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.97 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -623,3 +623,18 @@ không có chỗ đặt phụ đề 1 ms thực sự. Không đổi cách gộp 
 điểm cắt đã lưu, bộ dựng, âm thanh hoặc mask. SRT xuất theo mốc video
 đã dựng; nhập theo mốc nguồn, nên không dùng lại trên video gốc đã bị
 bỏ đoạn hoặc đổi tốc nếu hai mốc không còn trùng. Chưa kiểm macOS native.
+
+**16/12 · Phase 4, 0.5.97 preview: phụ đề đóng vào hình hiện đúng khung.**
+Khi xem Draft hoặc xuất video, phụ đề ngắn có thể xuất hiện muộn một khung
+hoặc mất hẳn vì định dạng trung gian chỉ có bước 10 mili giây. Bản này chọn
+hai mốc trung gian theo lưới khung đầu ra và các tốc độ có trong editor.
+Cue không chứa khung nào vẫn không hiện. Dự án với tốc độ tùy biến ngoài
+editor giữ cách dựng cũ. Không thay mốc SRT, dữ liệu dự án, ảnh gốc, âm
+thanh hoặc quy tắc che vùng nhạy cảm. Chưa kiểm macOS native.
+
+**Kiểm định:** đối chiếu bản đóng gói Web/Linux với SRT tiếng Việt, Draft
+30 fps và MP4 30/60 fps. Cue 66–266 ms xuất hiện tại các khung 2–7 và 4–15
+(đếm từ 0); cue 2.031–2.034 giây hiện đúng một khung, còn cue giữa hai
+khung không hiện. SRT xuất và PCM không đổi. Kiểm ảnh trước khi nén tại
+24/30/60 fps với nguồn VFR và các đoạn đã chỉnh tốc độ: 305/309 khung giữ
+nguyên từng byte, bốn khung đổi theo thời điểm chữ; vùng đã che không đổi.
