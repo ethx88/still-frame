@@ -94,7 +94,7 @@ export function Toggle(props: { id: string; label: string; on: boolean; disabled
   );
 }
 
-export type MixKeyLevel = "system" | "mic";
+export type SliderSaveKey = "system" | "mic" | symbol;
 const adjustKeys = new Set(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End","PageUp","PageDown"]);
 
 // Preview the slider's readout as it moves. Commit once on release so drag
@@ -103,10 +103,15 @@ export function Adjust(props: {
   id: string; label: string; value: number; disabled?: boolean;
   min: number; max: number; step: number; format?: "pct" | "scale" | "px";
   keyboardSaving?: boolean;
+  ownsKeySave?: (key: symbol) => boolean;
   gestureOwner?: () => object | undefined;
-  change: (value: number, keyboard?: boolean) => void;
+  change: (value: number, keyboard?: true | symbol) => void;
 }) {
   const webMix=platform.name==="web" && props.keyboardSaving!==undefined;
+  // A detached inspector's save cannot extend the focus of the next
+  // mount of the same control, even if its id and project are unchanged.
+  const appearanceKey=platform.name==="web" && props.ownsKeySave ? Symbol(props.id) : undefined;
+  const webKey=webMix || appearanceKey!==undefined;
   const dragging = signal<number | undefined>(undefined);
   const owner = props.gestureOwner;
   const webOwner = !!owner && platform.name === "web";
@@ -129,17 +134,18 @@ export function Adjust(props: {
   // A late release is not a new change after the lock clears.
   let pointer:number|undefined, pointerInput=false, cancelled=false;
   const discard = () => {cancelled=true; dragging.set(undefined);};
-  const holdingKeyFocus = () => webMix && !!props.disabled && !!props.keyboardSaving;
+  const holdingKeyFocus = () => !!props.disabled &&
+    ((webMix && !!props.keyboardSaving) || (appearanceKey !== undefined && !!props.ownsKeySave?.(appearanceKey)));
   if (props.disabled !== undefined) effect(() => {
     if (props.disabled) {
       dragging.set(undefined);
-      if(webMix && pointer!==undefined) discard();
+      if(webKey && pointer!==undefined) discard();
     }
   });
   const n = () => dragging() ?? props.value;
   const valueLabel = () => props.format === "pct" ? Math.round(n() * 100) + "%" :
     props.format === "px" ? Math.round(n()) + " px" : Number(n().toFixed(2)) + "×";
-  const end = (v: number, keyboard?:boolean) => {
+  const end = (v: number, keyboard?: true | symbol) => {
     dragging.set(undefined);
     if (props.disabled) return;
     const next = clamp(Number(v.toFixed(4)), props.min, props.max);
@@ -162,13 +168,14 @@ export function Adjust(props: {
     }}
     onChangeEnd={(e) => {
       // The SDK can also send a release for a key pressed with a held pointer.
-      if ((webMix || webOwner) && pointer!==undefined) return;
+      if ((webKey || webOwner) && pointer!==undefined) return;
       if (owner) {
         const valid = owns();
         ticket = undefined;
         if (!valid) { dragging.set(undefined); return; }
       }
-      const key=webMix && !pointerInput && inputModality()==="keyboard";
+      const key=webKey && !pointerInput && inputModality()==="keyboard"
+        ? appearanceKey ?? true : undefined;
       pointerInput=false;
       if(cancelled) {cancelled=false;dragging.set(undefined);return;}
       if (typeof e.value === "number" && (props.disabled === undefined || dragging() !== undefined)) end(e.value,key);
@@ -182,7 +189,7 @@ export function Adjust(props: {
       <View style={row}>
         <Action id={props.id + "-minus"} hint={"Decrease " + props.label} label="−" small
           disabled={props.disabled || n() <= props.min} run={() => end((owner ? props.value : n()) - props.step)} />
-        {webMix || owner ? <View style={{flex:1,minWidth:0}}
+        {webKey || owner ? <View style={{flex:1,minWidth:0}}
           onTouchStartCapture={e=>{
             if (e.touches.length > 1) {
               if (owner) ticket = { owner: undefined };

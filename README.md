@@ -1,4 +1,6 @@
-# Stillframe 0.5.92 source preview for macOS
+# Stillframe 0.5.93 source preview for macOS
+
+In the Web preview, the Padding, Corners, Border, Camera size and Camera border sliders keep their keyboard focus during their own autosave. They still block edits until saving ends. Moving to another control never moves focus back. This does not change native controls or rendering.
 
 In 0.5.92, standalone SRT export removes blank spacer lines inside each cue so they cannot be mistaken for cue boundaries. This only affects the sidecar: saved captions and video burn-in keep their authored spacing. SRT import still uses original source times and flattens whitespace; import into a matching edited video to reuse exported times.
 In 0.5.91, interrupted magnification and focus drags cannot change the wrong Zoom clip after switching clips or tabs, removing a clip, or waiting through an edit lock.

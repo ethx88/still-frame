@@ -5,7 +5,7 @@ import { bridgePort, bridgeToken } from "./connection";
 import { Action, Label, Picker, clockText, ink, soft, edge, accent, row, panel } from "./controls";
 import { Recorder, type Sources, type StartRequest } from "./capture";
 import { Editor } from "./editor";
-import type { MixKeyLevel } from "./editor-controls";
+import type { SliderSaveKey } from "./editor-controls";
 
 type Page = "record"|"library"|"edit"|"live";
 type Phase = "idle"|"starting"|"recording"|"stopping"|"editing"|"error";
@@ -91,7 +91,7 @@ function App() {
   const pending=signal(""), message=signal(""), failure=signal(""), offline=signal(false);
   const file=signal(""), dirty=signal(false), contentDirty=signal(false), previewURL=signal(""), sourceURL=signal("");
   const captionNotice=signal(""), srtDraft=signal<object|undefined>();
-  const mixKeySave=signal<MixKeyLevel|undefined>();
+  const sliderKeySave=signal<SliderSaveKey|undefined>();
   const startingPreview=signal(false);
   const delay=signal(0), elapsed=signal(0), summary=signal(""), hotkey=signal(false);
   // Output preferences belong to the session, never to the immutable source.
@@ -121,7 +121,7 @@ function App() {
   }
   const canSave=()=>canEdit() || (canRename() && !contentDirty());
   let mounted=true, polling=false, epoch=0, delayTimer=0;
-  let scheduledSave: {projectId:string; edit:unknown; mixLevel?:MixKeyLevel; timer:number}|undefined;
+  let scheduledSave: {projectId:string; edit:unknown; saveKey?:SliderSaveKey; timer:number}|undefined;
   let began=0, closing=false, quitWhenFinished=false, waitPreviewDisabled=false;
   let startingKind:StartKind|null=null;
   // One possible previous draft, not a successful refresh or a cached playable URL.
@@ -259,16 +259,16 @@ function App() {
     } catch { if(ticket===epoch && mounted) offline.set(true); }
     finally { polling=false; }
   }
-  async function work(label:string,job:()=>Promise<void>,keyLevel?:MixKeyLevel) {
+  async function work(label:string,job:()=>Promise<void>,keyLevel?:SliderSaveKey) {
     if(pending()) return;
     epoch++;
     interruptedDraft=undefined;
-    batch(()=>{pending.set(label); mixKeySave.set(keyLevel); report("");});
+    batch(()=>{pending.set(label); sliderKeySave.set(keyLevel); report("");});
     try { await job(); }
     catch(e) { if(mounted) fail(e); }
     finally {
       if(mounted) {
-        batch(()=>{pending.set(""); mixKeySave.set(undefined);});
+        batch(()=>{pending.set(""); sliderKeySave.set(undefined);});
         if (canWaitPreview()) void poll();
       }
     }
@@ -277,13 +277,13 @@ function App() {
     if(scheduledSave) clearTimeout(scheduledSave.timer);
     scheduledSave=undefined;
   }
-  function scheduleSave(edit:unknown,mixLevel?:MixKeyLevel) {
+  function scheduleSave(edit:unknown,saveKey?:SliderSaveKey) {
     cancelScheduledSave();
-    const scheduled=scheduledSave={projectId:id(),edit,mixLevel,timer:0};
+    const scheduled=scheduledSave={projectId:id(),edit,saveKey,timer:0};
     scheduled.timer=setTimeout(()=>{
       if(scheduledSave!==scheduled) return;
       scheduledSave=undefined;
-      if(mounted && id()===scheduled.projectId && project()===scheduled.edit) saveProject(scheduled.mixLevel);
+      if(mounted && id()===scheduled.projectId && project()===scheduled.edit) saveProject(scheduled.saveKey);
     },1100);
   }
   async function persist() {
@@ -300,17 +300,17 @@ function App() {
     adopt(reply);
   }
   function save() { saveProject(); }
-  function saveProject(keyLevel?:MixKeyLevel) {
+  function saveProject(keyLevel?:SliderSaveKey) {
     if(!canSave() || !dirty()) return;
     void work("Saving",async()=>{
       await persist();
       if(!message() && !failure()) report("Project saved.");
     },keyLevel);
   }
-  function update(next:any,mixLevel?:MixKeyLevel) {
+  function update(next:any,saveKey?:SliderSaveKey) {
     if (!canEdit() || !next || next===project()) return;
     project.set(next); dirty.set(true); contentDirty.set(true); previewURL.set(""); report("");
-    scheduleSave(next,mixLevel);
+    scheduleSave(next,saveKey);
   }
   function renameTitle(title:string) {
     if(!canRename() || title===(project()?.title ?? "")) return;
@@ -745,7 +745,7 @@ function App() {
         </If>
         <If when={page()==="edit" && !!project()}>
           <Each of={id()?[id()]:[]}>{()=>
-            <Editor project={project} report={report} update={update} busy={busy} mixKeySave={mixKeySave} captionNotice={captionNotice.set} srtDraft={srtDraft.set}
+            <Editor project={project} report={report} update={update} busy={busy} sliderKeySave={sliderKeySave} captionNotice={captionNotice.set} srtDraft={srtDraft.set}
               videoURL={sourceURL} previewURL={previewURL} previewMedia={()=>editorAction("preview")}
               previewPending={()=>startingPreview() || state()?.preview?.state==="running"}
               exportMedia={exportMedia} exportUnavailable={offline}
