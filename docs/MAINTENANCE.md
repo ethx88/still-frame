@@ -956,3 +956,25 @@ Lab opt-in only: `STILLFRAME_CAPTURE_FLOW=1 bash scripts/run.command`. Counts sh
 Keep source/write pressure distinct from hold/write pressure. A later delivered source picture rejected at or before the last written timestamp is only counted as overtaken by a hold when that last write was a hold and the new picture's PTS is newer than the last successful real PTS. Otherwise it is another timestamp rejection. Writer errors and events excluded by pre-observation guards are not an exhaustive count. Neither these counters nor original packet gaps prove an OS/hardware drop, an unchanged picture, or a physical A/V offset. Existing pressure warnings stay as-is.
 
 Portable Swift coverage runs `ScreenFlowTests.swift`: missing opt-in metadata remains absent, counts saturate, JSON contains counters only, a delayed real frame can be modeled with zero pressure, blocked holds do not advance the clock, static/tail behavior stays separate, and the same 7,200 simulated source and audio outcomes survive observation. Native source parse is not a macOS SDK typecheck. Begin actual Mac lab testing with alternating equal-source 30/60 trials, visual motion IDs and separate audio markers. Retain the geometry, audio and positive stop/recovery gates before A/B of an optional 1080p60 capture cap. No native FPS or sync improvement is established by this phase.
+
+
+### Optional edited-motion Draft (0.5.105)
+
+The default Render preview action still sends the legacy request and renders a
+30 fps Draft. The explicit Motion → Edited motion action renders at 60 fps,
+standard Draft size and H.264 Draft quality, through the same single worker.
+The UI shows the profile of the authenticated, confirmed preview, not the
+export dropdown. No background render, second profile cache, or capture changes.
+
+A profile switch is scoped to a project and attempt. Its prior preview can be
+served during the switch and restored on failure only if the edit revision and
+allow-listed local source-file identities are still valid. Successful switches
+retire the prior file; a changed source or saved edit must not restore it.
+
+On .104's unchanged renderer, the synthetic 960×540 command for the comparison was:
+`python3 -B Render/render.py --project /path/to/synthetic/project.json --output /path/to/output.mp4 --width 960 --height 540 --fps 60 --quality draft --codec h264 --preview-job`.
+Use the same fixture and repeat alternating `--fps 30` and `--fps 60` runs.
+For the short moving 1080p/4K source fixtures and a 6 s selection late in a
+120 s source, three paired medians (30→60) were 1.04→1.51, 2.14→2.61 and
+1.28→1.59 seconds; peak per-process RSS medians were about 203→211, 307→336
+and 126→132 MiB. Reconfirm on an actual Mac before judging native performance.

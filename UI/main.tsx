@@ -10,10 +10,11 @@ import type { SliderSaveKey } from "./editor-controls";
 
 type Page = "record"|"library"|"edit"|"live";
 type Phase = "idle"|"starting"|"recording"|"stopping"|"editing"|"error";
+type DraftProfile = "draft30" | "motion60";
 type Job = { state:"idle"|"running"|"done"|"error"; url?:string; path?:string;
-  progress?:number; rev?:string; requestId?:string; requestSlot?:string; available?:boolean; message?:string; index?:number; lostCount?:number; backend?:"vision"|"swift"|"opencv" };
+  progress?:number; rev?:string; profile?:DraftProfile; attempt?:string; switchFailure?:{profile:DraftProfile;attempt:string}; requestId?:string; requestSlot?:string; available?:boolean; message?:string; index?:number; lostCount?:number; backend?:"vision"|"swift"|"opencv" };
 type Status = { phase:Phase; projectId?:string; project?:any; error?:string; warning?:string|null; sourceUrl?:string;
-  export:Job; exportSlot?:string; motionEpoch?:string; preview:Job; waitPreview?:boolean; previewTitleStable?:boolean; transcription?:Job; transcriptionReceipts?:boolean; tracking?:Job };
+  export:Job; exportSlot?:string; motionEpoch?:string; preview:Job; waitPreview?:boolean; previewTitleStable?:boolean; previewProfiles?:boolean; transcription?:Job; transcriptionReceipts?:boolean; tracking?:Job };
 type ProjectItem = { id:string; title?:string; updatedAt:string; duration:number };
 const origin="http://127.0.0.1:"+bridgePort;
 const STOP_KEY="mod+shift+2";
@@ -94,6 +95,10 @@ function App() {
   const receipt=signal<{path:string}|undefined>();
   const file=()=>receipt()?.path || "";
   const dirty=signal(false), contentDirty=signal(false), previewURL=signal(""), sourceURL=signal("");
+  const draftProfile=signal<DraftProfile>("draft30"), draftFailure=signal(0);
+  function assignDraft(url:string,job?:Job) {
+    batch(()=>{draftProfile.set(url && job?.profile==="motion60" ? "motion60" : "draft30"); previewURL.set(url);});
+  }
   const captionNotice=signal(""), srtDraft=signal<object|undefined>();
   const sliderKeySave=signal<SliderSaveKey|undefined>();
   const startingPreview=signal(false);
@@ -134,6 +139,11 @@ function App() {
   // Only a run observed for the current editor can publish a Draft. Keep a
   // rejected run unconfirmed across successive "running" status snapshots.
   let previewRunMatchesEditor=false;
+  let ownDraft:{id:string;profile:DraftProfile;attempt:string}|undefined;
+  function matchesDraft(s:Status) {
+    return !!ownDraft && ownDraft.id===s.projectId && ownDraft.profile===s.preview?.profile &&
+      ownDraft.attempt===s.preview.attempt;
+  }
   let interruptedDraft:{id:string; project:unknown; slot:string; source:string; url:string; rev:string}|undefined;
   let ownTranscription:{projectId:string;requestId:string;exportSlot:string}|null=null;
   let checkTranscriptionUntil=0;
@@ -176,7 +186,7 @@ function App() {
     if (!s.project || !s.projectId) throw Error("No editable project was returned.");
     cancelScheduledSave();
     id.set(s.projectId); project.set(s.project); dirty.set(false); contentDirty.set(false); sourceURL.set(media(s.sourceUrl));
-    previewURL.set(""); page.set("edit");
+    ownDraft=undefined; assignDraft(""); page.set("edit");
   }
   function adopt(s:Status, forceProject=false, confirmPreview=true) {
     if (!mounted) return;
@@ -197,8 +207,15 @@ function App() {
       s.exportSlot===interrupted.slot && media(s.sourceUrl)===interrupted.source;
     const canConfirm=sameEditor && !contentDirty() && confirmPreview && (!interrupted || sameRecovery);
     const canRestore=canConfirm && !!interrupted && project()===interrupted.project;
+    const matchedProfile = matchesDraft(s);
+    const restoredOld = canRestore && !!s.preview?.rev && s.preview.rev===interrupted?.rev &&
+      media(s.preview.url)===interrupted?.url;
+    const switchFailure=s.preview?.switchFailure;
+    const fallback = !!ownDraft && sameEditor && canConfirm && switchFailure?.attempt===ownDraft.attempt &&
+      switchFailure.profile===ownDraft.profile && switchFailure.attempt!==old?.preview?.switchFailure?.attempt;
+    const validDraft = !s.preview?.attempt || matchedProfile || restoredOld || fallback;
     const previousRunMatches=previewRunMatchesEditor;
-    previewRunMatchesEditor=s.preview?.state==="running" && canConfirm &&
+    previewRunMatchesEditor=s.preview?.state==="running" && canConfirm && validDraft &&
       (old?.preview?.state!=="running" || previousRunMatches);
     if(s.phase!=="starting") startingKind=null;
     state.set(s); offline.set(false);
@@ -224,15 +241,21 @@ function App() {
         (transcriptMatch || (legacyTranscript && !ownTranscription && old?.transcription?.state==="running"))) {
       replaceProject(s); report("Captions ready. Review the transcript before export.");
     }
-    if (s.preview?.state==="idle") previewURL.set("");
-    if (s.preview?.state==="done" && (old?.preview?.state==="running" ||
+    if (s.preview?.state==="idle") assignDraft("");
+    if (!fallback && validDraft && s.preview?.state==="done" && (old?.preview?.state==="running" ||
         (startingPreview() && s.preview.url!==old?.preview?.url))) {
       // Reconnect can deliver a real completed MP4 for the saved project
       // while the editor has a more recent unsaved cut/rate/appearance.
       const url=canConfirm && (old?.preview?.state!=="running" || previousRunMatches)
         ? media(s.preview.url) : "";
-      previewURL.set(url);
-      if(url) report("Edited preview ready.");
+      assignDraft(url,s.preview);
+      if(url) report(s.preview.profile==="motion60" ? "Motion Draft ready · 60 fps." : "Edited preview ready.");
+    }
+    if(fallback) {
+      assignDraft(media(s.preview.url),s.preview);
+      draftFailure.set(draftFailure()+1);
+      fail(switchFailure?.profile==="motion60" ? "Motion Draft failed. Previous Draft is still available." :
+        "Draft 30 failed. Previous Motion Draft is still available.");
     }
     if(ownExport) {
       if(!matchesExport(s)) {
@@ -254,18 +277,22 @@ function App() {
           (old?.[name]?.state!=="error" || (name==="transcription" && transcriptMatch))) {
         // The previous draft URL is no longer served after a failed refresh.
         // Keep the source clock and let the editor return to the original.
-        if (name==="preview") previewURL.set("");
+        if (name==="preview") {
+          if(!validDraft) continue;
+          assignDraft("");
+          if(matchedProfile) draftFailure.set(draftFailure()+1);
+        }
         fail(s[name]?.message || "Processing failed.");
       }
     }
-    if(interrupted && canRestore && s.preview?.state!=="error") {
+    if(!fallback && validDraft && interrupted && canRestore && s.preview?.state!=="error") {
       const url=s.preview?.state==="done" ? media(s.preview.url) : "";
       const rev=s.preview?.rev;
       // A completed refresh has a new revision and a new URL. Never bring
       // back the old URL unless the authenticated status identifies both.
       const same=rev===interrupted.rev;
       if(url && rev && same===(url===interrupted.url)) {
-        previewURL.set(url);
+        assignDraft(url,s.preview);
         report(same ? "Recorder reconnected. Existing draft available." : "Recorder reconnected. New draft available.");
       } else report("Recorder reconnected.");
     }
@@ -350,7 +377,7 @@ function App() {
   }
   function update(next:any,saveKey?:SliderSaveKey) {
     if (!canEdit() || !next || next===project()) return;
-    project.set(next); dirty.set(true); contentDirty.set(true); previewURL.set(""); report("");
+    project.set(next); dirty.set(true); contentDirty.set(true); ownDraft=undefined; assignDraft(""); report("");
     scheduleSave(next,saveKey);
   }
   function renameTitle(title:string) {
@@ -567,6 +594,10 @@ function App() {
     });
     return {result,cancel:()=>{void request("source-motion/cancel",pin).catch(()=>{});}};
   }
+  function requestDraft(profile?:DraftProfile) {
+    if(profile==="motion60" && state()?.previewProfiles!==true) return;
+    editorAction("preview",profile==="motion60" || draftProfile()==="motion60" ? {profile:profile ?? "draft30"} : {});
+  }
   function editorAction(action:"export"|"preview"|"transcribe"|"autozooms"|"captions/export"|"track-mask",args:object={}) {
     if(!canEdit()) return;
     const target=id();
@@ -581,8 +612,11 @@ function App() {
         // The bridge retires the old URL as soon as it accepts a refresh.
         // Keep the current player mounted but block reopening that URL, even
         // while the POST reply is still in flight.
+        const profile=(args as {profile?:DraftProfile}).profile;
+        ownDraft=profile ? {id:target,profile,attempt:newRequestId()} : undefined;
+        const requestBody=ownDraft ? {profile,projectId:target,requestId:ownDraft.attempt} : args;
         startingPreview.set(true);
-        try { adopt(await request(action,args)); }
+        try { adopt(await request(action,requestBody)); }
         catch(e) {
           // A lost reply is not a rejection. Only reuse a confirmed draft.
           const before=state(), prior=before?.preview;
@@ -597,10 +631,17 @@ function App() {
                url && prior?.state==="done" && media(prior.url)===url && rev) {
               interruptedDraft={id:target,project:project(),slot,source,url,rev};
             }
-            batch(()=>{ offline.set(true); previewURL.set(""); });
+            batch(()=>{ offline.set(true); assignDraft(""); });
+            if(profile) draftFailure.set(draftFailure()+1);
             throw e;
           }
-          const job=state()?.preview;
+          const current=state();
+          const job=current?.preview;
+          if(profile) {
+            if((current && matchesDraft(current)) || (!!ownDraft && job?.switchFailure?.attempt===ownDraft.attempt)) return;
+            draftFailure.set(draftFailure()+1);
+            throw e;
+          }
           if (job?.state==="running" || (job?.state==="done" && job.url!==prior?.url) ||
               (job?.state==="error" && prior?.state!=="error")) return;
           throw e;
@@ -836,7 +877,8 @@ function App() {
         <If when={page()==="edit" && !!project()}>
           <Each of={id()?[id()]:[]}>{()=>
             <Editor project={project} report={report} update={update} busy={editorBusy} sliderKeySave={sliderKeySave} captionNotice={captionNotice.set} srtDraft={srtDraft.set}
-              videoURL={sourceURL} previewURL={previewURL} previewMedia={()=>editorAction("preview")}
+              videoURL={sourceURL} previewURL={previewURL} previewMedia={requestDraft}
+              draftProfile={draftProfile} draftFailure={draftFailure} motionDraftSupported={()=>state()?.previewProfiles===true}
               motionIdentity={()=>state()?.motionEpoch || ""} checkMotion={checkMotion}
               previewPending={()=>transcriptionUnconfirmed() || startingPreview() || state()?.preview?.state==="running"}
               exportMedia={exportMedia} exportUnavailable={offline}
