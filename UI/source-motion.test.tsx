@@ -41,6 +41,11 @@ test("Motion reads only the explicit Source range and measured target, with an e
   await pending;await app.waitFor("motion-worst");
   expect(app.shows("66.67 ms")).toBe(true);
   expect(app.shows("1 long of 176 intervals")).toBe(true);
+  // Pressing the already chosen target is not a reset or a new check.
+  await app.press("motion-fps-60");
+  expect(app.shows("1 long of 176 intervals")).toBe(true);
+  expect(requests.length).toBe(1);
+  expect(canceled.length).toBe(0);
   await app.wait(1500);
   expect(app.shows("66.67 ms")).toBe(true);
   expect(canceled.length).toBe(0);
