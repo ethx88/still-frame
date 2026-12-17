@@ -733,3 +733,14 @@ giá trị của bộ chọn MP4, không tua, lưu hoặc dựng.
 và 1440 × 900. Kích thước ô tiêu đề và các bộ chọn bên cạnh không đổi.
 Các mục 24/30/60 fps và nhãn trợ năng giữ nguyên. Không kiểm macOS hoặc
 thay đổi bộ ghi, Draft, kết xuất, mask hay âm thanh.
+
+**18/12 · Phase 4, 0.5.113 preview: đọc được mục tiêu 30/60 fps trong Motion.**
+
+Nút 30 và 60 fps trong **Source → Motion** báo rõ nút nào đang được chọn cho
+công nghệ hỗ trợ. Chọn bằng chuột, Tab rồi Space hoặc Enter như trước. Khi mở
+lại Motion, chưa có mục tiêu và nút **Check motion** vẫn khóa cho đến khi chọn.
+Không đổi cách kiểm tra nhịp hình, vị trí phát, Draft, FPS xuất hay FPS quay.
+
+Kiểm trên bản Web/Linux đóng gói bằng NSH 0.9 ở 1000 × 660 và 1440 × 900.
+Còn lại: xác minh VoiceOver và thao tác quay/kéo cửa sổ thật trên macOS;
+không suy ra từ bài thử phát video tổng hợp trên Web.

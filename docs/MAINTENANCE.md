@@ -1079,3 +1079,20 @@ trigger. On packed NSH 0.9 Web, compare at 1000 × 660 and 1440 × 900.
 Check menu label/value and the adjacent toolbar rectangles, select 60 fps
 while the Source Motion target is 30, and verify no seek, save, diagnostic
 or render request. Do not treat export FPS as a change to capture or Draft.
+
+### Source Motion target state for assistive technology (0.5.113)
+
+The two choices remain buttons with the existing separate Tab stops and
+Space/Enter activation. Use NSH 0.9's `accessibilityState.pressed` here:
+`selected` on these buttons changed the visible state but did not appear
+in the Chromium accessibility tree. Keep the labels stable, with only the
+chosen target pressed. Do not replace them with imagined radio/tab keyboard
+behavior or change the shared editor actions.
+
+In a packed NSH 0.9 Web build at 1000 × 660 and 1440 × 900, inspect the actual
+accessibility tree with neither target chosen, with each one chosen, and
+after leaving and reopening Motion. Check pointer and keyboard changes during
+Source playback: the same video and clock continue, no extra pause/seek/Play,
+no automatic diagnostic request, no save or render. A manual check still
+reads only the selected Source range; choosing the same target keeps a valid
+result. A new target or reopening clears it. macOS/VoiceOver is separate QA.

@@ -1,10 +1,26 @@
 import { cleanup, effect, signal, Text, untracked, View } from "nsh";
-import { Action, C, Hint, Section, clock, mono, row } from "./editor-controls";
+import { Action, C, Hint, Section, clock, mono, ring, row } from "./editor-controls";
 
 export type MotionReport = {samples:number; intervals:number; longIntervals:number;
   meanMs:number|null; worstMs:number|null; worstAt:number|null};
 export type MotionHandle = {result:Promise<MotionReport>; cancel:()=>void};
 type Target = 30|60;
+
+// Keep these two choices as buttons: Tab reaches each one, and Space or
+// Return chooses it. NSH exposes "pressed" to assistive technology for
+// buttons; "selected" alone does not surface on a Web button.
+function MotionTarget(props:{fps:Target; pressed:boolean; choose:()=>void}) {
+  const label=props.fps+" fps";
+  return (
+    <View testID={"motion-fps-"+props.fps} role="button" accessibilityLabel={label}
+      accessibilityState={{pressed:props.pressed}} onPress={props.choose}
+      hoverStyle={{opacity:0.82}} activeStyle={{opacity:0.6}} focusVisibleStyle={ring}
+      style={{flex:1,minWidth:0,height:31,justifyContent:"center",alignItems:"center",borderRadius:7,
+        paddingHorizontal:10,cursor:"pointer",backgroundColor:props.pressed ? "#55332f" : C.key}}>
+      <Text style={{fontSize:12,fontWeight:"600",numberOfLines:1,color:props.pressed ? C.warm : C.label}}>{label}</Text>
+    </View>
+  );
+}
 
 function sourceTime(seconds:number) {
   const ms=Math.round(seconds*1000);
@@ -66,8 +82,8 @@ export function SourceMotion(props:{
         <If when={!valid()}><Hint text="Set In and Out around a motion range of up to 30 seconds." /></If>
         <Hint text="Select the target used when recording." />
         <View style={row}>
-          <Action id="motion-fps-30" grow label="30 fps" selected={target()===30} run={()=>target.set(30)} />
-          <Action id="motion-fps-60" grow label="60 fps" selected={target()===60} run={()=>target.set(60)} />
+          <MotionTarget fps={30} pressed={target()===30} choose={()=>target.set(30)} />
+          <MotionTarget fps={60} pressed={target()===60} choose={()=>target.set(60)} />
         </View>
         <View style={row}>
           <Action id="motion-check" grow tone="primary" label="Check motion" disabled={!canCheck()} run={()=>{void check();}} />
