@@ -1039,3 +1039,32 @@ Go twice, check the last decoded Source picture, and open Draft explicitly.
 Check passive and invalid Go controls, explicit Source, stale status and
 opening another project. Require the same rendered picture IDs, PTS and
 decoded audio. This does not certify AppKit, macOS capture or live playback.
+
+### Source transport during Motion Draft readiness (0.5.111, Web)
+
+Only the current pending Motion Draft 60 may retain its exact Source player.
+A changed slider value counts once on completed release, including keyboard
+steps. In NSH 0.9 Web, a canceled pointer interaction also emits Slider
+`onChangeEnd`; observe the surrounding touch lifecycle to reject it.
+Don't infer intent from a held drag, a cancel, or an unchanged seek. Source Go
+and explicit Source remain supported independently.
+
+After an explicit Source Play, require an advancing clock across two
+reports from the same loaded player. Existing progress reports are every
+50 ms; keep the same rate. If its matching ready reply wins this race, the
+file is immediately marked ready and available to open. Defer only the
+automatic player switch, once and for at most 150 ms of scheduled delay.
+There is no polling or grace period without an unconfirmed explicit Play.
+A rejected/non-advancing Play falls back to the ordinary first-Draft view;
+later confirmations cannot alter a stale attempt, replaced player, or
+another project. The scheduled delay is not a wall-time guarantee on an
+overloaded browser.
+
+Use packed NSH 0.9 Web and a moving synthetic numbered clip. Time the
+matching genuine ready reply both before the first playback progress
+report and well after Play. Compare passive, Go, explicit Source,
+mouse/keyboard seek, unchanged seek, held and canceled touch, rejected and
+non-advancing Play, direct player-only Play, and late replies after changing
+projects. Inspect actual frames and record unexpected Play/pause/seek counts.
+Check that Draft frame IDs, PTS and decoded audio are unchanged. This is a
+Web UI policy, not a native capture or pacing optimization.

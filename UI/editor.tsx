@@ -123,6 +123,7 @@ export function Editor(props: any) {
   const canReloadVideo = () => webMedia && !!src() && !props.exportUnavailable?.() && !busy();
   function retryVideo() {
     if(!mediaError() || !canReloadVideo()) return;
+    if (readyGrace) { awaitingRender = false; clearTransportAttempt(); }
     forgetGap();
     clearScrub();
     batch(()=>{
@@ -186,6 +187,8 @@ export function Editor(props: any) {
   let arrowRun: { origin: number; source: number; ticks: number } | undefined;
   let scrubSent: { player: VideoRef; url: string; draft: boolean; time: number } | undefined;
   const scrubInterval = 65;
+  const progressInterval = 50;
+  const playConfirmationGrace = 3 * progressInterval;
   let queued: { timer: number; source: number; moved: number } | undefined;
   function clearScrub() {
     scrubSent = undefined;
@@ -195,15 +198,54 @@ export function Editor(props: any) {
   let previousURL = previewURL();
   let awaitingRender = false;
   let wantedProfile: "draft30" | "motion60" = "draft30";
-  effect(()=>{
-    if(props.draftFailure?.()) awaitingRender=false;
-  });
   let refreshingDraft = false;
   let chosePlayerDuringRender = false;
+  let transportAttempt: object | undefined;
+  type SourceIntent = { attempt: object; player: VideoRef; url: string; instance: object };
+  let playIntent: { owner: SourceIntent; last?: number } | undefined;
+  let readyGrace: { url: string; owner: SourceIntent; timer: number } | undefined;
+  type ScrubPointer = { owner?: SourceIntent; from: number; ended?: boolean };
+  let scrubPointer: ScrubPointer | undefined;
+  let scrubIntent: { owner?: SourceIntent; from: number } | undefined;
+  function pendingSourceIntent(): SourceIntent | undefined {
+    if (!transportAttempt || !awaitingRender || !video || rendered() || !loaded() || mediaError() || !src()) return;
+    return { attempt: transportAttempt, player: video, url: src(), instance: videoInstance() };
+  }
+  function ownsSourceIntent(owner?: SourceIntent) {
+    return !!owner && awaitingRender && owner.attempt === transportAttempt && owner.player === video &&
+      owner.url === src() && owner.instance === videoInstance() && !rendered() && loaded() && !mediaError();
+  }
+  function clearTransportAttempt() {
+    if (readyGrace) clearTimeout(readyGrace.timer);
+    readyGrace = undefined;
+    transportAttempt = undefined;
+    playIntent = undefined;
+  }
+  function finishDraftReadiness() {
+    awaitingRender = false;
+    clearTransportAttempt();
+    const keepCurrentMode = refreshingDraft || chosePlayerDuringRender;
+    refreshingDraft = false;
+    chosePlayerDuringRender = false;
+    // The file is ready, but don't interrupt someone using Source.
+    if (keepCurrentMode && !previewMode()) return;
+    paused.set(true);
+    if (!keepCurrentMode || position() === null) playhead.set(toSource(0));
+    previewMode.set(true);
+  }
+  function choseSourceTransport() {
+    chosePlayerDuringRender = true;
+    if (readyGrace) finishDraftReadiness();
+  }
+  cleanup(clearTransportAttempt);
+  effect(()=>{
+    if(props.draftFailure?.()) { awaitingRender=false; clearTransportAttempt(); }
+  });
   if(webMedia) effect(()=>{
     if(props.exportUnavailable?.()) {
       // A reconnect confirms availability, never permission to switch players.
       awaitingRender=false;
+      clearTransportAttempt();
     }
   });
 
@@ -220,26 +262,35 @@ export function Editor(props: any) {
   });
   effect(() => {
     const url = previewURL();
+    if (readyGrace && url !== readyGrace.url) { awaitingRender = false; clearTransportAttempt(); }
     if (queued) clearScrub();
     arrowRun = undefined;
     if (url && url !== previousURL && awaitingRender && (props.draftProfile?.() || "draft30")===wantedProfile) {
-      awaitingRender = false;
       untracked(() => {
-        const keepCurrentMode = refreshingDraft || chosePlayerDuringRender;
-        refreshingDraft = false;
-        chosePlayerDuringRender = false;
-        // The new draft is available, but don't interrupt someone who
-        // left the draft to watch or scrub the original while it rendered.
-        if (keepCurrentMode && !previewMode()) return;
-        paused.set(true);
-        if (!keepCurrentMode || position() === null) playhead.set(toSource(0));
-        previewMode.set(true);
+        const request = playIntent;
+        if (!refreshingDraft && !chosePlayerDuringRender && !paused() && request && ownsSourceIntent(request.owner)) {
+          // The Web bridge reports playback on its progress clock, not a
+          // play() acknowledgement. Only this race needs an acceptance window.
+          const grace = { url, owner: request.owner, timer: 0 };
+          readyGrace = grace;
+          grace.timer = setTimeout(() => {
+            if (readyGrace !== grace) return;
+            if (awaitingRender && transportAttempt === grace.owner.attempt && previewURL() === grace.url &&
+                grace.owner.player === video && grace.owner.instance === videoInstance() && grace.owner.url === src())
+              finishDraftReadiness();
+            else clearTransportAttempt();
+          }, playConfirmationGrace);
+          return;
+        }
+        finishDraftReadiness();
       });
     } else if (!url) previewMode.set(false);
     previousURL = url;
   });
   effect(() => {
-    src();
+    const url = src();
+    if (playIntent && playIntent.owner.url !== url) playIntent = undefined;
+    if (readyGrace && readyGrace.owner.url !== url) clearTransportAttempt();
     reloadVideo.set(undefined);
     clearScrub();
     loaded.set(false);
@@ -247,6 +298,7 @@ export function Editor(props: any) {
   });
 
   function seek(sourceSeconds: number, scrubPhase?: "move" | "release") {
+    playIntent = undefined;
     forgetGap();
     arrowRun = undefined;
     const sent = scrubSent;
@@ -326,6 +378,26 @@ export function Editor(props: any) {
     }
   }
 
+  function scrubGestureStart() {
+    // The Slider release callback alone also runs on canceled Web gestures.
+    scrubPointer = { owner: pendingSourceIntent(), from: playhead() };
+    scrubIntent = undefined;
+  }
+  function moveSourceScrub(t: number) {
+    if (webMedia && !scrubIntent) scrubIntent = scrubPointer ?
+      { owner: scrubPointer.owner, from: scrubPointer.from } : { owner: pendingSourceIntent(), from: playhead() };
+    scrub(t);
+  }
+  function finishSourceScrub(t: number) {
+    const gesture = scrubPointer, intent = scrubIntent;
+    scrubPointer = undefined;
+    scrubIntent = undefined;
+    if (intent && (!gesture || gesture.ended) &&
+        Number.isFinite(t) && t >= 0 && t <= length && t !== intent.from && ownsSourceIntent(intent.owner))
+      choseSourceTransport();
+    seek(t, "release");
+  }
+
   // Numeric timecodes are in the currently visible player's clock.
   function nudge(delta: number) {
     seek(rendered() ? toSource((position() ?? 0) + delta) : playhead() + delta);
@@ -378,7 +450,7 @@ export function Editor(props: any) {
     }
     // A valid Source Go during this Motion Draft is an explicit choice to
     // inspect the original, like pressing Source. Don't jump back on readiness.
-    if (!draft && awaitingRender && wantedProfile === "motion60") chosePlayerDuringRender = true;
+    if (!draft && awaitingRender && wantedProfile === "motion60") choseSourceTransport();
     seek(draft ? toSource(Math.min(time, limit)) : time);
     rejectedClock.set(null);
     timeInput.set("");
@@ -388,6 +460,7 @@ export function Editor(props: any) {
     forgetGap();
     clearScrub();
     arrowRun = undefined;
+    playIntent = undefined;
     if (awaitingRender) chosePlayerDuringRender = true;
     paused.set(true);
     previewMode.set(toDraft);
@@ -397,11 +470,12 @@ export function Editor(props: any) {
       const next = segments().find(s => s.start > playhead());
       playhead.set(next ? next.start : toSource(duration()));
     }
+    if (readyGrace) finishDraftReadiness();
   }
 
   const player = (current:()=>boolean=()=>true) => (
     <Video testID="player" ref={video} src={src()} paused={paused()} muted={muted()}
-      progressUpdateInterval={50} style={{ flex: 1, objectFit: "contain" }}
+      progressUpdateInterval={progressInterval} style={{ flex: 1, objectFit: "contain" }}
       onLoad={(e) => {
         if(!current()) return;
         clearScrub();
@@ -411,18 +485,29 @@ export function Editor(props: any) {
         video?.seek(rendered() ? position() ?? 0 : playhead());
       }}
       onProgress={(e) => {
-        if (current() && !paused() && Number.isFinite(e.currentTime))
-          playhead.set(rendered() ? toSource(e.currentTime) : clamp(e.currentTime, 0, length));
+        if (!current() || paused() || !Number.isFinite(e.currentTime)) return;
+        playhead.set(rendered() ? toSource(e.currentTime) : clamp(e.currentTime, 0, length));
+        const intent = playIntent;
+        if (intent && ownsSourceIntent(intent.owner)) {
+          // A pause can emit one last progress sample. Require actual advance
+          // between two samples, not an accepted handler or a lone timestamp.
+          if (intent.last !== undefined && e.currentTime > intent.last) {
+            playIntent = undefined;
+            choseSourceTransport();
+          } else intent.last = e.currentTime;
+        }
       }}
       onEnd={() => {
         if(!current()) return;
         clearScrub();
+        playIntent = undefined;
         paused.set(true);
         playhead.set(rendered() ? toSource(duration()) : length);
       }}
       onError={() => {
         if(!current()) return;
         clearScrub();
+        playIntent = undefined;
         if(webMedia) loaded.set(false);
         mediaError.set(true);
         paused.set(true);
@@ -432,6 +517,8 @@ export function Editor(props: any) {
   function renderDraft(motion60=false) {
     forgetGap();
     if (queued) clearScrub();
+    clearTransportAttempt();
+    if (webMedia && motion60) transportAttempt = {};
     paused.set(true);
     refreshingDraft = rendered();
     chosePlayerDuringRender = false;
@@ -445,14 +532,19 @@ export function Editor(props: any) {
     arrowRun = undefined;
     if (!src() || (webMedia && (mediaError() || restartingVideo()))) return;
     forgetGap();
+    playIntent = undefined;
     if (paused()) {
+      const owner = pendingSourceIntent();
+      if (owner) playIntent = { owner };
       const at = rendered() ? position() ?? 0 : playhead();
       if (at >= (rendered() ? duration() : length) - 0.01) {
         playhead.set(rendered() ? toSource(0) : 0);
         video?.seek(0);
       }
     }
-    paused.set(!paused());
+    const nextPaused = !paused();
+    paused.set(nextPaused);
+    if (nextPaused && readyGrace) finishDraftReadiness();
   }
 
   function commit(next: Project, saveKey?: SliderSaveKey) {
@@ -1034,12 +1126,18 @@ export function Editor(props: any) {
               </View>
             </View>
           </View>
-          <View style={{ ...row, gap: 10 }}>
+          <View style={{ ...row, gap: 10 }}
+            onTouchStartCapture={webMedia ? scrubGestureStart : undefined}
+            onTouchEndCapture={webMedia ? (() => {
+              if (!scrubIntent) scrubPointer = undefined;
+              else if (scrubPointer) scrubPointer.ended = true;
+            }) : undefined}
+            onTouchCancelCapture={webMedia ? (() => { scrubPointer = undefined; scrubIntent = undefined; }) : undefined}>
             <Text style={{ ...mono, width: 48 }}>Seek</Text>
             <Slider {...track} testID="scrubber" accessibilityLabel="Source playhead"
               value={playhead()} min={0} max={length} step={0} onChange={(e) => {
-                if (typeof e.value === "number") scrub(e.value);
-              }} onChangeEnd={(e) => { if (typeof e.value === "number") seek(e.value, "release"); }} />
+                if (typeof e.value === "number") moveSourceScrub(e.value);
+              }} onChangeEnd={(e) => { if (typeof e.value === "number") finishSourceScrub(e.value); }} />
           </View>
           <View style={{ ...row, gap: 10 }}>
             <Text style={{ ...mono, width: 48 }}>Range</Text>

@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 17/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.110 preview.**
+**Cập nhật: 17/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.111 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -714,3 +714,9 @@ Với một đoạn màn hình đã trim và không có mask, bộ dựng so m�
 Gõ mốc hợp lệ và bấm **Go** trong Source khi đang dựng Motion Draft 60 sẽ giữ hình gốc tại mốc mới nhất. Bản Draft sẵn sàng để mở, nhưng không tự chuyển người đang kiểm tra Source về đầu phim. Nếu không có chỉ dẫn mới, Draft 60 đầu tiên vẫn tự mở như cũ. Không đổi Draft 30, điểm cắt, cách dựng hoặc phần quay.
 
 Đối chiếu trên NSH Web/Linux bằng hai đoạn liền nhau 1× và 0,5×, với ô nhập thời gian và hình gốc mang mã riêng: giữ đúng mốc mới nhất trong khi dựng, sau đó mở Draft theo đúng đồng hồ đã chỉnh. Kiểm macOS, thiết bị quay và hiệu năng ghi vẫn là việc riêng.
+
+**17/12 · Phase 4, 0.5.111 preview: không giành lại trình phát Source (Web).**
+
+Khi Motion Draft 60 đầu tiên sẵn sàng, vẫn phát hình gốc nếu người dùng đã bấm Play và hình thực sự tiến lên; nếu vừa kéo và thả Seek, vẫn giữ mốc đã chọn. Bản Draft đã sẵn sàng để mở bằng nút Draft. Nếu người dùng chỉ chờ, thao tác bị hủy, không đổi vị trí, hoặc lệnh Play không chạy, bản Draft vẫn tự mở như trước. Không đổi Draft 30, luồng thu, bộ dựng hay lịch phát.
+
+Kiểm trên Chromium/NSH 0.9 bằng dữ liệu tổng hợp: Play chuột/phím Space, tua bằng chuột/phím và hủy kéo; phát thật sát lúc phản hồi hoàn tất; từ chối lệnh phát, không tiến hình và phản hồi tới sau khi mở dự án khác. macOS và nguồn ghi thật vẫn chưa được xác minh.
