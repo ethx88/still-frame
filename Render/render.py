@@ -359,7 +359,17 @@ class Graph:
         if integer_cuts:
             selections = [(round(t*1_000_000),expr) for t,expr in selections]
             clocks = [(round(t*1_000_000),expr) for t,expr in clocks]
-        chain += f",select='{tree(selections,'pts' if integer_cuts else 't')}'{covers}"
+        if label == "screen" and not self.masks and len(cuts) == 1 and selections[0][1] == "0":
+            # The 60 Hz input is already on an integer-microsecond grid here.
+            # A seconds comparison can drop an exact trimmed in-point (for
+            # example 450000 us) and fps then holds the next picture at zero.
+            # Change only the leading comparison; preserve the existing
+            # out-point, clip clock, camera and mask paths.
+            first_pts = round(selections[1][0] * 1_000_000)
+            selection = f"if(lt(pts,{first_pts}),0,{tree(selections[1:], 't')})"
+        else:
+            selection = tree(selections, "pts" if integer_cuts else "t")
+        chain += f",select='{selection}'{covers}"
         if tracking:
             self.add(chain + "[source60]")
             src = tracked.compose(self, "source60", style, stream["width"], stream["height"])

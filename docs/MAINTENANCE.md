@@ -1007,3 +1007,18 @@ with a disposable resource tree and a sacrificial project sentinel; use
 official 0.9.0/0.10.0 and stop the macOS package subprocess at the boundary.
 The real packed Web check remains on 0.9.0. Finder and capture still need
 Mac QA.
+
+### Single trimmed screen ingress (0.5.109)
+
+After the existing 60 Hz projection and `settb=AVTB`, a single trimmed
+screen run without masks uses integer PTS for its leading admission edge.
+The edge is the already-selected input sampling position, not a new
+rounding of the edit. Keep the existing seconds-based exclusive out edge,
+output clock, multi-cut branch, camera and all masked paths. The change
+does not add a media pass or change source/session capture timing.
+
+Run `python3 -B Render/test_draft_grid.py`. Decode IDs and frame PTS for
+the 0.450 s ingress, the 0.500 s control, off-grid in-points, exact
+out-points, slow motion and an offset screen with a zero-origin audio
+track. Check unchanged PCM and masked renders against 0.5.108. The browser
+end/replay check uses the same media and does not measure native macOS.

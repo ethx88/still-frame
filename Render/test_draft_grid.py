@@ -10,7 +10,7 @@ import unittest
 
 from test_render import CLI, binary, run, ffmpeg
 from render import Graph, edits
-from visuals import apply, validate_style
+from visuals import Mask, apply, validate_style
 
 W, H = 128, 72
 STYLE = dict(padding=0, cornerRadius=0, shadow=False, showCursor=False, showClicks=False)
@@ -60,7 +60,68 @@ def render(base, source, spans, fps, preview, effect=None):
     return decode(output)
 
 
+def render_single(base, source, start, end, fps, preview, rate=1, duration=1.6):
+    project, output = base/"single.json", base/"single.mp4"
+    project.write_text(json.dumps(dict(screen=source.name, duration=duration, style=STYLE,
+                                       segments=[dict(start=start, end=end, rate=rate)])))
+    run(sys.executable, "-B", CLI, "--project", project, "--output", output,
+        "--width", W, "--height", H, "--fps", fps,
+        *(["--preview-job", "--quality", "draft"] if preview else []))
+    return decode(output)
+
+
 class DraftGrid(unittest.TestCase):
+    def test_single_trim_ingress_keeps_its_covering_frame(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            source = base/"screen.mov"
+            fixture(source)
+            cases = [
+                (.45, .95, 60, True, 1, range(27, 57)),
+                (.45, .95, 60, False, 1, range(27, 57)),
+                (.50, .95, 60, True, 1, range(30, 57)),
+                (.450001, .95, 60, True, 1, range(27, 57)),
+                (.20, .45, 60, True, 1, range(12, 27)),
+                (.45, .95, 30, True, .5, range(27, 57)),
+                (.45, .95, 60, True, .5, [i for i in range(27, 57) for _ in range(2)]),
+            ]
+            for start, end, fps, preview, rate, want in cases:
+                with self.subTest(start=start, end=end, fps=fps, preview=preview, rate=rate):
+                    pts, ids, actual_fps = render_single(base, source, start, end, fps, preview, rate)
+                    self.assertEqual(pts, [Fraction(i, fps) for i in range(len(want))])
+                    self.assertEqual(actual_fps, fps)
+                    self.assertEqual(ids, list(want))
+
+    def test_single_trim_with_late_screen_track_uses_source_clock(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            source, delayed = base/"screen.mov", base/"delayed.mov"
+            fixture(source)
+            run(binary("ffmpeg"), "-v", "error", "-nostdin", "-itsoffset", "0.2", "-i", source,
+                "-f", "lavfi", "-i", "sine=frequency=781:sample_rate=48000:duration=1.82",
+                "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", delayed)
+            pts, ids, actual_fps = render_single(base, delayed, .45, .95, 60, True, duration=1.82)
+            self.assertEqual(actual_fps, 60)
+            self.assertEqual(pts, [Fraction(i, 60) for i in range(30)])
+            self.assertEqual(ids, list(range(15, 45)))
+
+    def test_single_ingress_guard_does_not_advance_mask_or_camera_paths(self):
+        cuts = edits(dict(segments=[dict(start=.45, end=.95, rate=1)]), 1.6)[0]
+        solid = Mask(.45, .8, "solid", "#000000", 1, .15, .2, .4, .4)
+        plain = Graph(Path("."), 60, cuts)
+        plain.video("0", "screen", {"width": W, "height": H})
+        cam = Graph(Path("."), 60, cuts)
+        cam.video("0", "cam", {"width": W, "height": H})
+        masked = Graph(Path("."), 60, cuts)
+        masked.masks = [solid]
+        masked.video("0", "screen", {"width": W, "height": H})
+        self.assertIn("if(lt(pts,450000),0,if(lt(t,0.95),1,0))", plain.lines[-1])
+        for graph in cam, masked:
+            self.assertIn("if(lt(t,0.45),0,if(lt(t,0.95),1,0))", graph.lines[-1])
+        self.assertIn("drawbox", masked.lines[-1])
+        for graph in plain, cam, masked:
+            self.assertIn("setpts='((0+max(0,T-0.45)/1))/TB'", graph.lines[-1])
+
     def test_screen_clock_gate(self):
         def clock(end=.4, rate=1, plain=True, label="screen", seek=0):
             segments = [dict(start=0, end=end, rate=rate), dict(start=.8, end=1.6)]
