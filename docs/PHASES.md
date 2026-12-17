@@ -720,3 +720,16 @@ Gõ mốc hợp lệ và bấm **Go** trong Source khi đang dựng Motion Draft
 Khi Motion Draft 60 đầu tiên sẵn sàng, vẫn phát hình gốc nếu người dùng đã bấm Play và hình thực sự tiến lên; nếu vừa kéo và thả Seek, vẫn giữ mốc đã chọn. Bản Draft đã sẵn sàng để mở bằng nút Draft. Nếu người dùng chỉ chờ, thao tác bị hủy, không đổi vị trí, hoặc lệnh Play không chạy, bản Draft vẫn tự mở như trước. Không đổi Draft 30, luồng thu, bộ dựng hay lịch phát.
 
 Kiểm trên Chromium/NSH 0.9 bằng dữ liệu tổng hợp: Play chuột/phím Space, tua bằng chuột/phím và hủy kéo; phát thật sát lúc phản hồi hoàn tất; từ chối lệnh phát, không tiến hình và phản hồi tới sau khi mở dự án khác. macOS và nguồn ghi thật vẫn chưa được xác minh.
+
+**17/12 · Phase 4, 0.5.112 preview: ghi rõ FPS dành cho MP4.**
+
+Trên thanh công cụ, tùy chọn 24/30/60 fps có chữ **MP4** ngay trên giá trị.
+Người xem không cần mở menu để phân biệt FPS xuất với mục tiêu của Motion
+check, tốc độ Draft hoặc FPS lúc quay. Không đổi kích thước ô, nhãn trợ năng
+hay cách lưu của bất kỳ lựa chọn nào. Khi xem Source, chọn FPS xuất chỉ đổi
+giá trị của bộ chọn MP4, không tua, lưu hoặc dựng.
+
+**Kiểm định:** So bản đóng gói NSH 0.9 Web/Linux trước và sau ở 1000 × 660
+và 1440 × 900. Kích thước ô tiêu đề và các bộ chọn bên cạnh không đổi.
+Các mục 24/30/60 fps và nhãn trợ năng giữ nguyên. Không kiểm macOS hoặc
+thay đổi bộ ghi, Draft, kết xuất, mask hay âm thanh.

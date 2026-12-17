@@ -32,7 +32,8 @@ export function Label(p: { text: string }) {
 
 export function Picker(p: {
   value: string; items: SelectItem[]; label: string; onChange:(value:string)=>void;
-  width?: number; disabled?: boolean; placeholder?: string; searchable?:boolean; testID?:string
+  width?: number; disabled?: boolean; placeholder?: string; searchable?:boolean; testID?:string;
+  visualContext?: string
 }) {
   const selected = () => p.items.find(o => o.value === p.value)?.title ?? p.placeholder ?? "Select…";
   return (
@@ -49,7 +50,12 @@ export function Picker(p: {
       searchStyle={{ height:34, color:ink, paddingHorizontal:8, fontSize:13, backgroundColor:"#17181d", borderRadius:7, marginBottom:4 }}
       trigger={
         <View style={{ ...row, gap:7, flex:1, paddingHorizontal:11 }}>
-          <Text style={{ numberOfLines:1, flex:1, fontSize:13, color:ink }}>{selected()}</Text>
+          {p.visualContext ? <View style={{ flex:1, minWidth:0 }}>
+            <Text accessibilityElementsHidden style={{ numberOfLines:1, fontSize:11, lineHeight:12, color:soft }}>
+              {p.visualContext}
+            </Text>
+            <Text style={{ numberOfLines:1, fontSize:13, lineHeight:15, color:ink }}>{selected()}</Text>
+          </View> : <Text style={{ numberOfLines:1, flex:1, fontSize:13, color:ink }}>{selected()}</Text>}
           <Text style={{ color:soft, fontSize:12 }}>▾</Text>
         </View>
       } />
