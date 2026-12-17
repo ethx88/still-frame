@@ -793,7 +793,7 @@ function App() {
               <Picker testID="resolution" label="Export resolution" width={96} value={resolution()} onChange={resolution.set} disabled={busy()}
                 items={[{title:"720p",value:"720"},{title:"1080p",value:"1080"},{title:"2160p",value:"2160"}]}/>
             </If>
-            <Picker testID="export-fps" label="MP4 frame rate" width={92} value={fps()} onChange={fps.set} disabled={busy()}
+            <Picker testID="export-fps" label="MP4 frame rate" visualContext="MP4" width={92} value={fps()} onChange={fps.set} disabled={busy()}
               items={[{title:"24 fps",value:"24"},{title:"30 fps",value:"30"},{title:"60 fps",value:"60"}]}/>
             <Picker testID="export-codec" label="MP4 video codec" width={92} value={codec()} onChange={codec.set} disabled={busy()}
               items={[{title:"H.264",value:"h264"},{title:"HEVC",value:"hevc"}]}/>

@@ -1068,3 +1068,14 @@ non-advancing Play, direct player-only Play, and late replies after changing
 projects. Inspect actual frames and record unexpected Play/pause/seek counts.
 Check that Draft frame IDs, PTS and decoded audio are unchanged. This is a
 Web UI policy, not a native capture or pacing optimization.
+
+### Visible MP4 frame-rate context (0.5.112)
+
+The export FPS picker shows a visual MP4 label without widening its 92 px
+trigger. Hide the redundant static label from accessibility: the existing
+“MP4 frame rate” combobox name, selected value and options remain the
+authoritative announcement. Other pickers keep the ordinary one-line
+trigger. On packed NSH 0.9 Web, compare at 1000 × 660 and 1440 × 900.
+Check menu label/value and the adjacent toolbar rectangles, select 60 fps
+while the Source Motion target is 30, and verify no seek, save, diagnostic
+or render request. Do not treat export FPS as a change to capture or Draft.
