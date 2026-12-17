@@ -1,4 +1,4 @@
-# Stillframe 0.5.110 source preview for macOS
+# Stillframe 0.5.111 source preview for macOS
 
 In the Web editor, the manual zoom canvas no longer takes keyboard focus while it is placing a zoom point. Enter or Space cannot save a fabricated top-left point. Use the Horizontal focus and Vertical focus sliders with a keyboard; mouse and touch still place a point on the canvas.
 
@@ -27,6 +27,8 @@ If an incomplete project copy is missing its recorded camera file, turn **Show c
 In 0.5.82, Projects warns before discarding typed or selected SRT text that has not been imported. Stay keeps the draft; leaving never imports it or changes saved captions.
 
 A local-first screen recorder and video editor built with [Native Shell 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0) and Apple's ScreenCaptureKit. It is an independent project inspired by Screen Studio's workflow, not a copy of its code or branding.
+
+In 0.5.111 on Web, a playing Source or a completed Source seek stays in place when the first Motion Draft 60 is ready. The ready Draft is still available; when there is no new Source intent, it opens automatically as before. Recording, Draft 30, and export are unchanged.
 
 In 0.5.110, a valid Go to time in Source while Motion Draft 60 is rendering keeps you at the newest Source position. The finished Draft is available without taking over. With no new Source intent, the first Motion Draft still opens automatically. Recording and export are unchanged.
 
