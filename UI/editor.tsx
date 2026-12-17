@@ -376,6 +376,9 @@ export function Editor(props: any) {
       rejectedClock.set(draft ? limit : "source");
       return;
     }
+    // A valid Source Go during this Motion Draft is an explicit choice to
+    // inspect the original, like pressing Source. Don't jump back on readiness.
+    if (!draft && awaitingRender && wantedProfile === "motion60") chosePlayerDuringRender = true;
     seek(draft ? toSource(Math.min(time, limit)) : time);
     rejectedClock.set(null);
     timeInput.set("");
