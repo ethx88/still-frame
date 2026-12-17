@@ -212,3 +212,55 @@ for (const success of [true,false]) {
   });
 }
 
+
+// A speed edit can legitimately make the Source and completed Draft clocks
+// different. Keep an accepted Source Go local to this pending Motion Draft.
+for (const intent of ["go","gap","invalid","none","source","draft30"] as const) {
+  test("First Draft readiness respects only matching explicit Source intent: "+intent,async()=>{
+    const end=intent==="gap" ? 1.75 : 2;
+    const project={...source.project,duration:4,segments:[{start:0,end,rate:1},{start:2,end:4,rate:.5}]};
+    const title={...source,project,previewProfiles:true,motionEpoch:"0".repeat(32)};
+    let run:{state:string;progress?:number;message?:string;profile?:string;attempt?:string;rev?:string;url?:string}={state:"idle"};
+    const app=await open("./main.tsx",{platform:"linux",width:1160,height:720,clock:{},network:{
+      [api+"status"]:()=>({body:{...title,preview:run}}),
+      ["POST "+api+"preview"]:req=>{
+        const body=JSON.parse(req.body || "{}");
+        expect(body.profile).toBe(intent==="draft30" ? undefined : "motion60");
+        run={state:"running",progress:0,profile:body.profile,attempt:body.requestId};
+        return {body:{...title,preview:run}};
+      },
+    }});
+    const go=async(t:string)=>{ await app.type("timecode",t); await app.submit("timecode"); };
+    await app.waitFor("editor");
+    await go("0.900");
+    if(intent==="draft30") await app.press("render-preview");
+    else {
+      await app.press("tab-Motion");
+      await app.press("render-motion-draft");
+    }
+    await app.waitFor("Rendering preview  0%");
+    expect(app.enabled("draft")).toBe(false);
+    if(intent==="source") await app.press("source");
+    if(intent==="go" || intent==="gap" || intent==="draft30") {
+      await go("1.100");
+      await go(intent==="gap" ? "1.875" : "2.000");
+    } else if(intent==="invalid") {
+      await go("4.500");
+      expect(app.value("timecode")).toBe("4.500");
+    }
+    run={...run,state:"done",rev:"3",url:origin+"/media/preview/sample.mp4?rev=3"};
+    await app.waitFor(intent==="draft30" ? "Edited preview ready." : "Motion Draft ready · 60 fps.");
+    expect(app.enabled("draft")).toBe(true);
+    if(intent==="go" || intent==="gap" || intent==="source") {
+      expect(app.shows("Source · frame guide")).toBe(true);
+      expect(app.shows((intent==="go" ? "00:02.00" : intent==="gap" ? "00:01.87" : "00:00.90")+" / 00:04.00")).toBe(true);
+      expect(app.shows("Play")).toBe(true);
+      await app.press("draft");
+      expect(app.shows((intent==="go" ? "00:02.00 / 00:06.00" : intent==="gap" ? "00:01.75 / 00:05.75" : "00:00.90 / 00:06.00"))).toBe(true);
+    } else {
+      expect(app.shows("Rendered draft")).toBe(true);
+      expect(app.shows("00:00.00 / 00:06.00")).toBe(true);
+    }
+    expect(app.requests().filter(r=>r.method==="POST").map(r=>r.url)).toEqual([api+"preview"]);
+  });
+}

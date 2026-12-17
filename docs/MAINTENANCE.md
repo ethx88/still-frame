@@ -1022,3 +1022,20 @@ the 0.450 s ingress, the 0.500 s control, off-grid in-points, exact
 out-points, slow motion and an offset screen with a zero-origin audio
 track. Check unchanged PCM and masked renders against 0.5.108. The browser
 end/replay check uses the same media and does not measure native macOS.
+
+### Owning a Source Go during Motion Draft readiness (0.5.110)
+
+A successfully validated Go to time in Source during its pending Motion
+Draft 60 takes the same keep-Source path as choosing Source explicitly.
+Keep the existing pending attempt/profile and mounting checks. Invalid or
+unsubmitted time text does not opt out of the normal first-Draft switch.
+Draft 30, ongoing Draft playback, seek math, media graphs and bridge
+validation are unchanged. When explicitly opening Draft after a Go in a
+removed span, keep the existing next-retained-scene behavior.
+
+Run the focused cases in `UI/preview-switch.test.tsx`, then actual packed
+NSH 0.9 Web with a paused speed seam and a genuinely pending local renderer:
+Go twice, check the last decoded Source picture, and open Draft explicitly.
+Check passive and invalid Go controls, explicit Source, stale status and
+opening another project. Require the same rendered picture IDs, PTS and
+decoded audio. This does not certify AppKit, macOS capture or live playback.
