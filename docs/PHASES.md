@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 17/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.108 preview.**
+**Cập nhật: 17/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.109 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -702,3 +702,9 @@ Nếu một thư mục tên `project.json` chặn thao tác lưu, Stillframe hư
 **Đã làm:** Setup và trình khởi chạy cùng yêu cầu NSH 0.9.x. Nếu NSH đã lưu bị thay bằng 0.10 ở đúng đường dẫn cũ, Stillframe báo phiên bản và dừng trước khi đóng gói giao diện hoặc mở dự án. Bản 0.9.0 ở thư mục riêng vẫn dùng được song song NSH 0.10 của ứng dụng khác. Không tự đổi công cụ, tải hay sửa dữ liệu.
 
 **Đã kiểm trên cloud:** Dùng hai CLI Longbridge 0.9.0 và 0.10.0 ở đúng đường dẫn đã lưu; kiểm đường gọi của Python launcher đến trước lệnh đóng gói macOS, trường hợp NSH mất hoặc lỗi đọc phiên bản, và Web đóng gói với 0.9.0. Chưa mở từ Finder hay chạy phần quay macOS thật. Không đổi mask, tiếng, nhận dạng, bộ dựng hoặc nhịp quay.
+
+**17/12 · Phase 4, 0.5.109 preview: giữ khung đầu của một đoạn đã trim.**
+
+Với một đoạn màn hình đã trim và không có mask, bộ dựng so mốc bắt đầu trên lưới nguyên microgiây đã có. Trên nguồn tổng hợp 60 Hz, đoạn giữ từ 0,45 đến 4,95 giây trước đây thay khung đầu bằng bản lặp của khung sau, dù đủ 270 khung. Bản này giữ đúng khung đầu trong Draft 60 và MP4 60. Không đổi điểm kết thúc, mốc xuất, âm thanh, phụ đề, con trỏ, cách xử lý webcam hoặc mask. Không thêm lượt đọc hay dựng.
+
+**Còn lại:** xác minh hiệu năng, quay và phát trên macOS thật. Đây là sửa lấy mẫu khi dựng, không phải cải tiến tốc độ quay hay mặc định ghi.
