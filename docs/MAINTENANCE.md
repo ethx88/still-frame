@@ -1116,3 +1116,20 @@ and a bridge that rejects Start so request JSON can be compared without
 opening a device or asking for permissions. The native check still needs
 separate synthetic tones outside a Region and across two selected-app
 windows (and another app as a control), plus VoiceOver in the Mac bundle.
+
+### Storage errors after capture stop (0.5.115)
+
+When the helper exits successfully, the bridge checks the screen file, reads
+the capture events and validates the candidate project before it saves
+`project.json`. If only that write fails with no space or quota, show the
+failed run's local folder name and state that no editing project was created.
+The active editor in status may still be the previous project. Never use
+its ID or Source URL for this notice. Do not include an absolute path or a
+media URL, or auto-open raw media. Keep earlier helper or missing-sidecar
+failures distinct; a file left by a failed writer is not a recovery promise.
+
+Run `node --test tests/capture-storage.test.mjs` with FFmpeg and FFprobe.
+The authenticated synthetic fixture isolates the one failed manifest write,
+full-decodes the retained MOV, and checks unchanged prior-project bytes,
+missing Projects entry, clean success, helper failure and missing events.
+This does not exercise native recording or AVAssetWriter on macOS.

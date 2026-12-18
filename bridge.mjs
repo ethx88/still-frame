@@ -215,7 +215,15 @@ async function finishCapture(run, code) {
     p.screen = fileNames.screen; p.events = fileNames.events;
     for (const key of ['camera','mic']) if (await exists(join(run.dir,fileNames[key]))) p[key] = fileNames[key];
     const validated = constrainAssets(p);
-    await atomic(join(run.dir,'project.json'), validated);
+    try {
+      await atomic(join(run.dir,'project.json'), validated);
+    } catch (e) {
+      // Only this write happens after a successful helper and verified project inputs.
+      // status() still refers to the previous project until switchProject below.
+      if (!(e instanceof Problem) || e.status !== 507) throw e;
+      throw new Problem(507, 'Not enough storage to create an editing project. ' +
+        'Original files were left in local capture folder ' + run.id + '.');
+    }
     switchProject(validated,run.id);
     previewJob = {state:'idle'}; exportJob = {state:'idle'}; transcription={available:!!whisperModel,state:'idle'};
     phase = 'editing'; error = null; warning = run.warning || null;
