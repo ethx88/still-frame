@@ -111,6 +111,34 @@ test("regions validate, optional audio is opt-in, stop opens the editor",async()
   await app.press("stop"); await app.waitFor("editor");
   expect(app.shows("save")).toBe(true);
 });
+test("system audio scope follows the selected recording source and opt-in",async()=>{
+  let windows=sources.windows;
+  const app=await fixture({inventory:()=>({...sources,windows})});
+  const hint="system-audio-scope";
+  const region="Region crops the picture, not system audio.";
+  const window="May include sound from the app’s other windows.";
+  await app.waitFor("On this Mac");
+  await app.press("Source-Region"); await app.press("system-audio");
+  expect(app.shows(hint)).toBe(false);
+  await app.press("system-audio"); await app.press("load-sources"); await app.waitFor("source-picker");
+  expect(app.shows(hint)).toBe(false);
+  await app.press("system-audio");
+  expect(app.shows(region)).toBe(true);
+  expect(app.shows(window)).toBe(false);
+  expect(app.layout(hint)?.clipped).toBe(false);
+  await app.press("Source-Window");
+  expect(app.shows(window)).toBe(true);
+  expect(app.shows(region)).toBe(false);
+  expect(app.layout(hint)?.clipped).toBe(false);
+  await app.press("system-audio"); expect(app.shows(hint)).toBe(false);
+  await app.press("system-audio"); await app.press("Source-Display");
+  expect(app.shows(hint)).toBe(false);
+  await app.press("Source-Window"); windows=[];
+  await app.press("Refresh sources"); await app.waitFor("On this Mac");
+  expect(app.shows(hint)).toBe(false);
+  expect(app.enabled("start")).toBe(false);
+  expect(app.requests().some(r=>r.method==="POST")).toBe(false);
+});
 test("permission denial never starts a recording",async()=>{
   const app=await fixture({denied:true});
   await app.waitFor("On this Mac");

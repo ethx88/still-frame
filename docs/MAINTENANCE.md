@@ -1096,3 +1096,23 @@ Source playback: the same video and clock continue, no extra pause/seek/Play,
 no automatic diagnostic request, no save or render. A manual check still
 reads only the selected Source range; choosing the same target keeps a valid
 result. A new target or reopening clears it. macOS/VoiceOver is separate QA.
+
+### Recorder System audio scope before Start (0.5.114)
+
+The scope text describes the native source filter, not microphone, mask, or
+audio isolation. Show it only with System audio on and a valid selected
+Region or Window source. Region crops the picture, not sound; Window can
+include audio from other windows of the selected app. See
+[Capture integration notes](../Capture/README.md) and [Apple's ScreenCaptureKit
+audio-policy explanation](https://developer.apple.com/videos/play/wwdc2022/10155/).
+
+Keep one visible, readable, non-live text block directly after the switch.
+Reserve one line in eligible modes so switching on or off does not move
+the target under the pointer; the off state has no text or AX entry.
+In packed NSH 0.9 Web/Linux at 1000 × 660 and 1440 × 900, check the exact
+mode, switch state, focus order and in-panel placement; leave it absent
+for Display, off, and a missing selected source. Use synthetic inventory
+and a bridge that rejects Start so request JSON can be compared without
+opening a device or asking for permissions. The native check still needs
+separate synthetic tones outside a Region and across two selected-app
+windows (and another app as a control), plus VoiceOver in the Mac bundle.

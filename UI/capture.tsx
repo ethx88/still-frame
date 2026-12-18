@@ -97,6 +97,10 @@ export function Recorder(p:{
   const mic=signal("off"), camera=signal("off"), sound=signal(false), fps=signal("30 fps"), delay=signal("3 s");
   const choices=computed(() => mode()==="Window" ? p.sources?.windows ?? [] : p.sources?.displays ?? []);
   const current = computed(() => sourceID() ? choices().find(s=>String(s.id)===sourceID()) : choices()[0]);
+  const audioScope = () => !current() ? null
+    : mode()==="Region" ? "Region crops the picture, not system audio."
+    : mode()==="Window" ? "May include sound from the app’s other windows."
+    : null;
   const region=signal<string[]>(["0","0","0","0"]);
   const regionOK=()=>mode()!=="Region" || valid(region(),current());
   const micItems = computed(()=>deviceItems(p.sources?.microphones ?? [],"microphone"));
@@ -205,13 +209,22 @@ export function Recorder(p:{
               <Picker label="Camera" testID="camera" disabled={!p.sources || p.disabled}
                 items={cameraItems()} placeholder="Unavailable" value={camera()} onChange={camera.set}/>
             </View>
-            <View style={{...row,justifyContent:"space-between"}}>
-              <Text style={{fontSize:14,color:ink}}>System audio</Text>
-              <Switch testID="system-audio" accessibilityLabel="System audio" checked={sound()} onChange={({checked})=>sound.set(checked)} disabled={p.disabled}
-                style={{width:37,height:22,justifyContent:"center"}} focusVisibleStyle={focus}
-                trackStyle={{...row,width:37,height:22,padding:2,borderRadius:11,
-                  justifyContent:sound()?"flex-end":"flex-start",backgroundColor:sound()?accent:"#545761"}}
-                thumbStyle={{width:18,height:18,borderRadius:9,backgroundColor:ink}}/>
+            <View style={{gap:5}}>
+              <View style={{...row,justifyContent:"space-between"}}>
+                <Text style={{fontSize:14,color:ink}}>System audio</Text>
+                <Switch testID="system-audio" accessibilityLabel="System audio" checked={sound()} onChange={({checked})=>sound.set(checked)} disabled={p.disabled}
+                  style={{width:37,height:22,justifyContent:"center"}} focusVisibleStyle={focus}
+                  trackStyle={{...row,width:37,height:22,padding:2,borderRadius:11,
+                    justifyContent:sound()?"flex-end":"flex-start",backgroundColor:sound()?accent:"#545761"}}
+                  thumbStyle={{width:18,height:18,borderRadius:9,backgroundColor:ink}}/>
+              </View>
+              <If when={!!audioScope()}>
+                <View style={{minHeight:16}}>
+                  <If when={sound()}>
+                    <Text testID="system-audio-scope" style={{fontSize:12,lineHeight:16,color:soft}}>{audioScope()}</Text>
+                  </If>
+                </View>
+              </If>
             </View>
             <View style={{height:1,backgroundColor:edge}}/>
             <View style={{gap:7}}>
