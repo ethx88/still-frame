@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 17/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.111 preview.**
+**Cập nhật: 18/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.114 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -744,3 +744,16 @@ Không đổi cách kiểm tra nhịp hình, vị trí phát, Draft, FPS xuất 
 Kiểm trên bản Web/Linux đóng gói bằng NSH 0.9 ở 1000 × 660 và 1440 × 900.
 Còn lại: xác minh VoiceOver và thao tác quay/kéo cửa sổ thật trên macOS;
 không suy ra từ bài thử phát video tổng hợp trên Web.
+
+**18/12 · Phase 1, 0.5.114 preview: thấy phạm vi System audio trước khi quay.**
+
+Khi đã bật **System audio**, **Region** nhắc rằng chỉ ảnh được cắt, tiếng
+vẫn có thể gồm âm thanh bên ngoài vùng chọn; **Window** nhắc có thể thu tiếng
+từ cửa sổ khác của cùng ứng dụng. Không hiện lời nhắc ở Display hoặc khi
+chưa có nguồn phù hợp. Tiếng hệ thống mặc định tắt, mic vẫn là lựa chọn
+riêng; bộ ghi và dữ liệu gửi khi bắt đầu không đổi.
+
+Đối chiếu bản NSH 0.9 Web/Linux ở 1.000 × 660 và 1.440 × 900 bằng danh sách
+nguồn thử tổng hợp và bridge không có quyền ghi. Còn lại trên Mac: kiểm
+VoiceOver và kiểm chính phạm vi tiếng của Region/Window bằng âm thử tách
+biệt, đồng thời giữ bài kiểm riêng cho tốc độ quay khi cuộn hoặc kéo cửa sổ.
