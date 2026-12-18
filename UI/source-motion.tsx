@@ -79,6 +79,7 @@ export function SourceMotion(props:{
       <Hint text="Check the saved screen recording. No Draft or export is created." />
       <If when={props.source()} else={<Hint text="Switch to Source to check the original recording." />}>
         <Text testID="motion-range" style={{...mono,color:C.label}}>{"In / Out: "+displayRange()}</Text>
+        <Hint text="Only gaps between two frame times inside In / Out count." />
         <If when={!valid()}><Hint text="Set In and Out around a motion range of up to 30 seconds." /></If>
         <Hint text="Select the target used when recording." />
         <View style={row}>

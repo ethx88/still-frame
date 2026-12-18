@@ -32,6 +32,7 @@ test("Motion reads only the explicit Source range and measured target, with an e
   await app.press("demo");await app.waitFor("editor");
   await app.press("tab-Motion");
   expect(app.shows("Check motion")).toBe(true);
+  expect(app.shows("Only gaps between two frame times inside In / Out count.")).toBe(true);
   expect(requests.length).toBe(0);
   await app.press("motion-fps-60");
   const observed=nextRequest(), pending=app.press("motion-check");await observed;
