@@ -87,6 +87,8 @@ Mỗi dự án có thư mục riêng trong `~/Movies/Stillframe`. Tệp gốc v�
 STILLFRAME_DATA="$HOME/Movies/Stillframe-Test" bash scripts/run.command
 ```
 
+**Nếu hết chỗ lưu dự án sau khi dừng quay:** Khi thông báo cho biết tệp gốc đã được giữ, xem tên thư mục trong thông báo (hoặc bấm **Details**). Trong Finder, mở `~/Movies/Stillframe`, hoặc thư mục gốc anh đã đặt bằng `STILLFRAME_DATA`, rồi tìm đúng tên đó. `screen.mov` là bản quay gốc, chưa qua cắt hoặc che, không phải bản xuất để chia sẻ. Nếu chưa có `project.json`, lần quay sẽ không hiện trong **Projects**; bấm **Start recording** sẽ tạo lần quay mới.
+
 Có thể nhập phụ đề thủ công. Để chép lời từ micrô bằng máy cục bộ, cài [whisper-cli](https://github.com/ggml-org/whisper.cpp/tree/master/examples/cli) và chuẩn bị sẵn mô hình đa ngôn ngữ phù hợp. Ứng dụng không tự tải mô hình:
 
 ```sh
