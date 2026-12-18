@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 18/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.115 preview.**
+**Cập nhật: 18/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.116 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -769,3 +769,14 @@ lời nhắc này nếu bộ ghi báo lỗi hoặc thiếu metadata từ lần q
 Kiểm trên bridge thật trong Cloud bằng video tổng hợp và lỗi ghi mô phỏng
 chỉ ở lần lưu dự án; không làm đầy đĩa. Còn lại: xác minh lỗi lưu và thao tác
 Stop trên macOS thật; tệp gốc không phải video xuất đã áp dụng mask.
+
+**18/12 · Phase 4, 0.5.116 preview: giải thích giới hạn In/Out của Motion check.**
+
+Motion check chỉ tính khoảng cách khi cả hai mốc khung hình nằm trong In/Out.
+Nếu một đầu nằm ngoài vùng chọn, kết quả không tính khoảng đó. Khi xem một
+đoạn khựng, nới In/Out để có mốc trước và sau đoạn nghi ngờ.
+
+Trên NSH 0.9 Web/Linux, ca tổng hợp có một khoảng 500 ms: vùng bắt đầu bên
+trong khoảng đó cho 0 trên 14 khoảng dài; nới In cho 1 trên 16, đúng với mốc
+gói hình đọc riêng bằng FFprobe. Không đổi phép đo, nút Go to, cách quay hay
+kết xuất. Đây không phải số khung rớt hoặc kiểm định quay thật trên Mac.

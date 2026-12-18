@@ -1133,3 +1133,20 @@ The authenticated synthetic fixture isolates the one failed manifest write,
 full-decodes the retained MOV, and checks unchanged prior-project bytes,
 missing Projects entry, clean success, helper failure and missing events.
 This does not exercise native recording or AVAssetWriter on macOS.
+
+### Source Motion interval containment (0.5.116)
+
+The Source UI explains that a gap is counted only when both packet frame
+times lie in In/Out: the In endpoint is included and the Out endpoint
+is excluded. An overlapping gap can be omitted even when the remaining
+intervals are measured. Widen or slide the selection to include a sample on
+each side of a suspected hitch; do not change the diagnostic or Go to to
+infer unobserved coverage.
+
+A packed NSH 0.9 Web/Linux regression fixture uses 60 Hz source packet
+timestamps with a 500 ms hole. It compares an empty range, one sample,
+a partially overlapping range, a padded range, and the exact Out boundary
+versus Out 1 ms later. Check actual loopback results against integer FFprobe
+timestamps. There is no new seek, save, or render when checking. Packet
+timestamps do not establish unique pictures, dropped frames, or native
+capture performance.
