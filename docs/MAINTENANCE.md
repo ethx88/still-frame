@@ -1168,3 +1168,25 @@ on the same .9 Web/Linux fixture. macOS remains a separate gate.
 Conceptual comparison only: [Kdenlive preview rendering](https://docs.kdenlive.org/en/tips_and_tricks/tips_and_tricks/timeline_preview_rendering.html)
 separates pending, working, and ready preview states. No Kdenlive code or
 caching strategy is incorporated.
+
+### Source toolbar transport during first Motion Draft (0.5.118)
+
+The explicit one-second and clip-start controls use the existing pending
+Motion60 Web transport opportunity only when a loaded Source position
+actually changes. Do not move this claim into the shared seek routine:
+passive playback, a clamped no-op, a regular Draft, another player or a
+new project must not inherit it. Source Go and automatic readiness
+without a new explicit action keep their original policy. Native behavior
+and output settings do not change.
+
+Use an authenticated packed NSH 0.9 Web app, a short synthetic numbered
+60 fps source with a removed gap and a speed change, and hold the actual
+first ready reply. Issue a toolbar seek after the render starts, confirm
+the decoded Source picture before releasing the reply, then verify it
+remains without another media load. Compare an untouched auto-open, a
+clamped no-op, and a normal Draft. Verify manual Draft selection and a
+real 720p60 MP4; compare rational timestamps, decoded picture IDs and PCM
+with the same baseline data. This is not a native or capture test.
+
+Conceptual reference: [NSH 0.9 Video](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/website/elements/video.md)
+documents time-based seek. Apache-2.0; no upstream code was incorporated.
