@@ -26,7 +26,7 @@ async function loaded(reply:"delayed"|"rejected"|"lost"|"offline"|"finished"|"st
     ["POST "+api+"export"]:()=>({body:{...source,preview,export:{state:"running"}}})
   }});
   await app.waitFor("editor");
-  await app.press("render-preview"); await app.waitFor("Rendering preview  0%");
+  await app.press("render-preview"); await app.waitFor("Rendering preview…");
   preview=done(1); await app.waitFor("Rendered draft");
   await app.press("source");
   await app.type("timecode","20.625"); await app.press("jump");
@@ -39,7 +39,7 @@ test("A refresh blocks Draft before and after acceptance; Source playback and it
   await app.press("render-preview");
   expect(app.shows("Updating project…")).toBe(true);
   expect(app.enabled("draft")).toBe(false);
-  await app.waitFor("Rendering preview  0%");
+  await app.waitFor("Rendering preview…");
   expect(app.enabled("draft")).toBe(false);
   app.onDialog(()=>"Keep working");
   await app.quitRequest(); expect(app.quit()).toBe(false);
@@ -60,7 +60,7 @@ for(const terminal of ["error","idle"]) {
   test("Refresh ending in "+terminal+" cannot reopen the retired draft; retry works",async()=>{
     const {app,settle}=await loaded();
     await app.press("draft"); await app.press("render-preview");
-    await app.waitFor("Rendering preview  0%");
+    await app.waitFor("Rendering preview…");
     expect(app.shows("Rendered draft")).toBe(true);
     await settle({state:terminal,message:"Encoder stopped"});
     expect(app.enabled("draft")).toBe(false);
@@ -85,7 +85,7 @@ test("A confirmed preflight rejection keeps the old draft available, including d
 
 test("Lost POST reply still blocks a draft the bridge has retired",async()=>{
   const {app,settle}=await loaded("lost");
-  await app.press("render-preview"); await app.waitFor("Rendering preview  0%");
+  await app.press("render-preview"); await app.waitFor("Rendering preview…");
   expect(app.enabled("draft")).toBe(false);
   expect(app.enabled("source")).toBe(true);
   await app.press("source"); await settle(done(2));
@@ -114,7 +114,7 @@ test("Lost POST reply recovers an already finished new revision, not a false fai
 test("Late running response must not replace the draft already confirmed by a title save",async()=>{
   const {app}=await loaded("stale");
   await app.press("draft"); await app.press("render-preview");
-  await app.waitFor("Rendering preview  0%");
+  await app.waitFor("Rendering preview…");
   expect(app.requests().some(r=>r.url===api+"status?wait=preview")).toBe(true);
   await app.press("play");
   expect(app.shows("Rendered draft")).toBe(true);
@@ -144,7 +144,7 @@ for (const key of ["enter","space"]) {
     expect(app.enabled("render-preview")).toBe(false);
     await app.keyboard.press("right");
     expect(app.shows("00:10.15 / 00:24.00")).toBe(true);
-    await app.waitFor("Rendering preview  0%");
+    await app.waitFor("Rendering preview…");
     await settle(done(2));
     expect(app.enabled("render-preview")).toBe(true);
     await app.keyboard.press("right");
@@ -157,7 +157,7 @@ for (const key of ["enter","space"]) {
 test("A completed refresh does not reclaim focus after typing a new time",async()=>{
   const {app,settle}=await loaded("delayed","linux");
   await tabToPreview(app,"20.625");
-  await app.keyboard.press("enter"); await app.waitFor("Rendering preview  0%");
+  await app.keyboard.press("enter"); await app.waitFor("Rendering preview…");
   await app.keyboard.press("right"); expect(app.shows("00:20.65 / 00:48.00")).toBe(true);
   await app.type("timecode","2");
   await settle(done(2)); expect(app.shows("Rendered draft")).toBe(true);
@@ -169,7 +169,7 @@ test("A completed refresh does not reclaim focus after typing a new time",async(
 test("Pointer refresh does not hand keyboard focus to the player",async()=>{
   const {app,settle}=await loaded("delayed","linux");
   await app.press("draft"); await tabToPreview(app,"10.125");
-  await app.press("render-preview"); await app.waitFor("Rendering preview  0%");
+  await app.press("render-preview"); await app.waitFor("Rendering preview…");
   await app.keyboard.press("right"); await settle(done(2)); await app.keyboard.press("right");
   expect(app.shows("00:10.12 / 00:24.00")).toBe(true);
 });
@@ -177,7 +177,7 @@ test("Pointer refresh does not hand keyboard focus to the player",async()=>{
 test("macos fixture: two Tabs after refresh reach Prev cut from the player",async()=>{
   const {app,settle}=await loaded();
   await app.press("draft"); await tabToPreview(app,"10.125");
-  await app.keyboard.press("enter"); await app.waitFor("Rendering preview  0%");
+  await app.keyboard.press("enter"); await app.waitFor("Rendering preview…");
   await settle(done(2));
   await app.keyboard.press("tab"); // canvas
   await app.keyboard.press("tab"); await app.keyboard.press("enter"); // Prev cut
@@ -197,7 +197,7 @@ for (const success of [true,false]) {
     await app.press("mute-player"); await app.press("render-preview");
     expect(app.shows("Updating project…")).toBe(true);
     filters(false);
-    await app.waitFor("Rendering preview  0%");
+    await app.waitFor("Rendering preview…");
     filters(false);
     await app.press("source");
     await settle(success?done(2):{state:"error",message:"Preview unavailable"});
@@ -238,7 +238,7 @@ for (const intent of ["go","gap","invalid","none","source","draft30"] as const) 
       await app.press("tab-Motion");
       await app.press("render-motion-draft");
     }
-    await app.waitFor("Rendering preview  0%");
+    await app.waitFor("Rendering preview…");
     expect(app.enabled("draft")).toBe(false);
     if(intent==="source") await app.press("source");
     if(intent==="go" || intent==="gap" || intent==="draft30") {
@@ -264,3 +264,38 @@ for (const intent of ["go","gap","invalid","none","source","draft30"] as const) 
     expect(app.requests().filter(r=>r.method==="POST").map(r=>r.url)).toEqual([api+"preview"]);
   });
 }
+
+test("A Draft starts with an ellipsis, keeps real percentages, and can retry after failure",async()=>{
+  let preview:{state:string;progress?:number;message?:string;url?:string}={state:"idle"};
+  let posts=0;
+  const app=await open("./main.tsx",{platform:"linux",width:1160,height:740,clock:{},network:{
+    [api+"status"]:()=>({body:{...source,preview}}),
+    ["POST "+api+"preview"]:()=>{
+      posts++;
+      return {body:{...source,preview:preview={state:"running",progress:0}}};
+    },
+  }});
+  await app.waitFor("editor");
+  await app.press("render-preview");
+  await app.waitFor("Rendering preview…");
+  expect(app.shows("Rendering preview  0%")).toBe(false);
+  preview={state:"running",progress:.42};
+  await app.waitFor("Rendering preview  42%");
+  preview={state:"error",message:"Synthetic preview failed"};
+  await app.waitFor("Synthetic preview failed");
+  expect(app.shows("Rendering preview…")).toBe(false);
+  expect(app.enabled("draft")).toBe(false);
+  await app.press("render-preview");
+  await app.waitFor("Rendering preview…");
+  preview=done(7);
+  await app.waitFor("Edited preview ready.");
+  expect(app.enabled("draft")).toBe(true);
+  expect(posts).toBe(2);
+});
+
+test("An MP4 already running still shows its real zero percent",async()=>{
+  const app=await open("./main.tsx",{platform:"linux",width:1160,height:740,clock:{},network:{
+    [api+"status"]:()=>({body:{...source,preview:{state:"idle"},export:{state:"running",progress:0}}}),
+  }});
+  await app.waitFor("Exporting  0%");
+});

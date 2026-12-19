@@ -1150,3 +1150,21 @@ versus Out 1 ms later. Check actual loopback results against integer FFprobe
 timestamps. There is no new seek, save, or render when checking. Packet
 timestamps do not establish unique pictures, dropped frames, or native
 capture performance.
+
+### Draft wait text with no measured percentage (0.5.117)
+
+The bridge initially reports numeric zero for both sequential and verified
+late-seek Draft jobs. A successful optimized attempt intentionally publishes
+no tentative percentages before it validates output. Present its zero as
+“Rendering preview…”; reserve a numbered status for real positive progress.
+Do not estimate from elapsed time, alter the progress bar or status polls, or
+change export's original formatting. Ready, failure, and explicit retry use
+their original paths. The packaged .116 baseline shows the difference on an
+actual 60 fps synthetic H.264 late cut [24,30) with a verified entry at 20 s;
+the sequential [0,24) control reports a real positive percentage before
+completion. Compare PNG status, decoded IDs/timestamps, audio and output bytes
+on the same .9 Web/Linux fixture. macOS remains a separate gate.
+
+Conceptual comparison only: [Kdenlive preview rendering](https://docs.kdenlive.org/en/tips_and_tricks/tips_and_tricks/timeline_preview_rendering.html)
+separates pending, working, and ready preview states. No Kdenlive code or
+caching strategy is incorporated.
