@@ -54,9 +54,12 @@ HEADLESS=r'''
 import {expect,open,test} from "nsh/test";
 test("rename while rendering and while viewing without replacing the draft",async()=>{
  const app=await open("./main.tsx",{platform:"macos",width:1120,height:720,network:"live"});
+ // Wait for the live Draft to allow title edits, not for a particular percentage.
+ const waitForRenameableDraft = () => app.waitUntil(() =>
+   app.shows("id:render-progress") && app.enabled("id:project-title"));
  await app.waitFor("editor");
  await app.press("render-preview");
- await app.waitFor("Rendering preview  0%");
+ await waitForRenameableDraft();
  await app.clear("project-title");
  await app.type("project-title","In flight title");
  await app.press("save");
@@ -82,7 +85,7 @@ test("rename while rendering and while viewing without replacing the draft",asyn
  expect(app.shows("Rendered draft")).toBe(true);
 
  await app.press("render-preview");
- await app.waitFor("Rendering preview  0%");
+ await waitForRenameableDraft();
  await app.press("source");
  await app.type("timecode","1.20");
  await app.press("jump");
@@ -100,7 +103,7 @@ test("rename while rendering and while viewing without replacing the draft",asyn
  expect(app.shows("00:01.20 / 00:02.00")).toBe(true);
 
  await app.press("render-preview");
- await app.waitFor("Rendering preview  0%");
+ await waitForRenameableDraft();
  await app.clear("project-title");
  await app.type("project-title","Release failing draft");
  await app.press("save");
