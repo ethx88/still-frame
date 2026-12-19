@@ -398,9 +398,18 @@ export function Editor(props: any) {
     seek(t, "release");
   }
 
+  function seekFromToolbar(seconds: number) {
+    const target = clamp(seconds, 0, length);
+    // A completed toolbar move is as explicit as a completed Source scrub.
+    // Do not claim an unchanged boundary or another player/render attempt.
+    if (Number.isFinite(target) && target !== playhead() && pendingSourceIntent())
+      choseSourceTransport();
+    seek(target);
+  }
+
   // Numeric timecodes are in the currently visible player's clock.
   function nudge(delta: number) {
-    seek(rendered() ? toSource((position() ?? 0) + delta) : playhead() + delta);
+    seekFromToolbar(rendered() ? toSource((position() ?? 0) + delta) : playhead() + delta);
   }
 
   // Repeated source ↔ draft conversions can put a key step just before
@@ -432,7 +441,7 @@ export function Editor(props: any) {
       else hi = mid;
     }
     const target = clips[forward ? lo : lo - 1];
-    if (target) seek(target.start);
+    if (target) seekFromToolbar(target.start);
   }
 
   function jump() {
