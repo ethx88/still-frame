@@ -747,7 +747,10 @@ function App() {
     if(pending()) return pending()+"…";
     if(transcriptionUnconfirmed() && page()==="edit") return unknownTranscription;
     if(s?.export?.state==="running") return progress(matchesExport(s)?exporting():"Exporting",s.export);
-    if(s?.preview?.state==="running") return progress("Rendering preview",s.preview);
+    if(s?.preview?.state==="running") {
+      // Fast Draft attempts may legitimately have no measured progress.
+      return progress("Rendering preview",s.preview.progress===0 ? undefined : s.preview);
+    }
     if(s?.tracking?.state==="running") return s.tracking.backend==="vision" ? "Following mask with Apple Vision…" : s.tracking.backend==="swift" ? "Following mask with Swift…" : "Following mask target locally…";
     if(s?.transcription?.state==="running") return "Transcribing microphone audio locally…";
     if(page()==="edit" && captionNotice()) {

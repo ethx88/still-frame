@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 18/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.116 preview.**
+**Cập nhật: 19/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.117 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -780,3 +780,11 @@ Trên NSH 0.9 Web/Linux, ca tổng hợp có một khoảng 500 ms: vùng bắt 
 trong khoảng đó cho 0 trên 14 khoảng dài; nới In cho 1 trên 16, đúng với mốc
 gói hình đọc riêng bằng FFprobe. Không đổi phép đo, nút Go to, cách quay hay
 kết xuất. Đây không phải số khung rớt hoặc kiểm định quay thật trên Mac.
+
+**19/12 · Phase 4, 0.5.117 preview: hiển thị tiến độ Draft đúng với thông tin đang có.**
+
+**Đã làm:** Khi Draft đang dựng nhưng bộ dựng chưa trả tiến độ thật, thanh trạng thái hiện “Rendering preview…”, không hiện “0%”. Các phần trăm đo được, thông báo sẵn sàng hoặc lỗi giữ nguyên. Không thêm phép ước lượng, không đổi nhịp hỏi trạng thái, bộ dựng, đường xuất video, mask hay pin NSH.
+
+**Kiểm:** NSH 0.9 Web/Linux, video tổng hợp 60 khung/s có tiếng; đoạn muộn [24,30) giây đi qua nhánh tua nhanh, đối chứng [0,24) giây có phần trăm thật. So đầu ra theo byte, thứ tự khung, mốc thời gian và PCM; kiểm lỗi rồi bấm thử lại trong bộ kiểm giao diện. Chưa kiểm đóng gói hay quay thật trên macOS.
+
+**Tiếp theo:** Khi có máy Mac cloud được phép, kiểm thông báo trong app native cùng các bước quay chuyển động và xuất. Chưa đổi pin NSH.
