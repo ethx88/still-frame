@@ -10,7 +10,7 @@ import unittest
 import wave
 
 sys.dont_write_bytecode = True
-from av_enhance import _placement, _positions
+from av_enhance import _placement, _positions, _pre_roll_excursion
 from motion import Cut, Motion, Zoom, source_runs
 from test_render import CLI, ffmpeg, frame, info, rgb, run, tone
 
@@ -98,6 +98,40 @@ class CameraAndSound(unittest.TestCase):
         motion = Motion(cuts, [Zoom(1, 2, .7, .7, 2)], 24)
         removed = [(.5, .1, .15, "click"), (1.5, .1, .15, "click")]
         self.assertEqual(_placement(corners, removed, cuts, motion, 320, 180, 320, 180, 54), (6, 6))
+
+    def test_pre_roll_reuses_eased_steps_and_return(self):
+        path = [(0, (1088, 528)), (1.37, (1088, 26)), (2.76, (1088, 528))]
+        a = (1.5, 1.88, 1171, 360)
+        b = (1.71, 2.09, 1171, 611)
+        for fps in (24, 30, 60):
+            with self.subTest(fps=fps):
+                out = _pre_roll_excursion(path, [a,b], fps, 166, 25.2)
+                self.assertEqual(out[::2], path[::2])
+                self.assertEqual(out[1][1], path[1][1])
+                self.assertLess(out[1][0]+.26, a[0])
+                advance = (path[1][0]-out[1][0])*fps
+                self.assertAlmostEqual(advance, round(advance))
+                self.assertLessEqual(advance, .26*fps)
+                self.assertEqual(_pre_roll_excursion(path, [b], fps, 166, 25.2), path)
+                early = (1.27, 1.36, 1171, 360)
+                self.assertEqual(_pre_roll_excursion(path, [early,a,b], fps, 166, 25.2), path)
+
+    def test_pre_roll_leaves_solo_cut_zoom_and_crowded_routes(self):
+        cuts = [Cut(0, 3.1, 1, 0)]
+        corners = _positions("bottom-right", 26, 1280, 720, 166)
+        a = (1.5,1171/1280,.5,"click")
+        b = (1.71,1171/1280,611/720,"click")
+        def place(events, cuts, zooms, lead):
+            return _placement(corners, events, cuts, Motion(cuts,zooms,60),
+                              1280,720,1280,720,166,pre_roll=lead)
+        self.assertNotEqual(place([a,b], cuts, [], True), place([a,b], cuts, [], False))
+        self.assertEqual(place([b], cuts, [], True), place([b], cuts, [], False))
+        for runs, zooms in (([Cut(0,1.5,1,0), Cut(1.6,3.1,1,1.5)], []),
+                            (cuts, [Zoom(.5,2,.5,.5,1.6)]),
+                            ([Cut(0,3.1,2,0)], [])):
+            self.assertEqual(place([a,b], runs, zooms, True), place([a,b], runs, zooms, False))
+        crowded = [(i/100,.5,.5,"click") for i in range(65)] + [a,b]
+        self.assertEqual(place(crowded, cuts, [], True), place(crowded, cuts, [], False))
 
     def test_mic_cleanup_preserves_timing_and_band(self):
         plain = self.pcm(self.render("plain", {"systemVolume": 0}, mic="mic.wav"))

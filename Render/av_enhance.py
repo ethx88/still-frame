@@ -63,7 +63,49 @@ def _positions(anchor, margin, w, h, side):
     return sorted(set(corners.values()), key=lambda p: (math.dist(home, p), p))
 
 
-def _placement(corners, records, cuts, motion, w, h, sw, sh, side):
+_TRAVEL = .26
+
+
+def _pre_roll_excursion(path, hits, fps, side, clearance):
+    # One isolated home -> away -> home leg only. Advance the outbound
+    # move by whole output ticks so the same eased samples and peak step
+    # replay earlier; leave the return, corners and original routing alone.
+    if not hits or len(path) != 3 or path[0][1] != path[2][1]:
+        return path
+    when, away = path[1]
+    home = path[0][1]
+    arrival = when + _TRAVEL
+    if arrival > path[2][0] or (home[0] != away[0] and home[1] != away[1]):
+        return path
+
+    def at(t, start):
+        u = max(0, min(1, (t - start) / _TRAVEL))
+        eased = u*u*(3-2*u)
+        return tuple(a+(b-a)*eased for a,b in zip(home, away))
+
+    def crosses(hit, start, until):
+        lo, hi = max(hit[0], start), min(hit[1], until)
+        if lo > hi:
+            return False
+        # Axis-aligned, monotone easing: the two endpoint rectangles bound
+        # every intermediate position during this click's visible interval.
+        a, b = at(lo, start), at(hi, start)
+        return all(min(a[i],b[i])-clearance <= hit[2+i] <= max(a[i],b[i])+side+clearance
+                   for i in range(2))
+
+    first = min((h[0] for h in hits if crosses(h, when, arrival)), default=None)
+    if first is None:
+        return path
+    shift = (math.ceil((arrival-first)*fps) + 1) / fps
+    earlier = when - shift
+    if not 0 < shift <= _TRAVEL or earlier < 0:
+        return path
+    if any(crosses(h, earlier, arrival) for h in hits):
+        return path
+    return [path[0], (earlier, away), path[2]]
+
+
+def _placement(corners, records, cuts, motion, w, h, sw, sh, side, *, pre_roll=False):
     """Plan moves in output time, keeping the user's preferred corner when free."""
     home = corners[0]
     if not records or len(corners) == 1:
@@ -73,6 +115,9 @@ def _placement(corners, records, cuts, motion, w, h, sw, sh, side):
     changes = defaultdict(list)
     cut_index = 0
     clearance = max(4, min(w, h) * .035)
+    # Only consider simple constant-scale 1x highlight moves. Keep storage
+    # and the extra geometric check bounded; complex projects route as before.
+    hits = [] if pre_roll and len(cuts) == 1 and cuts[0].rate == 1 and len(motion.starts) == 1 else None
     for when, x, y, kind in records:
         if kind not in ("click", "down", "mousedown"):
             continue
@@ -89,6 +134,13 @@ def _placement(corners, records, cuts, motion, w, h, sw, sh, side):
             continue
         px += (w-sw)//2
         py += (h-sh)//2
+        if hits is not None:
+            if len(hits) == 64:
+                hits = None
+            else:
+                # At 1x the rendered click ring lasts at most .38 output
+                # seconds and never crosses the retained end.
+                hits.append((t, min(t+.38, cut.stop), px, py))
         for at in corners:
             u, v = at
             if u-clearance <= px <= u+side+clearance and v-clearance <= py <= v+side+clearance:
@@ -113,6 +165,7 @@ def _placement(corners, records, cuts, motion, w, h, sw, sh, side):
             path.append((when, candidate))
     if len(path) == 1:
         return path[0][1]
+    path = _pre_roll_excursion(path, hits, motion.fps, side, clearance)
 
     def axis(index):
         rows = [(0, str(path[0][1][index]))]
@@ -122,7 +175,7 @@ def _placement(corners, records, cuts, motion, w, h, sw, sh, side):
             if old == new:
                 continue
             nxt = path[i+1][0] if i+1 < len(path) else cuts[-1].stop
-            duration = min(.26, nxt - when)
+            duration = min(_TRAVEL, nxt - when)
             if duration >= 1/motion.fps:
                 u = f"clip((t-{number(when)})/{number(duration)},0,1)"
                 expr = f"{old}+({new-old})*({u})*({u})*(3-2*({u}))"
@@ -159,6 +212,7 @@ def composite_camera(graph, base, style, records, motion, w, h, sw, sh, side, fi
     margin = min((edge-side)//2, round(edge * .036))
     corners = _positions(style.get("cameraPosition", "bottom-right"), margin, w, h, side)
     points = records if enabled(style, "cameraAvoidClicks") else []
-    x, y = _placement(corners, points, graph.cuts, motion, w, h, sw, sh, side)
+    x, y = _placement(corners, points, graph.cuts, motion, w, h, sw, sh, side,
+                      pre_roll=not graph.masks and first_frame == 0 and style.get("showClicks", True))
     graph.overlay(base, f"[{face}]", "webcam", x, y, first_frame=first_frame)
     return "webcam"
