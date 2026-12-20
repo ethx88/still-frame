@@ -208,6 +208,7 @@ def cursor_tracks(events, cuts, motion, frames, width, height, smooth):
     next_cut_frame = next(cut_frames, frames)
     pointer, halo, phase = [], [], []
     hidden = (-10000., -10000.)
+    interpolation_gap = .15
     for frame in range(frames):
         t = frame / motion.fps
         while frame >= next_cut_frame:
@@ -221,10 +222,13 @@ def cursor_tracks(events, cuts, motion, frames, width, height, smooth):
         pos = hidden
         if i >= 0 and events[i][3] != "hide":
             a, x, y, _ = events[i]
+            sparse_next = False
             if i + 1 < len(events):
                 b, x1, y1, kind = events[i + 1]
-                if kind != "hide" and .00001 < b - a <= .15 and b < cut.end:
-                    u = bounded((source - a) / (b - a), 0, 1)
+                gap = b - a
+                sparse_next = kind != "hide" and gap > interpolation_gap
+                if kind != "hide" and .00001 < gap <= interpolation_gap and b < cut.end:
+                    u = bounded((source - a) / gap, 0, 1)
                     x += u * (x1 - x)
                     y += u * (y1 - y)
             # Short, symmetric, time-domain filter. Do not shift interaction
@@ -233,6 +237,9 @@ def cursor_tracks(events, cuts, motion, frames, width, height, smooth):
                 radius = .09 * smooth
                 left = bisect.bisect_left(times, max(source - radius, cut.start))
                 right = bisect.bisect_left(times, min(source + radius, cut.end))
+                if sparse_next:
+                    # Keep a sparse hold from anticipating the next position.
+                    right = min(right, i + 1)
                 if right > left and right - left <= 128:
                     sx, sy, total, mix = 0., 0., 0., smooth
                     for at, ex, ey, kind in events[left:right]:

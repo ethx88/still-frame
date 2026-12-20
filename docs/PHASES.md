@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 20/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.119 preview.**
+**Cập nhật: 20/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.120 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -818,3 +818,17 @@ mở. Draft và MP4 60 fps không đổi. Không đổi mask, bộ dựng hay pi
 
 **Tiếp theo:** Kiểm phím và quay chuyển động thật trên máy Mac cloud được
 phép. Bài kiểm Web không xác minh AppKit hay tốc độ quay trên macOS.
+
+**20/12 · Phase 4, 0.5.120 preview: không đưa con trỏ đi trước khi dữ liệu thưa.**
+
+**Đã làm:** Khi hai vị trí con trỏ được ghi cách nhau hơn 150 ms, Smoothing
+không kéo con trỏ về phía vị trí mới trước mốc ghi. Giữ nguyên nội suy
+giữa các mẫu gần nhau, vị trí vào lúc click và vòng nhấn. Không đổi mức
+Smoothing mặc định, bộ ghi, zoom, mask hay pin NSH.
+
+**Kiểm:** Draft 60 và MP4 trên NSH 0.9 Web/Linux, nguồn tổng hợp: con trỏ
+giữ vị trí cũ qua khung 59 và đến vị trí mới ở khung 60, vòng nhấn đúng
+mốc. Kiểm cả mẫu sít, ẩn con trỏ, điểm cắt, thứ tự hình, thời gian và PCM.
+
+**Tiếp theo:** Kiểm trên video quay thật ở máy Mac cloud được phép; bài
+thử này không đo độ trễ con trỏ khi quay hoặc hiệu năng phát trên macOS.
