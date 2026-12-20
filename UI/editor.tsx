@@ -398,9 +398,9 @@ export function Editor(props: any) {
     seek(t, "release");
   }
 
-  function seekFromToolbar(seconds: number) {
+  function seekFromTransportControl(seconds: number) {
     const target = clamp(seconds, 0, length);
-    // A completed toolbar move is as explicit as a completed Source scrub.
+    // A toolbar move or a Stage arrow is as explicit as a completed Source scrub.
     // Do not claim an unchanged boundary or another player/render attempt.
     if (Number.isFinite(target) && target !== playhead() && pendingSourceIntent())
       choseSourceTransport();
@@ -409,7 +409,7 @@ export function Editor(props: any) {
 
   // Numeric timecodes are in the currently visible player's clock.
   function nudge(delta: number) {
-    seekFromToolbar(rendered() ? toSource((position() ?? 0) + delta) : playhead() + delta);
+    seekFromTransportControl(rendered() ? toSource((position() ?? 0) + delta) : playhead() + delta);
   }
 
   // Repeated source ↔ draft conversions can put a key step just before
@@ -425,7 +425,7 @@ export function Editor(props: any) {
     const targetTick = anchorTick + run.ticks;
     const t = anchorTick / 30 === run.origin && Number.isSafeInteger(targetTick)
       ? targetTick / 30 : run.origin + run.ticks / 30;
-    seek(run.ticks === 0 ? run.source : draft ? toSource(t) : t);
+    seekFromTransportControl(run.ticks === 0 ? run.source : draft ? toSource(t) : t);
     // seek clears the sequence. Never carry overshoot into the reverse step.
     if (t > 0 && t < (draft ? duration() : length) && rendered() === draft) arrowRun = run;
   }
@@ -441,7 +441,7 @@ export function Editor(props: any) {
       else hi = mid;
     }
     const target = clips[forward ? lo : lo - 1];
-    if (target) seekFromToolbar(target.start);
+    if (target) seekFromTransportControl(target.start);
   }
 
   function jump() {

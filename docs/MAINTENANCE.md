@@ -1190,3 +1190,25 @@ with the same baseline data. This is not a native or capture test.
 
 Conceptual reference: [NSH 0.9 Video](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/website/elements/video.md)
 documents time-based seek. Apache-2.0; no upstream code was incorporated.
+
+### Stage arrows while Motion Draft 60 is pending (0.5.119)
+
+After calculating the existing key-step target, use the same ownership
+check as the toolbar. Limit it to an actual change of a loaded Source
+position for the current pending Motion60 Web attempt. Do not move that
+check into the generic seek, alter the integer/fractional time arithmetic,
+or capture keys in editable inputs. A clamped no-op and the normal Draft
+continue to auto-open; users can still select the completed Draft.
+
+In the packed NSH 0.9 browser use Tab to focus the Stage and observe
+trusted Arrow/Shift+Arrow. On the same synthetic clips, a one-second
+step from 0.375 to 1.375 seconds must retain decoded Source frame 82
+during readiness without a new load or seek. Include a plain arrow,
+right then left, a clamped press, selection inside the timecode input,
+toolbar, typed Go, passive and Draft30 controls. Check manual Draft and
+actual 720p60 MP4 by frame IDs, rational timestamps, and stereo PCM.
+No native or capture claim.
+
+Conceptual reference only: [Kdenlive 26.12 navigation shortcuts](https://docs.kdenlive.org/en/user_interface/shortcuts.html#navigation-and-playback)
+also distinguish a one-second Shift+Arrow move. See [upstream license text](https://github.com/KDE/kdenlive/blob/v26.12.0/COPYING).
+No code copied; Stillframe retains its own 1/30-second plain-arrow step.
