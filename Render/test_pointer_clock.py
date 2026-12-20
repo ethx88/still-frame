@@ -48,6 +48,35 @@ class PointerClockTests(unittest.TestCase):
                     pointer, halo, _ = self.tracks(fps, end, 3.55)
                     self.assertEqual((pointer[first][0], halo[first][0]), (x, ring))
 
+    def test_sparse_smoothing_waits_for_move_or_click(self):
+        for rate in (.5, 1, 2):
+            cuts = make_cuts([(0, 1.4, rate)])
+            first, arrival = round(42 / rate), round(60 / rate)
+            for kind in ('move', 'click'):
+                for smooth in (0, .8, 1):
+                    with self.subTest(rate=rate, kind=kind, smooth=smooth):
+                        points = [(.7, .25, .5, 'move'), (1., .75, .5, kind)]
+                        pointer, halo, phase = cursor_tracks(
+                            points, cuts, Motion(cuts, [], 60), arrival + 2, 960, 540, smooth)
+                        self.assertEqual(pointer[first:arrival], [(240, 270)] * (arrival - first))
+                        self.assertEqual(pointer[arrival], (720, 270))
+                        self.assertEqual(halo[arrival - 1], (-10000, -10000))
+                        self.assertEqual(halo[arrival], (720, 270) if kind == 'click' else (-10000, -10000))
+                        self.assertEqual(phase[arrival], 0)
+
+    def test_near_interpolation_and_dense_smoothing_remain_available(self):
+        cuts = make_cuts([(0, 1, 1)])
+        motion = Motion(cuts, [], 60)
+        points = [(0, .25, .5, 'move'), (.1, .75, .5, 'move')]
+        for smooth in (0, .8):
+            pointer, _, _ = cursor_tracks(points, cuts, motion, 60, 960, 540, smooth)
+            self.assertAlmostEqual(pointer[3][0], 480, places=7)
+        points = [(i / 60, .5 + (.025 if i % 2 == 0 else -.025), .5, 'move') for i in range(60)]
+        raw, _, _ = cursor_tracks(points, cuts, motion, 60, 960, 540, 0)
+        filtered, _, _ = cursor_tracks(points, cuts, motion, 60, 960, 540, .8)
+        self.assertAlmostEqual(abs(raw[20][0] - raw[21][0]), 48)
+        self.assertLess(abs(filtered[20][0] - filtered[21][0]), 18)
+
     def test_exact_sum_with_fractional_frame_spans(self):
         # Individually these spans are 1/3 second. Together three of them
         # reach 1 second exactly, including at 59 fps. There is no epsilon.

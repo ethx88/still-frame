@@ -1212,3 +1212,19 @@ No native or capture claim.
 Conceptual reference only: [Kdenlive 26.12 navigation shortcuts](https://docs.kdenlive.org/en/user_interface/shortcuts.html#navigation-and-playback)
 also distinguish a one-second Shift+Arrow move. See [upstream license text](https://github.com/KDE/kdenlive/blob/v26.12.0/COPYING).
 No code copied; Stillframe retains its own 1/30-second plain-arrow step.
+
+### Sparse cursor samples and smoothing (0.5.120)
+
+Interpolation already treats consecutive pointer positions more than 150 ms
+apart in the source clock as a hold. A symmetric smoothing window must not
+include samples beyond that same sparse future boundary while the earlier
+position is still current. Clamp the existing right sample index only in
+that case. Leave close samples, the visibility boundary, current
+click-point anchoring and the separate click halo clock unchanged.
+
+Check `python3 -B Render/test_pointer_clock.py` and an actual packed NSH
+0.9 Draft60/MP4 comparison at 0% and 80%. A move from x=.25 at .700 s to
+x=.75 at 1.000 s keeps the old position through frame 59. Include an
+equivalent click, hide, cut, close samples, and dense alternating jitter.
+Compare decoded background/timestamps, audio, and the prior saved export.
+This checks the synthetic renderer, not pointer latency during macOS capture.
