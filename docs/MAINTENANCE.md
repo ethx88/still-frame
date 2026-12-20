@@ -1228,3 +1228,26 @@ x=.75 at 1.000 s keeps the old position through frame 59. Include an
 equivalent click, hide, cut, close samples, and dense alternating jitter.
 Compare decoded background/timestamps, audio, and the prior saved export.
 This checks the synthetic renderer, not pointer latency during macOS capture.
+
+### Clicks under a moving webcam (0.5.121)
+
+Only consider an isolated out-and-back leg with visible click highlights,
+a camera active at frame zero, one retained 1x segment, no active zoom and
+no masks. Use at most 64 projected retained targets. A swept rectangle
+through an active click interval can advance the existing outbound easing
+by whole output ticks, capped at 260 ms, only if that earlier trajectory
+avoids all retained targets during the changed interval. If no such move
+is available, keep the existing route. The return and resting corners do
+not change. Do not extrapolate to arbitrary click patterns or native
+ScreenCaptureKit scheduling.
+
+Run `python3 -B -m unittest discover -s Render -p test_av_enhance.py` and
+the packed 0.9 Draft60/720p60 test: nearby retained clicks at 1.500 and
+1.710 seconds were alternatively occluded in 0.5.120. Check both decoded
+target patches and camera bounds, then compare outgoing position samples
+to their earlier copies with no worse maximum per-frame step. Compare
+screen and webcam IDs, PTS and decoded PCM; preserve avoidance-off bytes,
+Undo, saved exports, and the previous cut/zoom and solitary-click controls.
+[FFmpeg n7.1.6 overlay](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/vf_overlay.c)
+is an LGPL-2.1-or-later reference for per-frame overlay timing and color
+alignment only; no copied code or additional dependency.
