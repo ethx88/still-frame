@@ -69,6 +69,20 @@ python3 -B tests/check-draft-seek.py /path/to/synthetic-1080p60-10min.mp4 --matr
 
 Use only generated media. The benchmark compares the same render with and without guarded seeking and compares all decoded frame hashes and timestamps. To force sequential Draft previews, launch with `STILLFRAME_FAST_DRAFT=0`. Actual manual export is always on its previous path. Correct behavior on actual macOS capture devices remains a separate checklist.
 
+For Motion Draft 60 only, 0.5.122 counts touching equal-rate 1× cuts as
+their actual retained runs when the project previously exceeded the
+eight-cut seek gate and still has 2–8 runs. This exception applies only
+without masks, zooms, captions, camera or a separate mic. An events file
+must have both pointer effects disabled. The multi-cut H.264, source
+time, geometry, verified decoder entry and fallback predicates still
+apply. A true ninth retained run, Draft 30, and manual export stay on
+their previous paths. Regression: `python3 -B Render/test_draft_seek.py`.
+The portable editor replay used an actual Split at 45.1 seconds and
+byte-checked rerendered Draft and MP4. FFmpeg n7.1.6
+[input seek reference](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/doc/ffmpeg.texi#L549-L556)
+(LGPL-2.1-or-later core) informed the comparison only; no upstream code
+or dependencies added.
+
 To isolate the cost of individual media tracks in a late draft, run:
 
 ```sh

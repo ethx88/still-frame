@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 20/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.121 preview.**
+**Cập nhật: 21/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.122 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -848,3 +848,22 @@ chiếu cú nhấp đơn, đoạn cắt, zoom, trường hợp không thể dờ
 
 **Tiếp theo:** Kiểm webcam và chuyển động khi quay thật trên máy Mac
 cloud được phép. Kiểm thử này không đo độ mượt phát hoặc quay trên Mac.
+
+**21/12 · Phase 4, 0.5.122 preview: không đọc thừa khi chỉ chia clip.**
+
+**Đã làm:** Với Motion Draft 60 fps ở cuối nguồn H.264 đủ điều kiện,
+một phần chia liền kề ở 1× không làm mất đường tua nhanh nếu vẫn chỉ còn
+2–8 đoạn thực sự cần đọc. Chỉ áp dụng cho dự án không mask, zoom, phụ đề,
+webcam hay mic riêng; nếu có dữ liệu con trỏ, phải tắt cả con trỏ lẫn vòng
+nhấn. Giữ nguyên điểm chia trên timeline, giới hạn tám đoạn thực, xác minh
+điểm giải mã, cách đọc tiếng, đường quay về và xuất MP4 thủ công.
+
+**Kiểm:** NSH 0.9 Web/Linux với nguồn 1080p/60 tổng hợp 50 giây, ba lượt
+xen kẽ của mỗi bản. Sau Split ở giây 45,1, thời gian FFmpeg trung vị
+1,181 → 0,453 giây, CPU 5,337 → 1,626 giây CPU, từ thao tác đến Draft sẵn
+sàng 1,506 → 1,262 giây. Draft 60 và MP4 ở từng định dạng trùng từng byte
+giữa hai bản, mỗi tệp 120 khung đúng mốc và cùng tiếng stereo. Đối chứng
+chín đoạn thực vẫn đọc tuần tự.
+
+**Tiếp theo:** Đo Draft dài với nguồn nặng hơn trên máy cloud được phép
+khi có nhu cầu. Kết quả này không đo độ mượt phát hoặc quay trên macOS.

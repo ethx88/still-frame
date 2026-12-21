@@ -71,6 +71,20 @@ def draft_decoder_threads(source, *, preview_draft, has_masks):
     return 0
 
 
+def draft_seek_cut_count(cuts, fps, assets, style, zooms, subtitles):
+    """Keep the late Motion Draft gate based on effective cuts in plain edits."""
+    count = len(cuts)
+    if (count <= 8 or fps != 60 or zooms or subtitles or
+            assets.keys() - {"screen", "events"} or
+            ("events" in assets and (style.get("showCursor", True) or style.get("showClicks", True))) or
+            any(c.rate != 1 for c in cuts)):
+        return count
+    # A touching 1× Split has already been coalesced by both the screen
+    # and audio graphs. Do not enter the more permissive single-cut gate.
+    effective = len(source_runs(cuts))
+    return effective if 2 <= effective <= 8 else count
+
+
 def fast_draft_audio_valid(stream, expected_duration):
     """Verify the presented AAC interval, independent of the video/container duration."""
     try:
@@ -525,7 +539,9 @@ class Graph:
                 source.get("codec_name") == "h264" and
                 source.get("start_time") == "0.000000" and
                 assets["screen"].suffix.lower() in {".mp4", ".mov"} and
-                draft_seek.eligible_cut_pattern(len(self.cuts), self.cuts[0].start, source) and
+                draft_seek.eligible_cut_pattern(
+                    draft_seek_cut_count(self.cuts, self.fps, assets, style, zooms, subtitles),
+                    self.cuts[0].start, source) and
                 mask_source_upright(source)):
             seek = math.floor(self.cuts[0].start)-4
             if draft_seek.verified(binary, assets["screen"], seek):
