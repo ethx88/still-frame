@@ -197,6 +197,20 @@ def omit_missing_camera(base, project, style):
     return None
 
 
+def omit_missing_muted_mic(base, project, style):
+    # Only an explicitly muted, genuinely absent canonical track is optional.
+    gain = style.get("micVolume")
+    if project.get("mic") != "mic.m4a" or type(gain) not in (int, float) or gain != 0:
+        return None
+    reference = base / "mic.m4a"
+    try:
+        reference.lstat()
+    except FileNotFoundError:
+        return reference
+    # Existing directories, links and damaged files keep normal validation.
+    return None
+
+
 def spans(items, duration):
     if not isinstance(items, list):
         raise ValueError("Expected a list of edits.")
@@ -803,11 +817,13 @@ def render(args):
         raise ValueError("Invalid project/style.")
     style = p.get("style", {})
     omitted_camera = omit_missing_camera(project.parent, p, style)
+    omitted_mic = omit_missing_muted_mic(project.parent, p, style)
     assets = {k: asset(project.parent, p[k]) for k in ("screen", "mic", "camera", "events")
               if (k == "screen" or p.get(k) is not None)
-              and not (k == "camera" and omitted_camera is not None)}
+              and not (k == "camera" and omitted_camera is not None)
+              and not (k == "mic" and omitted_mic is not None)}
     output_path = out.resolve()
-    if output_path == omitted_camera or output_path in [project, *assets.values()] or out.is_symlink():
+    if output_path in [project, omitted_camera, omitted_mic, *assets.values()] or out.is_symlink():
         raise ValueError("Cannot replace an original asset or symlink.")
     streams = {}
     for kind in ("screen", "camera", "mic"):
@@ -832,7 +848,8 @@ def render(args):
     for allow_seek in (True, False):
         with tempfile.TemporaryDirectory(prefix=".stillframe-", dir=out.parent) as tmp:
             graph = Graph(Path(tmp), fps, cuts)
-            graph.allow_seek = allow_seek and getattr(args, "preview_job", False)
+            # Do not extend the fast-path scope when a muted input is absent.
+            graph.allow_seek = allow_seek and omitted_mic is None and getattr(args, "preview_job", False)
             graph.draft = not gif and getattr(args, "quality", None) == "draft"
             graph.masks = visuals.parse_masks(spans(p.get("masks", []), duration))
             graph.plain_draft = (

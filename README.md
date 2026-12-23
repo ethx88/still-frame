@@ -1,4 +1,6 @@
-# Stillframe 0.5.124 source preview for macOS
+# Stillframe 0.5.125 source preview for macOS
+
+If an incomplete project copy is missing only its recorded microphone file, set Microphone to 0% in Mix and explicitly retry Draft or export without that track. System audio is unchanged. Restore the original mic file before raising its level.
 
 In the Web editor, clicking the Video or Text lane to seek in Source keeps that position when Motion Draft 60 becomes ready. Open Draft explicitly to switch players.
 

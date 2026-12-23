@@ -331,7 +331,14 @@ async function draftInputs(dir,p) {
   // Only fixed asset names from constrainAssets, no contents or paths in receipts.
   try {
     const pins=await Promise.all(Object.entries(fileNames).filter(([key])=>p[key]).map(async ([key,name])=>{
-      const v=await lstat(join(dir,name),{bigint:true});
+      let v;
+      try { v=await lstat(join(dir,name),{bigint:true}); }
+      catch (error) {
+        // Recheck explicit muted absence like any other Draft source pin.
+        if (key==='mic' && name==='mic.m4a' && p.style?.micVolume===0 && error?.code==='ENOENT')
+          return [key,null];
+        throw error;
+      }
       if(!v.isFile()) throw Error('Draft input changed');
       return [key,v.dev,v.ino,v.size,v.mtimeNs,v.ctimeNs];
     }));

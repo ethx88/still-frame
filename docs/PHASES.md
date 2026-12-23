@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 23/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.124 preview.**
+**Cập nhật: 24/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.125 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -896,3 +896,21 @@ chọn phụ đề, Draft thường, renderer, mask hay pin NSH.
 **Kiểm:** NSH 0.9 Web/Linux, clip tổng hợp có mã khung và tiếng stereo,
 có đoạn bỏ giữa. Kiểm click thật và một phản hồi preview bị giữ; đối
 chiếu Source trước/sau, mở Draft thủ công, mã hình/PTS và PCM của MP4.
+
+### 24/12 · 0.5.125 preview: xuất bản sao thiếu mic đã chủ động tắt
+
+**Đã làm:** Nếu bản sao dự án chỉ thiếu tệp `mic.m4a`, hạ Microphone
+trong Mix về 0% rồi chủ động dựng Draft hoặc xuất. Phần tiếng hệ thống
+giữ nguyên. Khi muốn dùng mic lại, khôi phục đúng tệp trước khi tăng mức.
+Không sửa tham chiếu, không tự thử lại, không bỏ qua nguồn đang bật hay
+tệp sai định dạng. Tệp xuất không được ghi đè đường dẫn bản ghi.
+
+**Đã kiểm:** Bản NSH Web/Linux đóng gói với video và tiếng tổng hợp.
+Draft 60 và MP4 giữ đúng 186 khung và mốc 60 fps, 148.800 mẫu stereo,
+dấu âm lệch tối đa một mẫu. Đầu ra trùng từng byte với đối chứng còn
+tệp mic nhưng đã tắt, cả khi có che đặc. Draft thường 93 khung trùng bản
+đối chứng. Với Draft theo cấu hình, nếu lần kiểm cuối thấy tệp mic đã
+xuất hiện hoặc biến mất thì không công bố bản đó.
+
+**Tiếp theo:** Kiểm bản sao thiếu mic, tắt mic và khôi phục tệp trên
+macOS thật khi có môi trường. Chưa kiểm AppKit, quyền mic hay quay thật.
