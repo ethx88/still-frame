@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 24/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.125 preview.**
+**Cập nhật: 24/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.128 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -956,3 +956,26 @@ chiếu và hai dấu âm không đổi. Vùng che đặc đối chứng giữ n
 **Tiếp theo:** Kiểm video chuyển động nhanh quay trên Mac được phép,
 đo từng khung và A/V trước khi xét mở rộng sang hiệu ứng/nguồn khác.
 Không nói đây là phép đo tốc độ xuất hoặc độ mượt quay native.
+
+### 24/12 · 0.5.128 preview: giữ tiếng cực ngắn khi đổi tốc độ 4×
+
+**Đã làm:** Sau khi chỉ cắt phần tiếng được giữ, thêm mẫu số 0 làm ngữ
+cảnh cuối cho hai lượt đổi tốc độ trong các đoạn đúng 4×, tối đa 1.600
+mẫu nguồn đã quy về 48 kHz và 400 mẫu đầu ra. Giới hạn tối đa tám đoạn
+âm thanh thực mỗi track, mỗi đoạn thêm 9.600 mẫu số 0; nếu vượt ngưỡng
+giữ đường cũ. Không đọc tiếng từ đoạn đã bỏ, không đổi số mẫu cuối,
+cách ghép, chỉnh âm lượng, clock hình hoặc mask. Hiệu ứng lọc/chuẩn hóa
+sau đó vẫn dùng chính sách hiện có.
+
+**Đã kiểm:** NSH 0.9 Web/Linux, chọn thật đoạn 1/30 giây và 4×. Bản cũ
+cho 400 mẫu tiếng ở đoạn này bằng 0 dù có tín hiệu nguồn. Bản mới khôi
+phục tín hiệu thử (RMS xấp xỉ 12.361 theo PCM16); tiếng ở phần đã bỏ
+đối chứng vẫn bằng 0. Draft60 và MP4 có hình giải mã trùng bản cũ,
+PTS và số mẫu không đổi; hai dấu âm ở xa trùng từng mẫu, Undo khôi
+phục từng byte. Tiếng hệ thống 44,1/48 kHz, mic AAC và đoạn im lặng
+có đối chứng. Không phải phép nghe thật hay bảo đảm mọi tiếng cực ngắn
+đều giữ nguyên khi đổi tốc độ.
+
+**Tiếp theo:** Thử thu và dựng lời nói/cú nhấp thật trên Mac được phép,
+đánh giá âm thanh khi bật lọc/chuẩn hóa và đo tài nguyên trước khi mở
+rộng ngưỡng. Chưa sửa bộ ghi, tracking mask hay nhịp hình của đoạn lẻ.
