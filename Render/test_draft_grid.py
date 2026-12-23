@@ -122,6 +122,62 @@ class DraftGrid(unittest.TestCase):
         for graph in plain, cam, masked:
             self.assertIn("setpts='((0+max(0,T-0.45)/1))/TB'", graph.lines[-1])
 
+    def test_first_multi_cut_static_solid_uses_integer_ingress_only(self):
+        cuts = edits(dict(segments=[dict(start=.2, end=.7, rate=1),
+                                    dict(start=1.0, end=1.25, rate=1)]), 1.6)[0]
+        solid = Mask(.2, .26, "solid", "#000000", 1, .18, .05, .5, .2)
+        blur = Mask(.2, .26, "blur", "#000000", 1, .18, .05, .5, .2)
+        lines = {}
+        for name, effect, label in (("solid", solid, "screen"),
+                                    ("blur", blur, "screen"),
+                                    ("camera", solid, "cam")):
+            graph = Graph(Path("."), 60, cuts)
+            graph.masks = [effect]
+            graph.video("0", label, {"width": W, "height": H})
+            lines[name] = graph.lines[-1]
+        self.assertIn("if(lt(pts,200000),0,", lines["solid"])
+        for edge in ("0.7", "1", "1.25"):
+            self.assertIn("lt(t," + edge + ")", lines["solid"])
+        self.assertIn("drawbox", lines["solid"])
+        self.assertEqual(lines["solid"].rsplit("setpts=", 2)[1],
+                         lines["blur"].rsplit("setpts=", 2)[1])
+        for name in ("blur", "camera"):
+            self.assertIn("lt(t,0.2)", lines[name])
+            self.assertNotIn("lt(pts,200000)", lines[name])
+
+    def test_first_multi_cut_static_solid_admits_exact_picture_and_keeps_cover(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            source = base/"screen.mov"
+            fixture(source)
+            intervals = [dict(start=.2, end=.7, rate=1),
+                         dict(start=1.0, end=1.25, rate=1)]
+            solid = dict(start=.2, end=.26, kind="solid", color="#000000",
+                         x=.18, y=.05, width=.5, height=.2, strength=1)
+            want = list(range(12, 42)) + list(range(60, 75))
+            for masked in (False, True):
+                project, out = base/"trim.json", base/"actual.mp4"
+                project.write_text(json.dumps(dict(screen=source.name, duration=1.6,
+                                                   style=STYLE, segments=intervals,
+                                                   masks=[solid] if masked else [])))
+                run(sys.executable, "-B", CLI, "--project", project, "--output", out,
+                    "--width", W, "--height", H, "--fps", 60)
+                pts, ids, actual_fps = decode(out)
+                self.assertEqual(pts, [Fraction(i, 60) for i in range(len(want))])
+                self.assertEqual(actual_fps, 60)
+                self.assertEqual(ids, want)
+                # Independent interior crop, above and disjoint from
+                # the source ID stripe sampled by decode().
+                crop = ffmpeg("-i", out, "-vf", "crop=30:6:36:8", "-pix_fmt", "gray",
+                              "-fps_mode", "passthrough", "-threads", "1", "-f", "rawvideo", "-")
+                pixels = 30*6
+                self.assertEqual(len(crop), len(want)*pixels)
+                if masked:
+                    self.assertLessEqual(max(crop[:4*pixels]), 3)
+                    self.assertGreater(max(crop[6*pixels:8*pixels]), 125)
+                else:
+                    self.assertGreater(max(crop[:4*pixels]), 125)
+
     def test_screen_clock_gate(self):
         def clock(end=.4, rate=1, plain=True, label="screen", seek=0):
             segments = [dict(start=0, end=end, rate=rate), dict(start=.8, end=1.6)]

@@ -373,12 +373,16 @@ class Graph:
         if integer_cuts:
             selections = [(round(t*1_000_000),expr) for t,expr in selections]
             clocks = [(round(t*1_000_000),expr) for t,expr in clocks]
-        if label == "screen" and not self.masks and len(cuts) == 1 and selections[0][1] == "0":
-            # The 60 Hz input is already on an integer-microsecond grid here.
-            # A seconds comparison can drop an exact trimmed in-point (for
-            # example 450000 us) and fps then holds the next picture at zero.
-            # Change only the leading comparison; preserve the existing
-            # out-point, clip clock, camera and mask paths.
+        multi_static_solid = (label == "screen" and len(cuts) > 1 and
+                              bool(self.masks) and not tracking and all(
+                                  mask.kind == "solid" for mask in self.masks))
+        if (label == "screen" and selections[0][1] == "0" and
+                (multi_static_solid or (not self.masks and len(cuts) == 1))):
+            # The first admitted 60 Hz source tick is represented exactly in
+            # AVTB. Seconds can round that tick just below its own threshold.
+            # Keep later edges, exclusive Out, the clip clock and both cover
+            # stages unchanged. Single cuts, tracking and non-solid masks
+            # keep their existing masked path.
             first_pts = round(selections[1][0] * 1_000_000)
             selection = f"if(lt(pts,{first_pts}),0,{tree(selections[1:], 't')})"
         else:

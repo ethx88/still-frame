@@ -1265,3 +1265,18 @@ Undo, saved exports, and the previous cut/zoom and solitary-click controls.
 [FFmpeg n7.1.6 overlay](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/vf_overlay.c)
 is an LGPL-2.1-or-later reference for per-frame overlay timing and color
 alignment only; no copied code or additional dependency.
+
+### First screen ingress with stationary solid covers (0.5.123)
+
+For masked screen video with multiple retained cuts and only stationary
+solid covers, compare the first admitted tick as integer AVTB PTS. The
+seconds representation of tick 200000 can fall just below 0.2. Keep
+later selectors, exclusive Out, the source/edit clock expression and
+both cover stages. Never switch to the unmasked graph. Single cuts,
+tracked or non-solid masks, camera and audio retain their prior policy.
+
+Run python3 -B Render/test_draft_grid.py for decoded IDs and an
+independent protected region at ingress. Packed NSH 0.9 Web/Linux
+compares 0.2 with delayed camera and mic. Retain ordinary 30/60,
+fractional edges, VFR, short cuts and opaque controls before changing this
+guard. This does not verify Mac capture, playback performance or tracking.
