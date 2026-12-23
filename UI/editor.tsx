@@ -823,7 +823,8 @@ export function Editor(props: any) {
     if (time == null || index !== selectedCaption()) captionInput.set(c?.text || "");
     selectedCaption.set(c ? index : -1);
     if (c) setRange(c.start, c.end);
-    if (time != null || c) seek(time ?? c.start);
+    if (time != null) seekFromTransportControl(time);
+    else if (c) seek(c.start);
   }
   const importing = signal<{ stale: boolean }>();
   effect(() => {
@@ -1115,7 +1116,7 @@ export function Editor(props: any) {
               </View>
               <Lane id="clips" clips={project().segments} selected={picked()} length={length} tint={C.blue}
                 seek={(t, index) => {
-                  seek(t);
+                  seekFromTransportControl(t);
                   const s = project().segments[index];
                   if (s && project().segments.length > 1) setRange(s.start, s.end);
                 }} />
