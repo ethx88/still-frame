@@ -1454,6 +1454,11 @@ export function Editor(props: any) {
                 <Adjust id="mic" disabled={busy()} label="Microphone" value={style().micVolume}
                   min={0} max={2} step={0.05} format="pct" keyboardSaving={props.sliderKeySave?.()==="mic"}
                   change={(micVolume,key) => appearance({ micVolume },key?"mic":undefined)} />
+                <If when={style().micVolume === 0}>
+                  <Text testID="mic-muted-hint" style={{fontSize:12,color:C.quiet}}>
+                    Microphone is not included at 0%. Restore the original file before raising this level if it is missing.
+                  </Text>
+                </If>
               </If>
               <If when={!!project().mic}>
                 <Toggle id="denoise-mic" disabled={busy()} label="Reduce microphone noise" on={style().micNoiseReduction}

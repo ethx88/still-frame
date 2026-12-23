@@ -1297,3 +1297,32 @@ click and ordinary Draft using synthetic files.
 [Kdenlive's timeline manual](https://docs.kdenlive.org/en/user_interface/timeline.html)
 describes moving the playhead on timeline clicks. This is a conceptual
 reference; no code or dependency is reused. Web/Linux only, not native QA.
+
+### An explicitly muted missing microphone in a copied project (0.5.125)
+
+Only a genuinely absent canonical `mic.m4a` and a numeric Microphone
+gain of exactly zero can omit this track. Keep the reference in the
+manifest, reserve its original name, preserve stream checks for any
+present or invalid inputs, and do not expand fast-Draft eligibility.
+For a profiled Draft (Motion 60 or a profile switch), include absent-at-zero
+in the existing before/after input pins. If the final recheck detects that
+the file has appeared or disappeared, reject the new Draft rather than guess
+which source was read. The two checks do not lock the filesystem or detect a
+change after the last check. Ordinary Draft and manual export retain their
+existing publication rules; a missing optional mic is excluded only at
+numeric zero. Keep the screen, camera, events, masks, transcription and all
+other channels unchanged. A nonzero or default microphone level requires a
+valid mic track. Restore the original and retry explicitly.
+
+Linux QA: the packaged NSH Web 60 fps Draft/MP4 keep all 186 decoded frame
+IDs and timestamps, and 148,800 stereo samples; the kept tone centers are
+within one sample. The absent-muted and present-muted outputs match byte for
+byte with and without a stationary solid mask; the 93-frame ordinary Draft
+also matches its stable reference. Check that neither a restored mic during
+a profiled render nor a missing screen can pass the input pin. Next, verify
+the same copied-project recovery and explicit restoration on native macOS.
+
+Concept only: [Kdenlive 26.12, Mute](https://docs.kdenlive.org/en/effects_and_filters/audio_effects/volume_and_dynamics/mute.html)
+explains excluding audio from a mix. The [pinned manual source](https://github.com/KDE/documentation-docs-kdenlive-org/blob/d687cc9440894d24e3efef503365bdf4e3c72b4e/effects_and_filters/audio_effects/volume_and_dynamics/mute.rst)
+states Creative Commons License SA 4.0; [application tag v26.12.0 COPYING](https://github.com/KDE/kdenlive/blob/v26.12.0/COPYING)
+contains GNU GPL version 3. No upstream text, code or assets were reused.
