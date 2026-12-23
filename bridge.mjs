@@ -403,8 +403,8 @@ async function renderMedia(body, preview) {
     if (preview && body.fps === undefined) args.push('--fps',profile==='motion60'?'60':'30');
     if (preview && body.width === undefined && body.height === undefined) {
       if (['source','original','auto'].includes(project.style?.aspect)) {
-        // Let the renderer preserve the source aspect. Limit only when the
-        // recording supplied dimensions; otherwise its default is safe.
+        // Preserve the source aspect and the 960-pixel Draft budget. If
+        // recorded dimensions are unavailable or very thin, use renderer sizing.
         let size = project.sourceSize;
         if (size && Number.isFinite(size.width) && Number.isFinite(size.height) &&
             size.width>0 && size.height>0 &&

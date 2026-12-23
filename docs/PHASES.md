@@ -914,3 +914,22 @@ xuất hiện hoặc biến mất thì không công bố bản đó.
 
 **Tiếp theo:** Kiểm bản sao thiếu mic, tắt mic và khôi phục tệp trên
 macOS thật khi có môi trường. Chưa kiểm AppKit, quyền mic hay quay thật.
+
+### 24/12 · 0.5.126 preview: giới hạn khung Draft Original ở dự án cũ
+
+**Đã làm:** Dự án cũ thiếu kích thước nguồn đã ghi vẫn dựng Original bằng
+kích thước thực bộ dựng đọc được, với cạnh dài tự động 960 px như Draft
+thường. Trước đây, ca này dùng mặc định xuất 1920 px. Giữ cách làm tròn
+số chẵn, đệm mép ngắn ít nhất 64 px, kích thước chỉ định rõ, bản xuất
+MP4/GIF và hình học lớp nguồn; không sửa metadata, tracker hay đồng hồ.
+
+**Đã kiểm:** Với video tổng hợp ngang/dọc, dự án thiếu thông tin kích
+thước từ 1920×1080 / 1080×1920 về 960×540 / 540×960 ở cả Draft 30 và 60;
+giảm 75% số pixel mỗi khung dựng, không phải đo tăng tốc trên Mac.
+So với dự án đối chứng có kích thước nguồn đã ghi, Draft trùng từng
+byte ở kích thước chuẩn; bản MP4 đầy đủ không đổi. Đối chiếu 162 khung
+60 fps đúng mã và PTS, 81 khung Draft 30 cùng tham chiếu, stereo
+129.600 mẫu trình chiếu ở 48 kHz; vùng che đặc thử nghiệm giữ đen.
+
+**Tiếp theo:** Trên máy Mac được phép, thử mở dự án cũ và so tài nguyên,
+độ mượt Draft; không thay độ phân giải xuất hoặc mặc định ghi hình.

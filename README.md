@@ -1,4 +1,6 @@
-# Stillframe 0.5.125 source preview for macOS
+# Stillframe 0.5.126 source preview for macOS
+
+Original-aspect Drafts use the same automatic 960-pixel long edge even for older projects without recorded dimensions. The full-size MP4 export, explicit dimensions and source framing are unchanged.
 
 If an incomplete project copy is missing only its recorded microphone file, set Microphone to 0% in Mix and explicitly retry Draft or export without that track. System audio is unchanged. Restore the original mic file before raising its level.
 

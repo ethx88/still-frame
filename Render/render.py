@@ -284,11 +284,11 @@ def dimensions(style, source_w, source_h, args, gif):
         w = even(h * ratio)
     elif w is None:
         source_aspect = aspect in ("source", "original", "auto")
-        # The bridge leaves very thin sources to the renderer. Bound the
-        # draft and pad only the output canvas, never the source geometry.
-        thin_draft = (source_aspect and max(ratio, 1/ratio) > 15
-                      and getattr(args, "preview_job", False))
-        edge = 960 if gif or thin_draft else 1920
+        # The bridge can leave Original-aspect sizing to the renderer for
+        # legacy projects without recorded dimensions or very thin sources.
+        # Keep the normal Draft budget; only the output canvas may be padded.
+        source_draft = source_aspect and getattr(args, "preview_job", False)
+        edge = 960 if gif or source_draft else 1920
         w, h = (edge, even(edge/ratio)) if ratio >= 1 else (even(edge*ratio), edge)
         if source_aspect:
             w, h = max(64, w), max(64, h)
