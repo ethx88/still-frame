@@ -933,3 +933,26 @@ byte ở kích thước chuẩn; bản MP4 đầy đủ không đổi. Đối ch
 
 **Tiếp theo:** Trên máy Mac được phép, thử mở dự án cũ và so tài nguyên,
 độ mượt Draft; không thay độ phân giải xuất hoặc mặc định ghi hình.
+
+### 24/12 · 0.5.127 preview: lấy mẫu đều khi xuất H.264 30 fps
+
+**Đã làm:** Với hiệu ứng màu Natural, dự án chỉ có nguồn màn hình H.264
+MOV/MP4 đúng chiều (cho phép tiếng hệ thống nhúng), bắt đầu ở 0 và chỉ
+có các đoạn giữ lại 1× có mép cắt khớp lưới
+30 Hz lẫn mốc nguyên microsecond như Draft cũ, xuất MP4 H.264 30 fps
+dùng cùng lưới thời gian dựng 60 Hz trước lần lấy mẫu cuối. Ba mức
+chất lượng MP4 vẫn giữ chính sách encoder; không suy ra tốc độ nguồn từ
+FPS trung bình. Nguồn VFR vẫn đi qua bước chiếu PTS thực lên 60 Hz.
+Không đổi thu hình, Draft, bản xuất 24/60 fps, HEVC, đoạn khác tốc độ,
+mask, webcam, mic riêng, con trỏ, zoom, phụ đề hay màu Mono/Warm.
+
+**Đã kiểm:** NSH Web/Linux với nguồn tổng hợp 60 fps, hai đoạn cách nhau:
+bản cũ có 30/81 khung lấy sai mã so với thời gian dựng ở cả Balanced
+và High, dù PTS đúng. Bản mới 81/81 mã đúng, cả 79 bước trong đoạn đều
+tiến hai tick. Nguồn PTS không đều: 28 sai về 0; giữ các lần lặp hợp
+lệ từ nguồn. Draft 30 và MP4 60 trùng byte, stereo 129.600 mẫu trình
+chiếu và hai dấu âm không đổi. Vùng che đặc đối chứng giữ nguyên.
+
+**Tiếp theo:** Kiểm video chuyển động nhanh quay trên Mac được phép,
+đo từng khung và A/V trước khi xét mở rộng sang hiệu ứng/nguồn khác.
+Không nói đây là phép đo tốc độ xuất hoặc độ mượt quay native.
