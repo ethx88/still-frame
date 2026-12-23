@@ -1,4 +1,6 @@
-# Stillframe 0.5.126 source preview for macOS
+# Stillframe 0.5.127 source preview for macOS
+
+On eligible screen-only projects with exactly aligned 1× cuts and the Natural color filter, manual H.264 MP4 at 30 fps now samples the same 60 Hz edited-clock ticks as the ordinary Draft. MP4 quality settings, audio, output timestamps and excluded effects/masks retain their existing behavior. This is an export-cadence fix, not a native capture or encoding-speed claim.
 
 Original-aspect Drafts use the same automatic 960-pixel long edge even for older projects without recorded dimensions. The full-size MP4 export, explicit dimensions and source framing are unchanged.
 
@@ -21,7 +23,7 @@ The Frame color filters now show when editing is temporarily locked. After the c
 
 When a draft refresh reply is lost and you edit while disconnected, a pre-edit draft no longer reappears as current. Your edits stay in the editor. Save and render again when ready.
 
-On eligible screen-only projects with aligned 1× cuts, **Natural**, **Mono** and **Warm** 30 fps drafts all sample the same source frames as the corresponding even ticks of the 60 fps edit. The color grades are unchanged. This fixes uneven motion from timestamp rounding without changing exports, capture or masks. See [the exact scope](docs/MAINTENANCE.md#draft-sampling-after-aligned-cuts-0587).
+In 0.5.87 and 0.5.88, on eligible screen-only projects with aligned 1× cuts, **Natural**, **Mono** and **Warm** 30 fps drafts all sample the same source frames as the corresponding even ticks of the 60 fps edit. The color grades are unchanged. That preview-only fix left manual exports, capture and masks unchanged at the time. See [the exact scope](docs/MAINTENANCE.md#draft-sampling-after-aligned-cuts-0587).
 
 The global **Review** control now visits every counted tracking gap, even when gaps overlap or share a start. After seeking or changing the view, Review starts from the current playhead again. This changes navigation only; how masks are applied is unchanged.
 

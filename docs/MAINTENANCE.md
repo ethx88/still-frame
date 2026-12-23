@@ -710,7 +710,7 @@ Consecutive global Review presses walk the existing start/mask-order warning lis
 
 A valid 30 fps PTS sequence did not prove smooth source sampling: a 60 Hz screen could produce IDs 0, 2, 5, 6, 8, 11. The first `fps=60` filter already maps the actual decoded PTS (including VFR) to the screen timeline. Odd 60 Hz ticks on a 1× edit lie exactly halfway between 30 Hz ticks. The integer microsecond representation and subsequent PTS arithmetic can put some just below that tie. After the original select and setpts operations, `settb=1/60` restores their nearest 60 Hz tick before the final 30 Hz sampling. This is a time-base conversion, not a decoder pass, source-rate inference, or fallback encode.
 
-Only local H.264 MP4 draft preview jobs at 30 fps, with an upright, zero-start H.264 MOV/MP4 screen as the only asset (embedded system audio allowed), are eligible. Exclude omitted as well as present cameras, all masks/tracking, separate mic, pointer event files, zoom, captions and input seeks. The 0.5.87 path was Natural-only. Since 0.5.88, an explicit allowlist includes Mono and Warm: both are fixed per-frame planar LUTs applied after the screen grid. Their existing pixel math and limited-range behavior are unchanged. Do not generalize this allowlist to new effects or move grades before the grid. Keep the existing integer AVTB cut gate on at least two distinct source runs. Every original boundary must round-trip exactly through `round(t * 30) / 30`; every rate must equal 1. No millisecond snapping. Each retained run then contains whole pairs of 60 Hz ticks, so edited tick 2k corresponds to draft tick k. Manual exports, even at draft quality, still use the old path. Do not infer cadence from avg_frame_rate.
+The original 0.5.87–0.5.126 route was limited to local H.264 MP4 draft preview jobs at 30 fps, with an upright, zero-start H.264 MOV/MP4 screen as the only asset (embedded system audio allowed). Exclude omitted as well as present cameras, all masks/tracking, separate mic, pointer event files, zoom, captions and input seeks. The 0.5.87 path was Natural-only. Since 0.5.88, an explicit allowlist includes Mono and Warm: both are fixed per-frame planar LUTs applied after the screen grid. Their existing pixel math and limited-range behavior are unchanged. Do not generalize this allowlist to new effects or move grades before the grid. Keep the existing integer AVTB cut gate on at least two distinct source runs. Every original boundary must round-trip exactly through `round(t * 30) / 30`; every rate must equal 1. No millisecond snapping. Each retained run then contains whole pairs of 60 Hz ticks, so edited tick 2k corresponds to draft tick k. Through 0.5.126 manual exports, even at draft quality, used the old path; see 0.5.127 below for the narrow Natural manual export extension. Do not infer cadence from avg_frame_rate.
 
 Run `python3 -B Render/test_draft_grid.py`. Decode IDs, not just PTS; compare the independently quantized input clock and the even ticks of a real 60 fps MP4. Include a VFR source with a misleadingly exact 60 fps average. Check odd and fractional boundaries, masks, late starts and camera projects against the previous version before broadening the gate. The 1440p screen and system-audio test is synthetic; this does not establish macOS playback, capture latency or an encoding speed improvement.
 
@@ -1356,3 +1356,43 @@ render. The [pinned source](https://github.com/KDE/documentation-docs-kdenlive-o
 states Creative Commons License SA 4.0; [Kdenlive v26.12.0 COPYING](https://github.com/KDE/kdenlive/blob/v26.12.0/COPYING)
 contains GNU GPL version 3. Stillframe renders Drafts, not proxy clips;
 no upstream code, text, assets or dependency reused.
+
+### Natural manual H.264 30 fps sampling (0.5.127)
+
+Share the existing Draft lattice restoration with a manual H.264 MP4
+30 fps job only when its Frame effect is Natural (none). Natural is
+the color filter, not an MP4 Quality choice; Draft, Balanced and High
+manual encoding keep their existing profiles. Keep the previous
+screen-only, upright, zero-start H.264 MOV/MP4, no seek, no masks,
+zoom or captions, no separate mic/event/camera, no omitted camera/mic,
+integer AVTB edges,
+multiple effective cuts, exactly round-tripping 30 Hz edges and all-1×
+scope. Embedded system audio is allowed. The first fps=60 projection
+uses actual input PTS; a VFR input can legitimately hold or skip
+pictures. Restore the edited 60 Hz lattice after the original selection
+and clock arithmetic, before final 30 Hz sampling. No additional scan,
+decoder path, retiming or source-rate inference. Do not extend this to
+masks, mixed rates, off-grid edits, HEVC, other export rates or manual
+Mono/Warm; the old preview grade allowlist remains intact.
+
+Run `python3 -B Render/test_draft_grid.py`: the independent source-PTS
+quantization includes 60, 30, 60000/1001 and a VFR input with exact
+60 fps average yet unequal intervals. Both regular Draft and eligible
+manual MP4 30 must equal the even ticks of an actual 60 fps output.
+Packaged NSH Web/Linux CFR and irregular VFR fixtures check decoded
+IDs, rational PTS and stereo PCM at 48 kHz, not just container metadata.
+On the CFR fixture the 79 within-cut steps all move two projected
+ticks instead of the prior one/two/three-tick pattern; VFR retains real
+held pictures. All three eligible H.264 quality choices correct the
+sampled IDs without changing encoder profiles. HEVC/other-rate,
+fractional and non-microsecond edges, mixed rates, omitted inputs,
+masks, camera, mic, pointer-event
+asset, zoom, captions, rotated and non-H.264 input controls retain
+previous bytes. This is not a native recording, playback or
+encoding-speed measurement.
+
+Conceptual reference: [FFmpeg n7.1.6 vf_fps.c](https://github.com/FFmpeg/FFmpeg/blob/bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee/libavfilter/vf_fps.c#L103-L114)
+uses nearest timestamp rounding and [discards an earlier queued frame
+when the next rounded timestamp already reaches the output slot](https://github.com/FFmpeg/FFmpeg/blob/bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee/libavfilter/vf_fps.c#L279-L299).
+File license LGPL-2.1-or-later. The app restores its own existing exact
+edited lattice; no upstream code/text/assets or dependencies reused.

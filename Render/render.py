@@ -315,7 +315,7 @@ class Graph:
         self.frames = max(1, round(self.duration * fps))
         self.inputs, self.lines, self.count = [], [], 0
         self.masks, self.draft = [], False
-        self.plain_draft = False
+        self.plain_grid = False
         self.seek_seconds, self.allow_seek = 0, False
         self.grouped_audio = False
 
@@ -414,7 +414,7 @@ class Graph:
         # exactly halfway between output ticks. AVTB can round it just below
         # the tie, alternating between one and three ticks of motion.
         # Restore the lattice *after* the unchanged cut and clock decisions.
-        restore_grid = (self.plain_draft and not seek and label == "screen" and integer_cuts and
+        restore_grid = (self.plain_grid and not seek and label == "screen" and integer_cuts and
                         all(c.rate == 1 and t == round(t * 30) / 30
                             for c in self.cuts for t in (c.start, c.end)))
         grid = "settb=1/60," if restore_grid else ""
@@ -852,13 +852,16 @@ def render(args):
             graph.allow_seek = allow_seek and omitted_mic is None and getattr(args, "preview_job", False)
             graph.draft = not gif and getattr(args, "quality", None) == "draft"
             graph.masks = visuals.parse_masks(spans(p.get("masks", []), duration))
-            graph.plain_draft = (
-                graph.allow_seek and graph.draft and fps == 30 and args.codec == "h264" and
+            # The existing Draft grid restores timestamps after the source
+            # has already been projected to 60 Hz. The same lattice applies
+            # to a plain Natural manual export, regardless of MP4 quality.
+            grade = style.get("effect", "none")
+            plain_preview = graph.allow_seek and graph.draft and grade in ("none", "mono", "warm")
+            plain_manual = not gif and not getattr(args, "preview_job", False) and grade == "none"
+            graph.plain_grid = (
+                (plain_preview or plain_manual) and fps == 30 and args.codec == "h264" and
                 not graph.masks and not zooms and not subtitles and
-                # Tested screen grades are per-frame LUTs applied after the
-                # grid; they do not read edit time or change frame geometry.
-                style.get("effect", "none") in ("none", "mono", "warm") and
-                omitted_camera is None and set(assets) == {"screen"} and
+                omitted_camera is None and omitted_mic is None and set(assets) == {"screen"} and
                 assets["screen"].suffix.lower() in {".mp4", ".mov"} and source.get("codec_name") == "h264" and
                 source.get("start_pts") == 0 and source.get("start_time") == "0.000000" and
                 mask_source_upright(source))

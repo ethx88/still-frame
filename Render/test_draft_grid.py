@@ -182,7 +182,7 @@ class DraftGrid(unittest.TestCase):
         def clock(end=.4, rate=1, plain=True, label="screen", seek=0):
             segments = [dict(start=0, end=end, rate=rate), dict(start=.8, end=1.6)]
             graph = Graph(Path("."), 30, edits(dict(segments=segments), 1.6)[0])
-            graph.plain_draft = plain
+            graph.plain_grid = plain
             graph.seek_seconds = seek
             graph.video("0", label, {})
             return "settb=1/60,fps=30" in graph.lines[-1]
@@ -210,8 +210,13 @@ class DraftGrid(unittest.TestCase):
                 spans = [(6, 18), (30, 60), (66, 96)]
                 want = [ids[bisect_right(ticks, t)-1] for start, end in spans for t in range(start, end)]
                 for effect in (None, "none", "mono", "warm"):
-                    for fps, preview in ((60, False), (30, True)):
-                        with self.subTest(effect=effect, fps=fps):
+                    # Natural manual 30 fps must match the same even ticks
+                    # as a Draft. The existing grade-only preview scope stays.
+                    profiles = [(60, False), (30, True)]
+                    if effect in (None, "none"):
+                        profiles.append((30, False))
+                    for fps, preview in profiles:
+                        with self.subTest(effect=effect, fps=fps, preview=preview):
                             clocks, got, _ = render(base, source, spans, fps, preview, effect)
                             self.assertEqual(clocks, [Fraction(k, fps) for k in range(len(want)*fps//60)])
                             self.assertEqual(got, want[::60//fps])
