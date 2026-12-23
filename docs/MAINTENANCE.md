@@ -1396,3 +1396,41 @@ uses nearest timestamp rounding and [discards an earlier queued frame
 when the next rounded timestamp already reaches the output slot](https://github.com/FFmpeg/FFmpeg/blob/bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee/libavfilter/vf_fps.c#L279-L299).
 File license LGPL-2.1-or-later. The app restores its own existing exact
 edited lattice; no upstream code/text/assets or dependencies reused.
+
+### Very short 4× audio runs (0.5.128)
+
+After merging the existing touching equal-rate audio runs, the 48 kHz
+audio graph may see a retained run shorter than the fragment windows of
+two consecutive 2× tempo stages. Test the rounded source and output
+sample lengths: exact rate 4, 1–1600 source samples and 1–400 edited
+samples. If there are at most eight qualifying runs in a track, append
+9600 samples of silence after trimming and timestamp reset, before
+the existing tempo filters. Otherwise skip the new context altogether.
+The existing final padding and exact output sample trim remain in
+place. No adjacent discarded audio, extra decoding, rate or video-clock
+changes. Existing runs above the threshold and all other rates keep
+their old graph. The cap bounds added zero context to 1.6 seconds
+per track; this is a bound, not a time/memory benchmark.
+
+Run `python3 -B Render/test_short_fast_audio.py`. Check a one-step
+source clip at 4×, which previously had 400 zero output samples in the
+test; compare retained 997 Hz synthetic tone, independent left/right
+flank canaries, silent run, touching cuts and 8/9-run gate. The actual
+Web Draft60/MP4 and Undo preserve all decoded video frames and PTS,
+presentation/sample counts, the sampled stationary solid mask and
+distant PCM marker windows. AAC can change neighboring decoded samples
+around the newly recovered content; do not describe all PCM outside
+the run as necessarily identical. Embedded 44.1/48 kHz sources, an
+independent AAC microphone and a short pulse have synthetic controls.
+The existing noise cleanup, gains, normalization and limiter still run
+after the original edit concatenation; when enabled, their response
+can naturally change with the recovered content. No guarantee of
+arbitrary pitch or transient preservation in sub-frame audio edits.
+Native capture, real listening and hardware performance require
+separate Mac QA.
+
+Conceptual reference: [FFmpeg n7.1.6 af_atempo.c](https://github.com/FFmpeg/FFmpeg/blob/bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee/libavfilter/af_atempo.c#L267-L276)
+selects an analysis window based on sample rate for WSOLA time scaling;
+very brief input may be inadequate for successive stages. The file
+is LGPL-2.1-or-later. Stillframe adds only bounded zero context to its
+existing path. No upstream code, text, assets or dependency copied.

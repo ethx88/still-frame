@@ -1,4 +1,6 @@
-# Stillframe 0.5.127 source preview for macOS
+# Stillframe 0.5.128 source preview for macOS
+
+A very short retained 4× audio run can otherwise produce no samples in two tempo stages. The renderer now gives eligible runs of up to one 30 Hz source step (at most 1600 rounded 48 kHz source samples and 400 output samples) bounded zero-only trailing context after trimming. This recovers the tested short tone without reading removed neighboring audio; existing output sample counts and the actual audio filters remain in place. For more than eight qualifying runs, use the existing path. This is not a guarantee that every transient survives time stretching.
 
 On eligible screen-only projects with exactly aligned 1× cuts and the Natural color filter, manual H.264 MP4 at 30 fps now samples the same 60 Hz edited-clock ticks as the ordinary Draft. MP4 quality settings, audio, output timestamps and excluded effects/masks retain their existing behavior. This is an export-cadence fix, not a native capture or encoding-speed claim.
 

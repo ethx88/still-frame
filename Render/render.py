@@ -479,14 +479,24 @@ class Graph:
         self.add(f"[{index}:a:0]asetpts=PTS-STARTPTS+{delay}/TB,aresample=48000:async=1:first_pts=0,"
                  f"aformat=sample_fmts=fltp:channel_layouts=stereo,apad=whole_dur={end},"
                  + self.audio_split(label, runs))
+        # At 4x, a retained one-step (1/30 s at 48 kHz) run may
+        # exhaust both atempo fragment windows before emitting any sample.
+        # Limit extra zero-only context to eight genuinely short runs;
+        # never read discarded source audio to fill that context.
+        short_fast = {i for i, (begin, finish, rate, offset, stop) in enumerate(runs)
+                      if rate == 4 and 0 < round(finish*48000)-round(begin*48000) <= 1600
+                      and 0 < round(stop*48000)-round(offset*48000) <= 400}
+        if len(short_fast) > 8:
+            short_fast.clear()
         final = []
         for i, (begin, finish, rate, offset, stop) in enumerate(runs):
             samples = round(stop*48000) - round(offset*48000)
             if samples <= 0:
                 self.add(f"[{label}in{i}]anullsink")
                 continue
+            context = ["apad=pad_len=9600"] if i in short_fast else []
             parts = [f"atrim=start={fmt(begin)}:end={fmt(finish)}", "asetpts=PTS-STARTPTS",
-                     *tempo(rate), f"apad=whole_len={samples}", f"atrim=end_sample={samples}",
+                     *context, *tempo(rate), f"apad=whole_len={samples}", f"atrim=end_sample={samples}",
                      "asetpts=N/SR/TB"]
             self.add(f"[{label}in{i}]" + ",".join(parts) + f"[{label}o{i}]")
             final.append(f"[{label}o{i}]")
