@@ -1326,3 +1326,33 @@ Concept only: [Kdenlive 26.12, Mute](https://docs.kdenlive.org/en/effects_and_fi
 explains excluding audio from a mix. The [pinned manual source](https://github.com/KDE/documentation-docs-kdenlive-org/blob/d687cc9440894d24e3efef503365bdf4e3c72b4e/effects_and_filters/audio_effects/volume_and_dynamics/mute.rst)
 states Creative Commons License SA 4.0; [application tag v26.12.0 COPYING](https://github.com/KDE/kdenlive/blob/v26.12.0/COPYING)
 contains GNU GPL version 3. No upstream text, code or assets were reused.
+
+### Original-aspect Draft sizing without recorded dimensions (0.5.126)
+
+When the bridge does not supply either dimension for an Original-aspect
+Draft, keep the long edge at 960 px using the renderer's existing coded
+source dimensions. This also preserves the old thin-source behavior and
+64 px minimum canvas edge. No new source probe, no metadata mutation,
+no different mask admission or tracking path. Explicit width/height,
+non-source automatic aspect, GIF, and full MP4 exports retain their
+previous rules. Existing rotated/anamorphic source interpretation is
+not extended; do not relax the upright-source guard for masks.
+
+Run `python3 -B Render/test_draft_size.py`. The packaged NSH 0.9 Web/Linux
+fixture pairs a project without sourceSize with the same project with
+recorded dimensions. Test landscape, portrait and stationary solid
+cover, both Draft rates (162 exact 60 fps slots; 81 reference 30 fps
+slots), rational PTS, decoded stereo audio, original file preservation
+and full MP4 equality. Compare the new automatic Draft to the existing
+960 px metadata-backed Draft, not to the accidentally larger 1920 px
+Draft. A halved long edge is a geometric reduction of 75% in output
+pixels for the tested 16:9 and 9:16 sizes, not a measured equivalent-
+quality speedup. Next: native Mac measurement of preview responsiveness
+and memory on legacy projects, with recording and full export unchanged.
+
+Concept only: [Kdenlive proxy settings documentation](https://docs.kdenlive.org/en/project_and_asset_management/project_settings/proxy_settings.html)
+describes smaller working copies with full-resolution originals for final
+render. The [pinned source](https://github.com/KDE/documentation-docs-kdenlive-org/blob/d687cc9440894d24e3efef503365bdf4e3c72b4e/project_and_asset_management/project_settings/proxy_settings.rst)
+states Creative Commons License SA 4.0; [Kdenlive v26.12.0 COPYING](https://github.com/KDE/kdenlive/blob/v26.12.0/COPYING)
+contains GNU GPL version 3. Stillframe renders Drafts, not proxy clips;
+no upstream code, text, assets or dependency reused.
