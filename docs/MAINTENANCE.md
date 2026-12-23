@@ -1280,3 +1280,20 @@ independent protected region at ingress. Packed NSH 0.9 Web/Linux
 compares 0.2 with delayed camera and mic. Retain ordinary 30/60,
 fractional edges, VFR, short cuts and opaque controls before changing this
 guard. This does not verify Mac capture, playback performance or tracking.
+
+### Clicking the Video or Text lane during a Motion Draft (0.5.124)
+
+A positioned click on either lane is an explicit source seek, as are the
+transport buttons. Reuse the loaded-player and active-Web-Motion-attempt
+guards. Do not change caption selection from the inspector, regular Draft
+autoplay, range math, media retries, encoding, or any mask path. Test with
+a held real preview acceptance, then release it. A kept point remains in
+Source until the user opens Draft; a deleted-gap point still advances to
+the next kept frame only on explicit Draft selection. Run the optional
+packaged-Web regression: `python3 -B tests/check-web-lane-motion.py
+--chrome /path/to/chromium`. It also checks the Text cue, same-position
+click and ordinary Draft using synthetic files.
+
+[Kdenlive's timeline manual](https://docs.kdenlive.org/en/user_interface/timeline.html)
+describes moving the playhead on timeline clicks. This is a conceptual
+reference; no code or dependency is reused. Web/Linux only, not native QA.
