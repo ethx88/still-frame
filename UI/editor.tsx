@@ -184,7 +184,7 @@ export function Editor(props: any) {
     ...(undoable() ? ["ctrl+z", "meta+z"] : []),
     ...(redoable() ? ["ctrl+shift+z", "meta+shift+z"] : []),
   ]);
-  let arrowRun: { origin: number; source: number; ticks: number } | undefined;
+  let arrowRun: { origin: number; source: number; ticks: number; hz: number } | undefined;
   let scrubSent: { player: VideoRef; url: string; draft: boolean; time: number } | undefined;
   const scrubInterval = 65;
   const progressInterval = 50;
@@ -297,7 +297,7 @@ export function Editor(props: any) {
     mediaError.set(false);
   });
 
-  function seek(sourceSeconds: number, scrubPhase?: "move" | "release") {
+  function seek(sourceSeconds: number, scrubPhase?: "move" | "release", draftKeySeek?: number) {
     playIntent = undefined;
     forgetGap();
     arrowRun = undefined;
@@ -317,7 +317,7 @@ export function Editor(props: any) {
     if (target === null) previewMode.set(false);
     playhead.set(t);
     if (video) {
-      video.seek(target ?? t);
+      video.seek(draft && target !== null && draftKeySeek !== undefined ? draftKeySeek : target ?? t);
       if (remember && target !== null) scrubSent = { player:video, url:src(), draft, time:target };
     }
   }
@@ -398,13 +398,13 @@ export function Editor(props: any) {
     seek(t, "release");
   }
 
-  function seekFromTransportControl(seconds: number) {
+  function seekFromTransportControl(seconds: number, draftKeySeek?: number) {
     const target = clamp(seconds, 0, length);
     // A toolbar move or a Stage arrow is as explicit as a completed Source scrub.
     // Do not claim an unchanged boundary or another player/render attempt.
     if (Number.isFinite(target) && target !== playhead() && pendingSourceIntent())
       choseSourceTransport();
-    seek(target);
+    seek(target, undefined, draftKeySeek);
   }
 
   // Numeric timecodes are in the currently visible player's clock.
@@ -412,20 +412,45 @@ export function Editor(props: any) {
     seekFromTransportControl(rendered() ? toSource((position() ?? 0) + delta) : playhead() + delta);
   }
 
+  // Only an explicitly selected Motion Draft has a known 60 Hz rendered
+  // clock. Source, standard Draft and the export preference keep 30 Hz steps.
+  const keyStepHz = () => rendered() && props.draftProfile?.() === "motion60" ? 60 : 30;
   // Repeated source ↔ draft conversions can put a key step just before
   // a cut and turn the previous clip's rounding residue into a real edit.
-  // Count the existing 1/30 s keyboard steps from one unrounded anchor.
-  function stepKeys(ticks: number) {
+  // Count steps from one unrounded anchor, resetting if the profile changes.
+  function stepKeys(ticks: number, hz: number) {
     const draft = rendered();
-    const run = arrowRun ?? { origin: draft ? position() ?? 0 : playhead(), source: playhead(), ticks: 0 };
+    const run = arrowRun?.hz === hz ? arrowRun :
+      { origin: draft ? position() ?? 0 : playhead(), source: playhead(), ticks: 0, hz };
     run.ticks += ticks;
-    // In Source, combine integer ticks before dividing if the origin was
-    // already on the key-step grid. No tolerance: off-grid edits stay exact.
-    const anchorTick = draft ? NaN : Math.round(run.origin * 30);
+    // Source and Motion Draft: combine integer ticks before dividing if
+    // the origin was already exactly on that grid. No tolerance or snapping
+    // of deliberately off-grid times. Standard Draft keeps its old path.
+    const anchorTick = draft && hz !== 60 ? NaN : Math.round(run.origin * hz);
+    const anchorAt = anchorTick / hz;
+    // An exact Draft tick can round-trip through the source clock a few
+    // ULPs away. Recognize it by exact equality of the stored source point
+    // to that tick's inverse mapping; never use a time tolerance to snap.
+    const exactAnchor = anchorAt === run.origin ||
+      (draft && hz === 60 && anchorAt >= 0 && anchorAt <= duration() && toSource(anchorAt) === run.source);
     const targetTick = anchorTick + run.ticks;
-    const t = anchorTick / 30 === run.origin && Number.isSafeInteger(targetTick)
-      ? targetTick / 30 : run.origin + run.ticks / 30;
-    seekFromTransportControl(run.ticks === 0 ? run.source : draft ? toSource(t) : t);
+    const t = exactAnchor && Number.isSafeInteger(targetTick)
+      ? targetTick / hz : run.origin + run.ticks / hz;
+    const next = run.ticks === 0 ? run.source : draft ? toSource(t) : t;
+    // Web playback can represent a fractional-millisecond seek just before
+    // the intended picture. For a source point exactly equal to an inverse-
+    // mapped Motion Draft tick, ask for the first whole millisecond in that
+    // picture (at most 2/3 ms later). This also handles roundoff when reversing
+    // from an aligned end, without snapping the logical source/edit clock.
+    // Keep distinct off-grid, native, non-keyboard, clamped end and other
+    // media seeks on their previous path.
+    const displayTick = Math.round(t * hz);
+    const displayAt = displayTick / hz;
+    const draftKeySeek = webMedia && draft && hz === 60 &&
+      Number.isSafeInteger(displayTick * 1000) && t >= 0 && t < duration() &&
+      displayAt < duration() && toSource(displayAt) === next
+      ? Math.ceil(displayTick * 1000 / hz) / 1000 : undefined;
+    seekFromTransportControl(next, draftKeySeek);
     // seek clears the sequence. Never carry overshoot into the reverse step.
     if (t > 0 && t < (draft ? duration() : length) && rendered() === draft) arrowRun = run;
   }
@@ -958,7 +983,8 @@ export function Editor(props: any) {
     }
     if (e.modifiers?.alt) return;
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-      stepKeys((e.key === "ArrowLeft" ? -1 : 1) * (e.modifiers?.shift ? 30 : 1));
+      const hz = keyStepHz();
+      stepKeys((e.key === "ArrowLeft" ? -1 : 1) * (e.modifiers?.shift ? hz : 1), hz);
     } else if (!e.repeat) {
       switch (e.key.toLowerCase()) {
         case "i": markIn(); break;
@@ -1181,6 +1207,9 @@ export function Editor(props: any) {
             <If when={!!props.motionDraftSupported?.()}>
               <Section title="Edited motion" note="Draft only">
                 <Hint text="Render the edit at 60 fps and standard Draft size. Slower than the regular draft; does not change recording or export." />
+                <Hint text={keyStepHz() === 60
+                  ? "Focus the player: Left/Right steps 1 frame (1/60 s), Shift + arrow steps 1 s."
+                  : "Open Draft 60 to use 1-frame arrow steps. Source and Draft 30 keep 1/30 s steps."} />
                 <Action id="render-motion-draft" label="Render Draft · 60 fps" grow
                   disabled={busy() || staged() || !!props.exportUnavailable?.() || props.draftProfile?.()==="motion60"}
                   run={()=>renderDraft(true)} />

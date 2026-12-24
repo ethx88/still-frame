@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 24/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.130 preview.**
+**Cập nhật: 24/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.131 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1037,3 +1037,35 @@ và PTS không đều; không suy ra nguồn CFR từ FPS trung bình.
 đặc biệt bật làm mượt và zoom, rồi đo nhịp/độ trễ thực tế trước khi
 mở rộng phạm vi. Kết quả hiện tại chỉ xác minh dữ liệu tổng hợp và
 tệp xuất, không phải độ mượt khi thu/phát native hay tăng tốc.
+
+
+### 24/12 · 0.5.131 preview: bước kiểm hình trong Motion Draft 60
+
+**Đã làm:** Khi đang mở Motion Draft 60, phím Left/Right bước 1/60
+giây thay vì 1/30 giây; Shift + mũi tên vẫn một giây. Source, Draft
+30 và tùy chọn fps MP4 không đổi. Dùng cùng mốc xuất phát cho chuỗi
+phím; nhận ra mốc hình qua phép đổi ngược cho kết quả nguồn đúng
+bằng điểm đã lưu, không dùng ngưỡng gần đúng để làm tròn vị trí.
+Trên Web, khi điểm nguồn đúng bằng phép đổi ngược một tick 60 Hz,
+lệnh tua có thể chọn millisecond nguyên đầu tiên bên trong hình
+(tối đa 2/3 ms sau mốc) để tránh trình phát hiện hình trước. Mốc
+chỉnh sửa/nguồn không đổi. Không chỉnh lệnh tua gõ tay, điểm ngoài
+lưới khác biệt, Source/nháp thường, xử lý native, renderer hay mask.
+
+**Đã kiểm:** NSH Web/Linux với nguồn 60 fps đánh mã khung, ba đoạn
+rời. Từ hình 12, bản cũ hiện dãy 13,16,18,16,13,12 khi dùng
+1/30 giây; ở lần đầu mốc chỉnh là hình 14 nhưng trình phát tại
+.033 giây hiện hình 13. Bản mới hiện 13,14,15,14,13,12 đúng từng
+bước. Qua mép cắt hiện 37,38,39,40,41,60 và đảo về 41; Shift và
+mốc ngoài lưới giữ hành vi dự kiến. Kiểm thêm chuỗi 12 phím nhanh
+và đảo ở hai mép. Split khi thấy hình 13 lưu nguồn
+0,21666666666666667 giây (không lấy .017 của trình phát); Undo
+khôi phục dự án. Bảy cặp Draft/MP4 tổng hợp giữ nguyên từng byte,
+PTS, PCM, dấu âm đã giữ/bỏ và vùng che đặc. Hạn chế lấy mẫu cũ
+trong đường có mask và tua Source/Draft30 không thay đổi.
+Không phải phép đo độ trễ hay chứng nhận một khung hình cho mọi
+trình phát native hoặc nguồn có nhịp không đều.
+
+**Tiếp theo:** Kiểm phím và ảnh hiển thị thực bằng AVPlayer trên
+Mac được phép, đo độ trễ khi tua nhanh và đồng bộ khi tiếp tục
+phát. Giữ nguyên nguồn, renderer, tracker và cách ghi video.

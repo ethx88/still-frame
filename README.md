@@ -1,4 +1,6 @@
-# Stillframe 0.5.130 source preview for macOS
+# Stillframe 0.5.131 source preview for macOS
+
+For rapid-motion inspection, focus the player while Motion Draft 60 is selected: Left/Right now steps 1/60 s; Shift + arrow still steps one second. Source and regular Draft 30 keep their 1/30 s steps regardless of MP4 FPS. On Web, an exact inverse-mapped 60 Hz source point uses the first whole-millisecond seek in that picture (at most 2/3 ms later); the editable source time remains exact. Distinct off-grid, typed, other-player and native seek dispatch are not adjusted. Verify native stepping separately.
 
 With Natural appearance and an otherwise eligible 30 fps H.264 edit, the existing exact edited screen grid also applies while cursor or click overlays are explicitly enabled. The overlay position, click phase and audio clocks remain as before; screen pictures can now meet their intended pointer sample. Other grades with active pointer, other inputs/effects, mask and off-grid paths remain unchanged.
 
@@ -18,7 +20,7 @@ In the Web editor, the manual zoom canvas no longer takes keyboard focus while i
 
 An imported SRT timestamp now converts once from its exact millisecond value. At an unchanged time boundary, this avoids a false sub-millisecond cue when exporting a file again. Real timing conflicts still reject the export. SRT exports use the edited timeline; imports use the source timeline.
 
-In Source, stepping from an exact 1/30-second keyboard grid position reaches the exact next grid position. This prevents Split from saving an unintended near-zero segment at some cut edges. The keyboard step is independent of source or export FPS; typed/off-grid times and Draft navigation are unchanged. Checked on the packaged Web preview, not native macOS.
+In Source, stepping from an exact 1/30-second keyboard grid position reaches the exact next grid position. This prevents Split from saving an unintended near-zero segment at some cut edges. The Source step is independent of source or export FPS; typed/off-grid source times keep their original precision. Checked on the packaged Web preview, not native macOS.
 
 In the Web preview, the Padding, Corners, Border, Camera size and Camera border sliders keep their keyboard focus during their own autosave. They still block edits until saving ends. Moving to another control never moves focus back. This does not change native controls or rendering.
 
