@@ -1,4 +1,6 @@
-# Stillframe 0.5.135 source preview for macOS
+# Stillframe 0.5.136 source preview for macOS
+
+On an unmasked single retained video run (after the existing merge of touching same-rate splits), the webcam ingress uses the same integer projected source-tick comparison as screen ingress, preventing an early one-frame camera advance at a boundary such as 0.45 s. The existing late-camera visibility gate, masked and genuinely multiple-run paths, audio, encoder and native capture remain unchanged.
 
 When returning from a confirmed Motion Draft 60 to Draft 30, an explicit valid Source Go after the request keeps the latest source position. On Web, a confirmed advancing Source Play keeps playing instead of being interrupted when the new Draft is ready. The new Draft remains available to open manually. Without these actions, the existing automatic-open behavior remains; ordinary Draft30 and the existing reverse lane/nudge/scrub behavior are unchanged.
 

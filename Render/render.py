@@ -393,13 +393,15 @@ class Graph:
         multi_static_solid = (label == "screen" and len(cuts) > 1 and
                               bool(self.masks) and not tracking and all(
                                   mask.kind == "solid" for mask in self.masks))
-        if (label == "screen" and selections[0][1] == "0" and
-                (multi_static_solid or (not self.masks and len(cuts) == 1))):
+        single_unmasked = (label in ("screen", "cam") and
+                           not self.masks and len(cuts) == 1)
+        if selections[0][1] == "0" and (multi_static_solid or single_unmasked):
             # The first admitted 60 Hz source tick is represented exactly in
-            # AVTB. Seconds can round that tick just below its own threshold.
-            # Keep later edges, exclusive Out, the clip clock and both cover
-            # stages unchanged. Single cuts, tracking and non-solid masks
-            # keep their existing masked path.
+            # AVTB. Seconds can round that tick just below its own threshold,
+            # dropping the first retained screen or camera picture. Keep
+            # later edges, exclusive Out, clip clocks and cover stages.
+            # All masked camera paths, tracking and non-solid masks keep
+            # their previous selection policy.
             first_pts = round(selections[1][0] * 1_000_000)
             selection = f"if(lt(pts,{first_pts}),0,{tree(selections[1:], 't')})"
         else:
