@@ -284,7 +284,13 @@ export function Editor(props: any) {
         }
         finishDraftReadiness();
       });
-    } else if (!url) previewMode.set(false);
+    } else if (!url) {
+      // Losing a displayed draft is not permission to play the raw Source.
+      // Keep the last confirmed source-coordinate playhead and let the new
+      // player load there while paused. Explicit Source playback is different.
+      if (previousURL && untracked(previewMode)) paused.set(true);
+      previewMode.set(false);
+    }
     previousURL = url;
   });
   effect(() => {
