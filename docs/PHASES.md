@@ -1069,3 +1069,35 @@ trình phát native hoặc nguồn có nhịp không đều.
 **Tiếp theo:** Kiểm phím và ảnh hiển thị thực bằng AVPlayer trên
 Mac được phép, đo độ trễ khi tua nhanh và đồng bộ khi tiếp tục
 phát. Giữ nguyên nguồn, renderer, tracker và cách ghi video.
+
+
+### 24/12 · 0.5.132 preview: dừng phát khi bản nháp đang xem bị thu hồi
+
+**Đã làm:** Nếu URL của Draft đang hiển thị thực sự mất đi, đặt
+trạng thái dừng trước khi trở về Source. Giữ tọa độ nguồn đã nhận
+từ trình phát; không tự phát phần video gốc. Nếu người dùng đang
+chủ động xem Source, hoặc Draft cũ vẫn hợp lệ sau khi chuyển
+profile thất bại, không dừng trình phát đó. Hành vi tải lại,
+mở Draft mới, thông báo lỗi, điều kiện tài sản/mask và xuất file
+giữ nguyên. Source vẫn chỉ là bản hướng dẫn khung hình và mask,
+không phải kiểm chứng kết quả che kín khi xuất.
+
+**Đã kiểm:** NSH Web/Linux, đoạn cắt tổng hợp và FFmpeg thật
+bị chặn ở một lần dựng thử chủ động. Khi nhấn Play trên Draft
+đang giữ trong bộ đệm rồi lần dựng mới lỗi, bản .131 phát Source
+từ gần 0 giây dù không có lệnh Play mới. Bản .132 trở về tọa độ
+nguồn gần mốc đã báo và giữ nguyên ở trạng thái dừng (không có
+sự kiện Play/Playing của Source trước thao tác tiếp theo).
+Đối chứng Draft đang dừng, người dùng chọn Source và phát,
+Draft cũ được giữ khi đổi profile, và vùng che đặc tổng hợp.
+Nút Play vẫn hoạt động sau khi trở về Source; dựng lại phải do
+người dùng yêu cầu. Kiểm sáu trường hợp headless lỗi/idle và
+người dùng đang phát Draft, Source hay đã dừng. Bản dựng/MP4
+cùng cấu hình, các mốc video và PCM không đổi; Split/Undo
+khôi phục dự án, không thay đổi tệp nguồn hay MP4 đã lưu.
+
+**Tiếp theo:** Kiểm chuyển trình phát lúc AVPlayer đang tải/đang
+phát trên máy Mac được phép, đo mốc cuối nhận được và ảnh thực.
+Không khẳng định mốc dừng chính xác từng hình khi phát liên tục,
+hiệu năng, bảo mật tuyệt đối của Source hoặc chất lượng thu
+ScreenCaptureKit từ phép thử Web.

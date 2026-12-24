@@ -299,3 +299,35 @@ test("An MP4 already running still shows its real zero percent",async()=>{
   }});
   await app.waitFor("Exporting  0%");
 });
+
+for(const terminal of ["error","idle"] as const) {
+  for(const watching of ["draft","source","paused"] as const)
+    test("Retired draft pauses only the displayed Draft: "+terminal+" / "+watching,async()=>{
+      const {app,settle}=await loaded();
+      await app.press("draft");
+      await app.press("render-preview");
+      await app.waitFor("Rendering preview…");
+      if(watching==="source") await app.press("source");
+      if(watching!=="paused") {
+        await app.press("play");
+        expect(app.shows("Pause")).toBe(true);
+      }
+      await settle({state:terminal,message:"Encoder stopped"});
+      expect(app.enabled("draft")).toBe(false);
+      expect(app.shows("Source · frame guide")).toBe(true);
+      expect(app.shows("00:20.62 / 00:48.00")).toBe(true);
+      expect(app.shows(watching==="source"?"Pause":"Play")).toBe(true);
+      if(watching!=="source") {
+        await app.press("play");
+        expect(app.shows("Pause")).toBe(true);
+        await app.press("play");
+      }
+      await app.press("render-preview");
+      await app.waitFor("Rendering preview…");
+      await settle(done(3));
+      expect(app.enabled("draft")).toBe(true);
+      expect(app.shows("Rendered draft")).toBe(true);
+      expect(app.shows("Play")).toBe(true);
+      expect(app.requests().filter(r=>r.method==="POST").map(r=>r.url)).toEqual([api+"preview",api+"preview",api+"preview"]);
+    });
+}

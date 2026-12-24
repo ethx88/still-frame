@@ -1,4 +1,6 @@
-# Stillframe 0.5.131 source preview for macOS
+# Stillframe 0.5.132 source preview for macOS
+
+If the displayed Draft becomes unavailable, Stillframe pauses when returning to Source at the last reported source position. A failed refresh is not permission to play the original. Source playback you explicitly started stays running, as does an available Draft retained after a failed profile switch. Source remains a guide; use a rendered Draft or export to verify the actual masks/effects.
 
 For rapid-motion inspection, focus the player while Motion Draft 60 is selected: Left/Right now steps 1/60 s; Shift + arrow still steps one second. Source and regular Draft 30 keep their 1/30 s steps regardless of MP4 FPS. On Web, an exact inverse-mapped 60 Hz source point uses the first whole-millisecond seek in that picture (at most 2/3 ms later); the editable source time remains exact. Distinct off-grid, typed, other-player and native seek dispatch are not adjusted. Verify native stepping separately.
 

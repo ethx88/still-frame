@@ -1534,3 +1534,35 @@ takes seconds as f64 rather than a picture index, repository Apache-2.0
 (official LICENSE-APACHE). The observed millisecond behavior is from
 actual packaged Web/Chromium, not an assumption about native NSH.
 No upstream code, assets, text or dependency copied or changed.
+
+
+### Revoked displayed Draft pauses Source fallback (0.5.132)
+
+Stop before changing from a displayed Draft to Source if the previously
+confirmed draft URL becomes empty. Keep the stored source-coordinate
+playhead; the existing onLoad seek is responsible for the new source.
+Do not pause an explicitly selected Source when a background Draft fails,
+or a still-authorized old Draft retained after profile-switch failure.
+Keep all bridge asset/receipt checks, media errors and deliberate Play,
+render/retry, masks and export behavior unchanged. The shared UI state
+policy does not prove native AVPlayer timing or make the Source guide a
+rendered-mask privacy guarantee.
+
+Run UI/preview-switch.test.tsx for terminal error and idle, playing Draft,
+playing Source and paused Draft. In real packed NSH Web use same-project
+cut markers, a real FFmpeg hold/failure, and record the actual browser
+video events, decoded IDs and clocks. The old app started the original
+with no Play request and let progress replace the mapped source point
+with a near-zero time. The new app pauses with the last reported source
+coordinate, not an exact decoder-pause-frame guarantee. With Source
+already playing or a valid retained profile, the original player should
+continue. Check no automatic POST on fallback, old draft retirement,
+manual Play/retry, exact A/V bytes/PTS/PCM across renderer outputs,
+stationary opaque-mask control, Split/Undo and retained original/export
+files. Native Mac and physical audio/video playback remain separate.
+
+Conceptual API: [NSH v0.9.0 Video props/events](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/website/elements/video.md#L85-L108)
+uses declarative pause state and progress reports while playing. Apache-2.0
+(LICENSE-APACHE). The actual autoplay/reset and correction were observed
+in packed Web/Chromium; no upstream code, text, assets or dependencies
+copied or changed.
