@@ -1725,3 +1725,58 @@ Conceptual reference: [FFmpeg n7.1.6 select filter](https://github.com/FFmpeg/FF
 LGPL-2.1-or-later exposes PTS and floating seconds separately.
 Only use the project's already-established integer clock at the
 initial retained tick; no upstream code reuse or dependency.
+
+
+### Paired projected screen/camera grid (0.5.137)
+
+Only extend the existing integer-cut 30 Hz lattice to both tracks of
+a Natural H.264 30 fps render when there are multiple effective 1x
+video runs, all original edges exactly on the 30 Hz grid, and every
+effective run start/end passes the existing integer-microsecond AVTB
+cut eligibility (for example, an effective boundary at 1/30 s cannot
+pass even though it lies on the 30 Hz grid). Existing equal-rate
+touching split coalescing is unchanged. No screen decoder seek, masks,
+zoom or captions, and only screen/camera plus
+optional inactive event file. Require explicit camera on, cursor/click
+and camera avoidance off; no separately recorded mic (including a
+muted or omitted mic), camera omitted/disabled, or other effects.
+Both upright H.264 MOV/MP4 video streams must have exact nominal average
+60; require zero screen origin and consistent nonnegative aligned camera
+origin based on start_pts, time_base and start_time. No packet scan or
+physical CFR assertion: fps=60 already projects real decoded timestamps.
+Restore both tracks together after the existing select/clock, never just
+the camera during a screen seek. Preserve all legacy screen-only, mixed
+rate, other-codec, mask, source/end/visibility, and audio policies.
+
+Conceptual reference: [FFmpeg n7.1.6 fps filter](https://github.com/FFmpeg/FFmpeg/blob/bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee/libavfilter/vf_fps.c#L248-L275),
+LGPL-2.1-or-later: PTS conversion rounds to output time base. The local
+graph's already established 60 Hz lattice avoids microsecond tie jitter
+when sampling to 30 fps. No copied or executed upstream code, or new
+dependency. Actual direct controls compare nominally exact-average VFR
+with three decoded PTS intervals, a nearby but different average, late
+onset/short tail, mixed rate, 60 fps, masked and disabled camera; decoded
+marker IDs, rational timestamps, stereo PCM and visibility, not average
+fps alone. No inference about native camera delivery, real-device A/V
+latency, sample capture FPS, performance or macOS smoothness.
+
+Actual trusted Web/bridge acceptance on nine synthetic projects: 56
+HTTP 200 POSTs and 46 MP4s / 4,380 output video slots per version. Only
+12 aligned Natural 30 fps pairs changed, correcting 372 screen IDs and
+198 corresponding webcam IDs on the independent projected clock; the
+remaining 34 MP4 pairs are byte-identical (including mixed rates, 60 fps,
+masked and disabled camera, incompatible VFR and restored original).
+All rational video PTS, decoded signed stereo PCM and independent
+trim/rate/concat/AAC reference matched, 4,473,600 presented samples per
+channel per version. Camera visibility and border presence unchanged.
+Real Trim/Cut/Cut, 2x/.5x and Undo, 99 paused source/Draft picture reads
+per version; preserved 22 source assets and 23 previously saved exports.
+Separate direct comparison with both screen and camera actually VFR and
+nominal exact average 60: 27 of 54 pair positions outside even projected
+ticks became 0 of 54 in Draft30 and manual MP4; near-rate screen VFR
+(3686400/61441 average), 60 fps controls byte-identical (four pairs).
+Additional eleven exclusions (fractional origin, active cursor/click/
+camera avoidance, separate mic, Mono, zoom, caption, off-grid edge,
+touching equal-rate effective single run, HEVC) confirmed twenty-two
+byte-identical output pairs. The fractional source clock was read from
+actual media, not inferred from requested remux offset. No performance
+or native claims.

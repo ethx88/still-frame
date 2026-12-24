@@ -248,6 +248,115 @@ class DraftGrid(unittest.TestCase):
             with self.subTest(options=options):
                 self.assertFalse(clock(**options))
 
+    def test_paired_camera_grid_clock_guard(self):
+        from render import projected_camera_clock
+        stream = dict(codec_name="h264", avg_frame_rate="60/1",
+                      start_pts=3072, start_time="0.200000", time_base="1/15360")
+        self.assertTrue(projected_camera_clock(Path("camera.mov"), stream))
+        for changes in (dict(avg_frame_rate="60000/1001"), dict(start_pts=3073),
+                        dict(start_pts=False), dict(start_time="0.200001"),
+                        dict(start_pts=-1), dict(time_base="0/1"),
+                        dict(time_base="broken"), dict(codec_name="hevc"),
+                        dict(tags={"rotate": "90"})):
+            with self.subTest(changes=changes):
+                self.assertFalse(projected_camera_clock(Path("camera.mov"), {**stream, **changes}))
+        self.assertFalse(projected_camera_clock(Path("camera.mkv"), stream))
+        def graph(label, seek=0, end=.8, rate=1, masked=False):
+            cuts = edits(dict(segments=[dict(start=.2, end=end, rate=rate),
+                                        dict(start=1.2, end=1.6, rate=1)]), 1.6)[0]
+            g = Graph(Path("."), 30, cuts)
+            g.camera_grid = True
+            g.seek_seconds = seek
+            if masked:
+                g.masks = [Mask(.2, .4, "solid", "#000000", 1, .1, .1, .2, .2)]
+            g.video("0", label, {"width": W, "height": H})
+            return "settb=1/60,fps=30" in g.lines[-1]
+        for label in ("screen", "cam"):
+            self.assertTrue(graph(label))
+            for options in (dict(seek=1), dict(end=.81), dict(rate=2), dict(masked=True)):
+                with self.subTest(label=label, options=options):
+                    self.assertFalse(graph(label, **options))
+
+    def test_paired_camera_grid_keeps_even_projected_pictures(self):
+        # Actual camera pictures (not a solid badge), including irregular
+        # decoded timestamps with the same nominal 60 fps average.
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            screen = base/"screen.mov"
+            source_raw = b"".join(b"".join(bytes([230 if n & (1<<b) else 20])*16
+                                              for b in range(8))*72 for n in range(96))
+            subprocess.run([binary("ffmpeg"), "-v", "error", "-nostdin",
+                            "-f", "rawvideo", "-pix_fmt", "gray", "-s", "128x72",
+                            "-r", "60", "-i", "-", "-threads", "1", "-c:v", "libx264",
+                            "-bf", "0", "-pix_fmt", "yuv420p", screen],
+                           input=source_raw, check=True, timeout=20)
+            green = bytes([20, 205, 30]) * 128 * 32
+            raw = b"".join(green + b"".join(bytes([v, v, v])*16
+                for v in (230 if n & (1 << b) else 20 for b in range(8)))*64 + green
+                for n in range(96))
+            cfr, vfr, late = base/"camera.mov", base/"vfr.mov", base/"late.mov"
+            for cam, extra in (
+                (cfr, []),
+                (vfr, ["-vf", "settb=1/6000,setpts='N*100+if(eq(mod(N,6),1),61,if(eq(mod(N,6),4),-55,0))'",
+                        "-fps_mode", "passthrough", "-enc_time_base", "1/6000",
+                        "-video_track_timescale", "6000", "-bsf:v", "setts=duration=100"])):
+                subprocess.run([binary("ffmpeg"), "-v", "error", "-nostdin",
+                    "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "128x128",
+                    "-r", "60", "-i", "-", *extra, "-threads", "1", "-c:v", "libx264",
+                    "-bf", "0", "-pix_fmt", "yuv420p", cam], input=raw, check=True, timeout=20)
+            run(binary("ffmpeg"), "-v", "error", "-nostdin", "-itsoffset", "0.2",
+                "-i", vfr, "-map", "0:v:0", "-c", "copy", "-copyts", late)
+            style = dict(STYLE, showCamera=True, cameraAvoidClicks=False,
+                         mirrorCamera=False, cameraPosition="top-left",
+                         cameraShape="square", cameraScale=.5, cameraBorderWidth=0)
+            spans = [(6, 18), (30, 60), (66, 96)]
+            segs = [dict(start=a/60, end=b/60, rate=1) for a,b in spans]
+            want60 = [t for a,b in spans for t in range(a,b)]
+            for cam, delay in ((cfr, Fraction(0)), (late, Fraction(1,5))):
+                src = json.loads(run(binary("ffprobe"), "-v", "error", "-select_streams",
+                    "v:0", "-show_entries", "stream=avg_frame_rate,time_base:frame=best_effort_timestamp",
+                    "-show_streams", "-show_frames", "-of", "json", cam))
+                vs = src["streams"][0]
+                pts = [Fraction(vs["time_base"])*q["best_effort_timestamp"] for q in src["frames"]]
+                self.assertEqual(Fraction(vs["avg_frame_rate"]), 60)
+                self.assertEqual(pts[0], delay)
+                if delay:
+                    self.assertGreater(len(set(b-a for a,b in zip(pts,pts[1:]))), 2)
+                pixels = ffmpeg("-i", cam, "-an", "-pix_fmt", "gray", "-threads", "1",
+                                "-fps_mode", "passthrough", "-f", "rawvideo", "-")
+                ids = [sum(1<<b for b in range(8) if pixels[(i*128+64)*128+b*16+8]>125)
+                       for i in range(len(pts))]
+                self.assertEqual(ids, list(range(96)))
+                ticks = [int(t*60+Fraction(1,2)) for t in pts]
+                for fps, preview in ((30, True), (30, False), (60, False)):
+                    with self.subTest(camera=cam.name,fps=fps,preview=preview):
+                        p,out = base/"project.json", base/"paired.mp4"
+                        p.write_text(json.dumps(dict(screen=screen.name, camera=cam.name,
+                                     duration=1.6, style=style, segments=segs)))
+                        run(sys.executable, "-B", CLI, "--project", p, "--output", out,
+                            "--width", 320, "--height", 180, "--fps", fps,
+                            *(["--preview-job", "--quality", "draft"] if preview else []))
+                        meta = json.loads(run(binary("ffprobe"), "-v", "error", "-select_streams",
+                            "v:0", "-show_entries", "stream=time_base:frame=best_effort_timestamp",
+                            "-show_streams", "-show_frames", "-of", "json", out))
+                        out_pts = [Fraction(meta["streams"][0]["time_base"])*f["best_effort_timestamp"]
+                                   for f in meta["frames"]]
+                        wanted = want60[::60//fps]
+                        self.assertEqual(out_pts,[Fraction(i,fps) for i in range(len(wanted))])
+                        rgb = ffmpeg("-i",out,"-an","-pix_fmt","rgb24","-fps_mode","passthrough",
+                                    "-threads","1","-f","rawvideo","-")
+                        def pixel(i,y,x,c=0):return rgb[((i*180+y)*320+x)*3+c]
+                        screen_ids = [sum(1<<b for b in range(8) if pixel(i,157,b*40+20)>125)
+                                      for i in range(len(wanted))]
+                        visible = [pixel(i,82,14,1)>140 and pixel(i,82,14,1)>pixel(i,82,14)+50
+                                   for i in range(len(wanted))]
+                        cam_ids = [sum(1<<b for b in range(8) if pixel(i,51,int(6+(b+.5)*90/8))>125)
+                                   if visible[i] else None for i in range(len(wanted))]
+                        expected_cam = [ids[max(0,bisect_right(ticks,t)-1)]
+                                        if Fraction(t,60)>=delay else None for t in wanted]
+                        self.assertEqual(screen_ids,wanted)
+                        self.assertEqual(cam_ids,expected_cam)
+
     def test_unit_cuts_match_the_even_export_ticks(self):
         for rate, irregular in (("60", False), ("30", False), ("60000/1001", False), ("60", True)):
             with self.subTest(rate=rate, irregular=irregular), tempfile.TemporaryDirectory() as td:

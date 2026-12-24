@@ -147,6 +147,31 @@ def start_time(stream, duration):
     return fmt(max(0, min(delay, duration)))
 
 
+def projected_camera_clock(path, stream):
+    """Admit only a consistent nominal 60 Hz H.264 source clock.
+
+    This is not a CFR assertion. The graph first projects actual picture
+    PTS (including VFR) to 60 Hz; an aligned positive origin keeps the
+    existing camera-availability calculation on that same grid.
+    """
+    if (path.suffix.lower() not in (".mov", ".mp4") or
+            stream.get("codec_name") != "h264" or not mask_source_upright(stream)):
+        return False
+    try:
+        rate = Fraction(stream["avg_frame_rate"])
+        tick = stream["start_pts"]
+        base = Fraction(stream["time_base"])
+        declared = Fraction(stream["start_time"])
+        if type(tick) is not int or tick < 0 or not 0 < base <= 1:
+            return False
+        start = tick * base
+        return (rate == 60 and declared >= 0 and
+                abs(start - declared) <= Fraction(1, 2_000_000) and
+                (start * 60).denominator == 1)
+    except (KeyError, TypeError, ValueError, ZeroDivisionError, OverflowError):
+        return False
+
+
 def first_camera_frame(path, stream, cuts, fps, frames):
     """Hide the first-frame clones from fps without discarding real black frames."""
     # A late camera may begin with an empty edit. Only use
@@ -319,6 +344,7 @@ class Graph:
         self.inputs, self.lines, self.count = [], [], 0
         self.masks, self.draft = [], False
         self.plain_grid = False
+        self.camera_grid = False
         self.seek_seconds, self.allow_seek = 0, False
         self.grouped_audio = False
 
@@ -419,7 +445,11 @@ class Graph:
         # exactly halfway between output ticks. AVTB can round it just below
         # the tie, alternating between one and three ticks of motion.
         # Restore the lattice *after* the unchanged cut and clock decisions.
-        restore_grid = (self.plain_grid and not seek and label == "screen" and integer_cuts and
+        # The camera and screen must restore together. If screen-only
+        # input seeking were selected, retain the old policy on both.
+        grid_track = ((self.plain_grid and label == "screen") or
+                      (self.camera_grid and not self.seek_seconds and label in ("screen", "cam")))
+        restore_grid = (grid_track and not seek and integer_cuts and
                         all(c.rate == 1 and t == round(t * 30) / 30
                             for c in self.cuts for t in (c.start, c.end)))
         grid = "settb=1/60," if restore_grid else ""
@@ -892,6 +922,19 @@ def render(args):
                 assets["screen"].suffix.lower() in {".mp4", ".mov"} and source.get("codec_name") == "h264" and
                 source.get("start_pts") == 0 and source.get("start_time") == "0.000000" and
                 mask_source_upright(source))
+            # Narrow Natural webcam counterpart to the existing 30 fps
+            # screen lattice. Both tracks are independently projected first.
+            # No new source scan; nominal rate is a guard, not a CFR claim.
+            graph.camera_grid = (
+                (plain_preview or plain_manual) and grade == "none" and
+                fps == 30 and args.codec == "h264" and not graph.masks and
+                not zooms and not subtitles and omitted_camera is None and omitted_mic is None and
+                set(assets) in ({"screen", "camera"}, {"screen", "camera", "events"}) and
+                style.get("showCamera") is True and style.get("showCursor") is False and
+                style.get("showClicks") is False and style.get("cameraAvoidClicks") is False and
+                source.get("start_pts") == 0 and source.get("start_time") == "0.000000" and
+                projected_camera_clock(assets["screen"], source) and
+                projected_camera_clock(assets["camera"], streams["camera"]["video"]))
             audio = graph.compose(assets, streams, style, zooms, subtitles, w, h, gif)
             dest = Path(tmp)/("output" + suffix)
             try:

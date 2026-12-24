@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.136 preview.**
+**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.137 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1266,3 +1266,59 @@ Mac được phép; kiểm dài phiên cùng audio đầu vào riêng.
 Giữ đường mask hiện có, đưa sai lệch khung đầu masked
 vào nợ kiểm Mac; không suy từ fixture Linux ra độ mượt
 khi quay macOS.
+
+
+### 25/12 · 0.5.137 preview: nhịp dựng 30 fps đồng bộ màn hình và webcam
+
+**Đã làm:** Với Natural H.264 30 fps, nhiều đoạn hiệu dụng
+1×, mọi biên gốc đúng lưới 30 Hz và các biên đoạn hiệu
+dụng qua cổng AVTB nguyên microgiây sẵn có (biên hiệu
+dụng 1/30 giây chẳng hạn không qua cổng), không
+mask/zoom/caption, hai
+nguồn H.264 MOV/MP4 thẳng chiều có FPS trung bình đúng 60
+và mốc camera nhất quán nằm trên lưới 60 Hz, khôi phục
+lưới chiếu 60 Hz của cả màn hình lẫn webcam trước lấy mẫu
+30 fps. Không quét thêm packet hay giả định CFR vật lý.
+Chỉ khi bật camera rõ ràng, tắt con trỏ/click/tránh click
+camera, không mic rời, không seek decoder màn hình. Đường
+mặt nạ, tốc độ hỗn hợp, điểm biên ngoài lưới, nguồn khác
+điều kiện, xuất 60 fps, các hiệu ứng khác giữ nguyên.
+
+**Đã kiểm trực tiếp:** Ba đoạn rời 1× tổng 1,8 giây. Với
+năm cặp nguồn camera đủ điều kiện (mốc 0, đến trong khoảng
+bỏ, VFR đến giữa đoạn có FPS trung bình đúng 60, camera
+ngắn giữ hình cuối, camera đến sau hết đoạn), .136 có
+31/54 vị trí không lấy tick chẵn; bước hình trong đoạn
+đổi 1/2/3 tick (13/23/15 lần). Bản sửa đúng 54/54 tick
+chẵn và 51/51 bước trong đoạn đúng 2 tick, mã hình camera
+đúng theo PTS nguồn riêng kể cả VFR. 5 cặp MP4 30 fps đổi
+đúng nhịp; 13 cặp khác, gồm 60 fps, VFR ngoài mức trung
+bình đúng 60, hỗn hợp, mask và tắt camera, giống từng byte.
+Tất cả PTS và PCM stereo đã giải mã khớp trước/sau và
+phép dựng âm thanh kiểm chứng độc lập; viền camera hiện
+đúng mốc, vùng đen mask đối chứng vẫn kín.
+
+**Kiểm Web thực:** Chín dự án tổng hợp, mỗi bản 56/56 POST
+thành công qua NSH 0.9/Chromium/bridge; 46 MP4, 4.380 khung
+đã giải mã, 12 cặp dựng 30 fps đủ điều kiện sửa 372 vị trí
+mã hình màn hình, 198 mã hình webcam thay theo đúng tick
+chiếu (không ép đoạn webcam chưa hiện/hình bị giữ phải
+đổi). 34 cặp MP4 còn lại giống từng byte. Tất cả PTS hữu
+tỉ và PCM stereo khớp độc lập trước/sau và phép cắt/nối
+tiếng tham chiếu (4.473.600 mẫu trình bày/kênh mỗi bản).
+Kiểm thật Trim, Cut hai lần, đổi 2×/0,5× và Undo; 99 lượt
+đọc ở trạng thái tạm dừng, 22 nguồn và 23 bản xuất đã lưu
+giữ nguyên mỗi bản. Mốc hiện webcam/viền giữ nguyên,
+mask đen đối chứng vẫn che kín. Cả hai nguồn thực VFR
+trung bình đúng 60: 27/54 cặp mã hình ngoài tick chẵn
+thành 0/54 ở cả Draft30 và MP4; VFR màn hình trung bình
+3686400/61441 và 60 fps đối chứng giống từng byte (4 cặp).
+11 trường hợp loại trừ thêm (mốc camera ngoài lưới, con
+trỏ/click/tránh click, mic rời, Mono, zoom, caption, biên
+cắt ngoài lưới, đoạn kề cùng tốc độ, HEVC): 22 cặp Draft/
+MP4 giống từng byte. Tín hiệu PCM chẩn đoán không phải nhạc.
+
+**Tiếp theo:** Đo capture/AVPlayer trên Mac được phép khi
+kéo cửa sổ/cuộn nhanh; kiểm clock camera dài phiên và
+theo dõi nợ mask trên Mac. Không suy từ lưới dựng thành
+độ mượt native hoặc nhanh hơn/nhẹ hơn toàn ứng dụng.
