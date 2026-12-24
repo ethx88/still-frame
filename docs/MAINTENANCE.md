@@ -170,7 +170,7 @@ Repeat `python3 -B tests/check-bridge-draft-fallback.py --camera --headless --wa
 
 ## Screen decoder budget for high-rate drafts
 
-Only the screen video input of an upright, unmasked, H.264 MP4/MOV draft may use four decoder threads, from 3,840 × 2,160 coded pixel area and 50 fps average source cadence. The manual export, camera/audio streams, seek-entry proof and output validation stay on their existing paths. A failed fast attempt rebuilds with the normal decoder. Set `STILLFRAME_LIMIT_DRAFT_DECODER=0` to force the ordinary decoder size; this is separate from the seek toggle.
+Only the screen video input of an upright, unmasked, H.264 MP4/MOV draft may use four decoder threads, from 3,840 × 2,160 coded pixel area and either exact 30 fps average (0.5.133) or at least 50 fps average source cadence (0.5.13). The manual export, camera/audio streams, seek-entry proof and output validation stay on their existing paths. A failed fast attempt rebuilds with the normal decoder. Set `STILLFRAME_LIMIT_DRAFT_DECODER=0` to force the ordinary decoder size; this is separate from the seek toggle.
 
 ```sh
 python3 -B tests/check-draft-decoder-budget.py --rounds 4 /path/to/synthetic-1080p60-60s.mp4
@@ -1566,3 +1566,46 @@ uses declarative pause state and progress reports while playing. Apache-2.0
 (LICENSE-APACHE). The actual autoplay/reset and correction were observed
 in packed Web/Chromium; no upstream code, text, assets or dependencies
 copied or changed.
+
+
+### Exact-average 30 fps 4K Draft decoder budget (0.5.133)
+
+Retain the original 50+ average-rate gate and opt-out
+STILLFRAME_LIMIT_DRAFT_DECODER=0. The additional class requires
+exactly 30 as a rational average rate (not CFR), coded area >=
+3840 × 2160, upright unmasked H.264 MP4/MOV and the existing
+eligible preview attempt. Do not broaden to 29.97, rates between
+30 and 50, lower-resolution sources, HEVC, masks, manual export,
+or the verified fallback renderer. Only the screen input receives
+-threads:v 4; the encoder and other demuxers/decoders are unchanged.
+
+Run Render/test_draft_decoder_threads.py. Compare actual alternating
+renders on the same synthetic motion input, geometry, frame rate,
+quality and cut list; record separate renderer wall time, actual
+FFmpeg child CPU and peak RSS (one process, not combined app memory).
+Both short 2.5 s and more detailed 7 s synthetic 4K30 fixtures
+with three disjoint cuts retained exact output bytes, independently
+decoded markers, frame PTS and PCM in four paired runs of each
+profile. The detailed fixture's median FFmpeg peak RSS in KiB was
+499482 vs 319980 (Draft30) and 506526 vs 359812 (Motion60);
+individual timing results varied, so do not claim a speedup.
+The packed NSH .9 Web test compared 13 complete MP4 pairs, including
+an irregular-PTS source with exact average 30, HD, opaque-mask and
+manual export controls, and Split/Undo. Only five eligible preview
+calls capped the screen input. All files, PTS and PCM matched; the
+existing masked Motion60 sampled-frame difference was unchanged.
+
+For an additional opt-in mixed-rate camera/microphone/system-audio
+control, use the existing synthetic fixture benchmark with:
+
+```sh
+python3 -B tests/check-draft-decoder-budget.py --only 4K30-early --rounds 4 /path/to/synthetic-1080p60-60s.mp4
+```
+
+The existing default benchmark cases are unchanged. Repeat on
+comparable hardware; native capture and playback remain separate QA.
+
+Conceptual reference: [FFmpeg n7.1.6 codec thread option](https://github.com/FFmpeg/FFmpeg/blob/bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee/doc/codecs.texi#L669-L676)
+documents automatic versus explicit codec threading. LGPL-2.1-or-later
+core. No upstream code, text, assets or new dependencies; apply the
+existing app policy to this measured class only.

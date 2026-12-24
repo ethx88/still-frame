@@ -21,7 +21,7 @@ ingredients=import_local("ingredients","benchmark-draft-ingredients.py")
 cli=argparse.ArgumentParser(description=__doc__)
 cli.add_argument("1080p60_fixture",type=Path,help="Path to a synthetic H.264 1080p60 clip, exactly 60 seconds.")
 cli.add_argument("--rounds",type=int,default=4)
-cli.add_argument("--only",choices=["1080p60-late","4K60-early"])
+cli.add_argument("--only",choices=["1080p60-late","4K60-early","4K30-early"])
 opts=cli.parse_args()
 source=getattr(opts,"1080p60_fixture").resolve()
 if not 1<=opts.rounds<=10:
@@ -29,13 +29,20 @@ if not 1<=opts.rounds<=10:
 
 with tempfile.TemporaryDirectory(prefix="stillframe-decoder-study-") as d:
     root=Path(d)
-    for name,length,profile in (("1080p60-late",60,source),("4K60-early",7,root/"4k.mp4")):
+    profiles = [("1080p60-late",60,source),("4K60-early",7,root/"4k.mp4")]
+    # Explicit opt-in keeps the existing default benchmark workload unchanged.
+    if opts.only == "4K30-early":
+        profiles = [("4K30-early",7,root/"4k30.mp4")]
+    for name,length,profile in profiles:
         if opts.only and name!=opts.only:
             continue
         work=root/name
         work.mkdir()
         if profile!=source:
-            ingredients.ffmpeg("-i",source,"-t","7","-vf","scale=3840:2160:flags=neighbor",
+            transform = "scale=3840:2160:flags=neighbor"
+            if name == "4K30-early":
+                transform = "fps=30," + transform
+            ingredients.ffmpeg("-i",source,"-t","7","-vf",transform,
                                "-an","-c:v","libx264","-preset","ultrafast","-threads","4",
                                "-x264-params","bframes=3:open-gop=0:keyint=60","-pix_fmt","yuv420p",profile)
         ingredients.prepare(work,profile,length)
@@ -76,7 +83,7 @@ with tempfile.TemporaryDirectory(prefix="stillframe-decoder-study-") as d:
                 assert json.loads(report.read_text())["audio"]
                 argv,=[json.loads(x) for x in calls.read_text().splitlines()]
                 assert ("-noaccurate_seek" in argv)==(length==60),(name,mode,argv)
-                if mode and name=="4K60-early":
+                if mode and name in ("4K60-early","4K30-early"):
                     assert argv.count("-threads:v")==1
                     at=argv.index("-threads:v")
                     assert argv[at+1]==str(mode) and at<argv.index("-i")
