@@ -1434,3 +1434,32 @@ selects an analysis window based on sample rate for WSOLA time scaling;
 very brief input may be inadequate for successive stages. The file
 is LGPL-2.1-or-later. Stillframe adds only bounded zero context to its
 existing path. No upstream code, text, assets or dependency copied.
+
+
+### Inactive pointer metadata and 30 fps edited grid (0.5.129)
+
+Capture writes events.json and the bridge preserves that recorded asset
+reference. If the only assets are screen and events, and both
+showCursor and showClicks are **explicitly false**, no overlay reads
+the event records; this may now satisfy the existing plain-grid asset
+gate. Source-only behavior and all other existing gates remain intact
+(including separate microphone/camera, static/tracked masks, zooms,
+captions, source orientation, codec, source start and exact cut clocks).
+Manual export retains the Natural-only restriction. Active pointer
+effects and the existing decoder-seek paths are not changed. Asset
+resolution still validates every referenced file; the inactive path
+already did not parse event contents.
+
+Run the two inactive-pointer tests in Render/test_draft_grid.py. Use
+independently decoded frame IDs/timestamps rather than frame counts,
+with both CFR and irregular 60 Hz projection. Use actual Web toggles,
+compare 30 fps Draft and MP4 to the independent 60 Hz source markers,
+preserve exact PCM/edited duration and compare active/solid-mask
+controls against the prior release; Undo restores the prior effects.
+No performance or native capture inference.
+
+Conceptual reference: [FFmpeg n7.1.6 avfilter.h](https://github.com/FFmpeg/FFmpeg/blob/bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee/libavfilter/avfilter.h#L175-L182)
+distinguishes an enabled filter from a passthrough when its timeline
+enable condition is false. LGPL-2.1-or-later. Stillframe uses this
+concept only to separate inert metadata from rendering work in its own
+existing graph; no upstream code, assets, text or dependencies reused.

@@ -221,6 +221,67 @@ class DraftGrid(unittest.TestCase):
                             self.assertEqual(clocks, [Fraction(k, fps) for k in range(len(want)*fps//60)])
                             self.assertEqual(got, want[::60//fps])
 
+    def test_inactive_capture_events_do_not_change_edited_grid(self):
+        """A native recording stores events even when both overlays are off."""
+        for irregular in (False, True):
+            with self.subTest(irregular=irregular), tempfile.TemporaryDirectory() as td:
+                base = Path(td)
+                source = base/"screen.mov"
+                fixture(source, irregular=irregular)
+                pts, ids, _ = decode(source)
+                ticks = [int(t*60 + Fraction(1, 2)) for t in pts]
+                spans = [(6, 18), (30, 60), (66, 96)]
+                want = [ids[bisect_right(ticks,t)-1] for a,b in spans for t in range(a,b,2)]
+                project, output = base/"project.json", base/"actual.mp4"
+                # A nonempty valid capture-style event file must not inhibit
+                # the restored grid when neither overlay reads its records.
+                events = base/"events.json"
+                events.write_text(json.dumps(dict(events=[
+                    dict(t=.25, x=.2, y=.8, kind="move"),
+                    dict(t=.85, x=.8, y=.8, kind="click")])))
+                for preview, effect in ((False, "none"), (True, "none"),
+                                        (True, "mono"), (True, "warm")):
+                    spec = dict(screen=source.name, events=events.name, duration=1.6,
+                                style=dict(STYLE, effect=effect),
+                                segments=[dict(start=a/60,end=b/60,rate=1) for a,b in spans])
+                    project.write_text(json.dumps(spec))
+                    run(sys.executable,"-B",CLI,"--project",project,"--output",output,
+                        "--width",W,"--height",H,"--fps",30,
+                        *(["--preview-job","--quality","draft"] if preview else []))
+                    frames, got, _ = decode(output)
+                    self.assertEqual(frames,[Fraction(n,30) for n in range(len(want))])
+                    self.assertEqual(got,want)
+
+    def test_inactive_pointer_keeps_asset_validation_and_active_parsing(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            source = base/"screen.mov"
+            fixture(source)
+            project, output = base/"project.json", base/"output.mp4"
+            spec = dict(screen=source.name,events="events.json",duration=1.6,style=dict(STYLE),
+                        segments=[dict(start=a/60,end=b/60,rate=1) for a,b in [(6,18),(30,60),(66,96)]])
+            def attempt(success):
+                project.write_text(json.dumps(spec))
+                result = subprocess.run([sys.executable,"-B",CLI,"--project",project,"--output",output,
+                                         "--width",str(W),"--height",str(H),"--fps","30"],
+                                        capture_output=True, timeout=20)
+                self.assertEqual(result.returncode == 0, success, result.stderr.decode(errors="replace"))
+                return result
+            # Missing metadata remains an asset error even with neither
+            # effect active. An unreadable JSON payload remains ignored only
+            # in the pre-existing inactive path; active overlays must read it.
+            output.write_bytes(b"previous output")
+            self.assertNotEqual(attempt(False).returncode,0)
+            self.assertEqual(output.read_bytes(),b"previous output")
+            (base/"events.json").write_text("not JSON")
+            attempt(True)
+            original=output.read_bytes()
+            for key in ("showCursor","showClicks"):
+                spec["style"][key]=True
+                self.assertNotEqual(attempt(False).returncode,0)
+                self.assertEqual(output.read_bytes(),original)
+                spec["style"][key]=False
+
     def test_color_grades_preserve_frame_pts_and_apply_existing_lut(self):
         # Feed the actual graph line a two-frame input with the original VFR
         # timestamps. Do not rely on the rounded PTS or pixels of a lossy export.
