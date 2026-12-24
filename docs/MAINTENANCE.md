@@ -1494,3 +1494,43 @@ LGPL-2.1-or-later. Stillframe keeps its overlay on the same output
 clock and restores only the existing earlier screen-sampling lattice;
 no FFmpeg framesync setting or upstream code/text/assets/dependency
 copied or changed.
+
+
+### Motion Draft 60 one-frame keyboard transport (0.5.131)
+
+The shared editor uses 60 Hz arrow steps only while the confirmed
+Motion Draft profile is actually displayed. Standard Draft, Source
+and MP4 fps preference are independent; Shift still advances or
+rewinds one second. Store the Hz with the keyboard sequence. For
+Motion ticks use exact inverse-source equality as well as exact
+output-grid equality to identify an anchor, so round-trip ULPs at a
+retained seam do not become a different edit; do not introduce a new
+time tolerance.
+
+Web-only presentation detail: if a keyboard target before the
+endpoint maps to exactly the same source point as a 60 Hz tick, seek
+the first whole millisecond at or after that tick (ceil(tick*1000/60)
+ / 1000). This avoids the observed fractional-ms boundary selecting
+the preceding picture. The logical playhead and source passed to
+Split/Mark In/Out are unchanged. A distinct off-grid source point,
+typed seek, scrub, Source/Draft30, native dispatch or clamped end
+retains its original path. Exact inverse equality at a reversed
+summed end addresses ULPs without modifying project duration. No
+extra media seeks, project requests, renders or sample-grid changes
+are introduced by the correction.
+
+Run UI/keyboard-steps.test.tsx, including Motion60 profile changes,
+Shift, exact seams, reversals, distinct near-grid Split and Undo.
+Actual Web tests should independently inspect decoded frame IDs,
+not only the timecode; record which frame was shown, which logical
+source coordinate is saved, and the browser seek clock separately.
+The synthetic fixture checked rapid repeated keys, the start/end,
+source/ordinary draft and unchanged exports, including stationary
+opaque mask controls. Frame identity and timing do not establish
+native decoder behavior or seek latency.
+
+Conceptual API reference: [NSH v0.9.0 ElementRef::seek](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/crates/nsh-core/src/element/element_ref.rs#L702-L706)
+takes seconds as f64 rather than a picture index, repository Apache-2.0
+(official LICENSE-APACHE). The observed millisecond behavior is from
+actual packaged Web/Chromium, not an assumption about native NSH.
+No upstream code, assets, text or dependency copied or changed.

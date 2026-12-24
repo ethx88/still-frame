@@ -158,3 +158,74 @@ test("Source: keyboard clamps at both ends and reverses from the clamped positio
     {start:0,end:239/30,rate:1},{start:239/30,end:8,rate:1},
   ]]);
 });
+
+async function motionEditor() {
+  const state={phase:"editing",projectId:"sample",sourceUrl:origin+"/media/source/sample.mov",
+    export:{state:"idle"},previewProfiles:true,motionEpoch:"a".repeat(32)};
+  const clips=[{start:.2,end:.7,rate:1},{start:1,end:1.5,rate:1},{start:1.8,end:2.3,rate:1}];
+  let project={screen:"screen.mov",duration:2.5,segments:clips,style:{aspect:"source"},captions:[],zooms:[]};
+  let run:{state:string;profile?:string;attempt?:string;rev?:string;url?:string;progress?:number}={state:"idle"};
+  let count=0;
+  const status=()=>({...state,project,preview:run});
+  const app=await open("./main.tsx",{platform:"linux",width:1160,height:720,clock:{},network:{
+    [api+"status"]:()=>({body:status()}),
+    ["POST "+api+"preview"]:req=>{
+      const body=JSON.parse(req.body || "{}");
+      const profile={profile:body.profile,attempt:body.requestId};
+      count++;
+      run={...profile,state:"done",rev:String(count),url:origin+"/media/preview/sample.mp4?rev="+count};
+      return {body:{...state,project,preview:{...profile,state:"running",progress:0}}};
+    },
+    ["POST "+api+"project"]:req=>{project=JSON.parse(req.body!).project;run={state:"idle"};return {body:status()};}
+  }});
+  await app.waitFor("editor");await app.press("tab-Motion");await app.press("render-motion-draft");
+  await app.waitFor("Motion Draft ready · 60 fps.");
+  return {app,clips};
+}
+
+test("Motion Draft 60: one frame per arrow, one second per Shift, Source and Draft30 unchanged",async()=>{
+  const {app}=await motionEditor();await jump(app,"0");
+  await steps(app,1);
+  expect(app.shows("00:00.01 / 00:01.50")).toBe(true);
+  await steps(app,1);expect(app.shows("00:00.03 / 00:01.50")).toBe(true);
+  await steps(app,1);expect(app.shows("00:00.05 / 00:01.50")).toBe(true);
+  await steps(app,-3);expect(app.shows("00:00.00 / 00:01.50")).toBe(true);
+  await app.keyboard.press("shift+right");expect(app.shows("00:01.00 / 00:01.50")).toBe(true);
+  await app.keyboard.press("shift+left");expect(app.shows("00:00.00 / 00:01.50")).toBe(true);
+  await steps(app,-1,1);expect(app.shows("00:00.01 / 00:01.50")).toBe(true);
+  await jump(app,"0");await steps(app,12);
+  expect(app.shows("00:00.20 / 00:01.50")).toBe(true);
+  await jump(app,"1.5");await steps(app,1,-1);
+  expect(app.shows("00:01.48 / 00:01.50")).toBe(true);
+  await app.press("source");await jump(app,"1");await steps(app,1);
+  expect(app.shows("00:01.03 / 00:02.50")).toBe(true);
+  await app.press("draft");await jump(app,"0");await steps(app,1);
+  expect(app.shows("00:00.01 / 00:01.50")).toBe(true);
+  await app.press("export-fps");await app.press("60 fps");
+  await app.press("render-preview");await app.waitFor("Edited preview ready.");
+  await jump(app,"0");await steps(app,1);
+  expect(app.shows("00:00.03 / 00:01.50")).toBe(true);
+  expect(writes(app)).toEqual([]);
+});
+
+test("Motion Draft 60: inverse-mapped exact seam stays closed and off-grid split retains its time",async()=>{
+  const {app,clips}=await motionEditor();
+  // The exact output .4 maps to source .6000000000000001; the
+  // inverse-mapped equality, not an epsilon, identifies the frame anchor.
+  await jump(app,"0.4");await steps(app,6);
+  expect(app.shows("00:00.50 / 00:01.50")).toBe(true);
+  expect(app.enabled("split")).toBe(false);
+  await steps(app,-1);expect(app.enabled("split")).toBe(true);
+  await steps(app,1);expect(app.enabled("split")).toBe(false);
+  await jump(app,"0.400000001");await steps(app,1);
+  expect(app.enabled("split")).toBe(true);
+  await app.keyboard.press("s");await app.waitFor("Project saved.");
+  const saved=writes(app);
+  expect(saved.length).toBe(1);expect(saved[0].length).toBe(4);
+  const t=saved[0][0].end;
+  expect(Math.abs(t-(.2+.400000001+1/60))<2e-15).toBe(true);
+  expect(t===.2+25/60).toBe(false);
+  expect(saved[0][1].start).toBe(t);
+  await app.press("undo");await app.waitFor("Project saved.");
+  expect(writes(app)[1]).toEqual(clips);
+});
