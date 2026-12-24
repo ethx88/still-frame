@@ -331,3 +331,45 @@ for(const terminal of ["error","idle"] as const) {
       expect(app.requests().filter(r=>r.method==="POST").map(r=>r.url)).toEqual([api+"preview",api+"preview",api+"preview"]);
     });
 }
+
+for(const intent of ["go","passive","invalid","source"] as const)
+  test("Return from a confirmed Motion Draft respects explicit Source Go: "+intent,async()=>{
+    const project={...source.project,duration:4,segments:[{start:0,end:1,rate:1},{start:2,end:4,rate:.5}]};
+    const state={...source,project,previewProfiles:true,motionEpoch:"a".repeat(32)};
+    let run:{state:string;profile?:string;attempt?:string;rev?:string;url?:string;progress?:number}={state:"idle"};
+    const profiles:string[]=[];
+    const app=await open("./main.tsx",{platform:"linux",width:1160,height:720,clock:{},network:{
+      [api+"status"]:()=>({body:{...state,preview:run}}),
+      ["POST "+api+"preview"]:req=>{
+        const body=JSON.parse(req.body || "{}");
+        profiles.push(body.profile);
+        expect(body.profile).toBe(profiles.length===1?"motion60":"draft30");
+        run={state:"running",profile:body.profile,attempt:body.requestId,progress:0};
+        return {body:{...state,preview:run}};
+      },
+    }});
+    const go=async(t:string)=>{await app.type("timecode",t);await app.submit("timecode");};
+    const complete=(rev:number)=>{run={...run,...done(rev),rev:String(rev)};};
+    await app.waitFor("editor");await app.press("tab-Motion");
+    await app.press("render-motion-draft");await app.waitFor("Rendering preview…");
+    complete(1);await app.waitFor("Motion Draft ready · 60 fps.");
+    await app.press("source");await go("0.5");
+    await app.press("render-preview");await app.waitFor("Rendering preview…");
+    expect(app.enabled("draft")).toBe(false);
+    if(intent==="go"){await go("1.25");await go("2.5");}
+    else if(intent==="invalid"){await go("4.5");expect(app.value("timecode")).toBe("4.5");}
+    else if(intent==="source"){await app.press("source");await go("2.5");}
+    complete(2);await app.waitFor("Edited preview ready.");
+    expect(app.enabled("draft")).toBe(true);
+    if(intent==="go" || intent==="source"){
+      expect(app.shows("Source · frame guide")).toBe(true);
+      expect(app.shows("00:02.50 / 00:04.00")).toBe(true);
+      await app.press("draft");expect(app.shows("00:02.00 / 00:05.00")).toBe(true);
+    }else{
+      expect(app.shows("Rendered draft")).toBe(true);
+      expect(app.shows("00:00.00 / 00:05.00")).toBe(true);
+    }
+    expect(app.shows("Play")).toBe(true);
+    expect(profiles).toEqual(["motion60","draft30"]);
+    expect(app.requests().filter(r=>r.method==="POST").map(r=>r.url)).toEqual([api+"preview",api+"preview"]);
+  });

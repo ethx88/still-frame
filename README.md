@@ -1,4 +1,6 @@
-# Stillframe 0.5.133 source preview for macOS
+# Stillframe 0.5.134 source preview for macOS
+
+When returning from a confirmed Motion Draft 60 to Draft 30, an explicit valid Source Go after the request keeps the latest source position. On Web, a confirmed advancing Source Play keeps playing instead of being interrupted when the new Draft is ready. The new Draft remains available to open manually. Without these actions, the existing automatic-open behavior remains; ordinary Draft30 and the existing reverse lane/nudge/scrub behavior are unchanged.
 
 Upright, unmasked 4K-or-larger H.264 MP4/MOV drafts now also use the existing four-thread screen decoder budget for recordings with an exact average of 30 fps. The prior high-rate gate remains. Repeated Linux synthetic tests reduced peak memory of the rendering FFmpeg process at identical output bytes; this is not a native whole-app RAM or capture-speed claim. Manual export, masks, other source rates, webcam and audio decoder policy stay unchanged.
 
