@@ -1,4 +1,6 @@
 """Authenticated draft-only decoder budget with synthetic 4K video."""
+import argparse
+from fractions import Fraction
 import json
 import os
 from pathlib import Path
@@ -29,6 +31,10 @@ def until(action, seconds=50):
 
 
 def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fractional", action="store_true", help="Use exact 30000/1001 fps instead of the existing 60 fps fixture.")
+    opts=parser.parse_args()
+    rate="30000/1001" if opts.fractional else "60"
     with tempfile.TemporaryDirectory(prefix="sf-4k-budget-") as folder:
         tmp=Path(folder)
         project_id=str(uuid4())
@@ -36,9 +42,12 @@ def main():
         project.mkdir(parents=True)
         ffmpeg=shutil.which("ffmpeg")
         sp.run([ffmpeg,"-v","error","-f","lavfi","-i",
-                "color=blue:s=3840x2160:r=60:d=1.6,drawbox=x=1500:y=750:w=840:h=660:c=red:t=fill",
+                f"color=blue:s=3840x2160:r={rate}:d=1.6,drawbox=x=1500:y=750:w=840:h=660:c=red:t=fill",
                 "-an","-c:v","libx264","-pix_fmt","yuv420p","-threads","3","-preset","ultrafast",
                 project/"screen.mov"],check=True)
+        measured=sp.check_output(["ffprobe","-v","error","-select_streams","v:0","-show_entries",
+                                  "stream=avg_frame_rate","-of","default=nw=1:nk=1",project/"screen.mov"],text=True)
+        assert Fraction(measured.strip())==Fraction(rate), measured
         spec={"screen":"screen.mov","duration":1.6,"segments":[{"start":.2,"end":1.4,"rate":1}],
               "style":{"aspect":"source","padding":0,"cornerRadius":0,"showCursor":False,"showClicks":False}}
         (project/"project.json").write_text(json.dumps(spec))

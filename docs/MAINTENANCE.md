@@ -1574,8 +1574,9 @@ Retain the original 50+ average-rate gate and opt-out
 STILLFRAME_LIMIT_DRAFT_DECODER=0. The additional class requires
 exactly 30 as a rational average rate (not CFR), coded area >=
 3840 × 2160, upright unmasked H.264 MP4/MOV and the existing
-eligible preview attempt. Do not broaden to 29.97, rates between
-30 and 50, lower-resolution sources, HEVC, masks, manual export,
+eligible preview attempt. At .133, 30000/1001 was excluded; .135 adds
+only that exact average (see below). Do not broaden to nearby rates,
+rates between 30 and 50, lower-resolution sources, HEVC, masks, manual export,
 or the verified fallback renderer. Only the screen input receives
 -threads:v 4; the encoder and other demuxers/decoders are unchanged.
 
@@ -1652,3 +1653,41 @@ documents declarative paused state and periodic progress while playing;
 Apache-2.0 (LICENSE-APACHE). Keep the app's existing Web confirmation,
 no new upstream code, text, assets or dependency. Real native decoder
 timing, latency and screen-capture motion remain separate.
+
+
+### Exact-average 30000/1001 4K Draft decoder budget (0.5.135)
+
+Only the exact Fraction(30000, 1001) joins exact 30 and the
+existing >=50 average-rate gate; no rate tolerance, including
+no exact decimal 2997/100. Preserve the same opt-out, area,
+upright, mask, codec, format and eligible-preview guards.
+Only the screen input receives the cap, not the encoder,
+webcam, audio, manual export or verified fallback.
+
+Run the unit checks in Render/test_draft_decoder_threads.py
+and the opt-in authenticated bridge check:
+
+```sh
+python3 -B tests/check-bridge-4k-budget.py --fractional
+```
+
+Two independently decoded synthetic streams had the same
+exact average but different cadence (90-frame CFR moving
+target and 120-frame irregular-PTS moving texture).
+On identical 960 × 540 outputs, four alternating A/B pairs
+per stream/profile all lowered the actual FFmpeg process
+peak RSS. Median KiB auto → four threads: CFR Draft30
+460162 → 292894, Motion60 471820 → 303928; VFR Draft30
+438332 → 264760, Motion60 473736 → 270886. All 32 outputs
+within each fixture/profile group were byte-identical;
+independent projected frame IDs, exact output PTS and
+independent cut-concatenated 48 kHz/AAC PCM matched.
+The measured memory is the FFmpeg child PID, not the app
+or renderer process tree. Wall/CPU varied, no speed guarantee.
+Do not infer CFR or a new physical picture per 60 Hz output
+slot. Keep manual export, HD, opaque-mask and Undo controls.
+
+Conceptual reference: [FFmpeg n7.1.6 codec thread options](https://github.com/FFmpeg/FFmpeg/blob/bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee/libavcodec/options_table.h#L218-L219)
+LGPL-2.1-or-later; automatic versus explicit per-codec
+threading. No upstream code or dependency reused.
+Mac capture/playback/whole-app memory remain unverified.

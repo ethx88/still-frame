@@ -64,10 +64,10 @@ def draft_decoder_threads(source, *, preview_draft, has_masks):
         return 0
     try:
         rate = Fraction(source["avg_frame_rate"])
-        # Exact average 30 is a measured additional capture class, not a
-        # claim of CFR; preserve the older >=50 gate and other exclusions.
+        # The measured exact averages 30 and 30000/1001 are not claims
+        # of CFR; preserve the older >=50 gate and other exclusions.
         if (source["width"] * source["height"] >= 3840 * 2160 and
-                (rate == 30 or rate >= 50) and mask_source_upright(source)):
+                (rate in (Fraction(30000, 1001), 30) or rate >= 50) and mask_source_upright(source)):
             return 4
     except (KeyError, TypeError, ValueError, ZeroDivisionError):
         pass

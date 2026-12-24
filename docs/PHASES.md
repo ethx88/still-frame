@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 24/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.131 preview.**
+**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.135 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1183,3 +1183,45 @@ không thay đổi. Thêm kiểm tra Web opt-in đổi ngược profile.
 đổi profile khi tua/phát nhanh, và xem xét các cử chỉ Source
 khác ở chiều ngược dựa trên yêu cầu/kiểm chứng riêng. Không
 suy luận độ mượt native hay frame tại đúng lúc Pause từ Web.
+
+
+### 25/12 · 0.5.135 preview: giảm bộ nhớ giải mã Draft 4K ở FPS trung bình chính xác 30000/1001
+
+**Đã làm:** Bổ sung đúng một giá trị phân số 30000/1001
+(khoảng 29,97 fps) vào điều kiện giới hạn bốn luồng giải mã
+video màn hình của .133. Không dùng khoảng xấp xỉ hay suy
+ra CFR. H.264 MP4/MOV thẳng, diện tích ít nhất 3840 × 2160,
+không mask, đường Draft đã đủ điều kiện vẫn là các yêu cầu.
+Giữ 30 chính xác, từ 50 trở lên và tùy chọn tắt cũ; nguồn HD,
+HEVC, mask, xoay/mirror, lượt dựng lại không tối ưu, các FPS
+khác và xuất tay không đổi. Không đổi luồng mã hóa, tiếng,
+webcam, lấy mẫu hình hay đồng hồ.
+
+**Đã kiểm:** Hai nguồn 4K tổng hợp có mã hình độc lập: CFR
+90 hình / 3,003 giây (mục tiêu di chuyển), VFR 120
+hình / 4,004 giây (nền chi tiết di chuyển)
+với các khoảng PTS khác nhau dù trung bình chính xác 30000/1001.
+Ba đoạn rời giữ 1,8 và 2,7 giây. Với mỗi nguồn và mỗi
+Draft30/Motion60, bốn cặp auto/bốn luồng xen kẽ trên cùng
+Linux, giữ kích cỡ 960 × 540 và cấu hình đầu ra. Tất cả 16
+cặp giảm RAM đỉnh riêng tiến trình FFmpeg; trung vị KiB
+CFR 460162 → 292894 (−36,35%) và 471820 → 303928 (−35,58%);
+VFR 438332 → 264760 (−39,60%) và 473736 → 270886 (−42,82%).
+32 MP4 cùng nhóm trùng từng byte; mã hình theo lưới nguồn
+chiếu từ PTS, PTS đầu ra và PCM đều trùng. PCM cũng trùng
+từng mẫu với bản cắt/nối nguồn 48k độc lập mã hóa AAC.
+Nhịp 60 fps không thêm hình mới; không coi FPS trung bình
+là số hình riêng biệt. Thời gian/CPU có biến thiên, không
+khẳng định nhanh hơn; số RAM không phải toàn ứng dụng.
+
+**Kiểm Web thực:** Tạo Draft30/Motion60 và MP4 từ hai nguồn
+trên qua NSH .9/Chromium/bridge. Kiểm thêm nguồn HD, vùng
+che đặc, Split/Undo và file xuất đã lưu; chỉ đường Draft
+đủ điều kiện nhận tùy chọn bốn luồng ở input màn hình.
+Bài kiểm thử bridge opt-in cho 30000/1001 giữ nguyên trường
+hợp mặc định 60 fps.
+
+**Tiếp theo:** Đo độ mượt và RAM tổng thể trên Mac được phép,
+nhất là ScreenCaptureKit và AVPlayer khi cuộn/kéo nhanh.
+Không suy diễn phép đo bộ dựng Linux thành hiệu năng native
+hay thay đổi thuật toán mask.
