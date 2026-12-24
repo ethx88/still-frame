@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 24/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.129 preview.**
+**Cập nhật: 24/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.130 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1010,3 +1010,30 @@ tệp thiếu và việc vẫn đọc sự kiện khi bật hiệu ứng.
 so nguồn có hiệu ứng con trỏ đang bật trước khi xét điều kiện mới.
 Không thay đổi thu hình, tracker, đồng hồ âm thanh, hoặc kết luận
 tăng tốc xuất/độ mượt native từ phép thử Linux.
+
+
+### 24/12 · 0.5.130 preview: khớp hình với con trỏ/cú nhấp đang bật
+
+**Đã làm:** Từ nhánh 0.5.129, cho phép dùng lưới hình dựng 60 Hz đã
+có trước khi lấy mẫu 30 fps khi chỉ có màn hình và tệp sự kiện,
+Natural, hai công tắc con trỏ là boolean rõ ràng và ít nhất một đang bật.
+Không đổi các biểu thức vị trí, làm mượt, ẩn con trỏ, vòng cú nhấp,
+các mốc âm thanh, đọc tệp sự kiện hay encoder; nhánh lấy mẫu cũ vẫn
+dùng với các màu đang có con trỏ, mask, webcam, mic riêng, zoom,
+phụ đề, tua nhanh, HEVC, các fps khác và biên/tốc độ cắt ngoài phạm vi.
+
+**Đã kiểm:** Dữ liệu tổng hợp 96 hình 60 Hz, mục tiêu di chuyển 18 pixel
+mỗi tick và ba đoạn giữ lại. Bật thật con trỏ/cú nhấp trong NSH Web/Linux.
+Draft30 con trỏ riêng, cả hai hiệu ứng, chỉ cú nhấp, và MP430 từ 25/36
+mã hình lấy lệch về 0/36; 35/35 con trỏ hiển thị khớp mục tiêu với
+mức làm mượt 0 (trước đó 10/35), hình ẩn con trỏ vẫn ẩn. Ba vòng cú
+nhấp bắt đầu tại mục tiêu đã ghi đúng hình; hai cú nhấp trong phần bỏ
+không theo sang đoạn tiếp. Draft60 72/72 giữ nguyên; PCM và PTS đầu
+ra không đổi, Undo tắt hiệu ứng trở về bản trước. Vùng che đặc đối
+chứng và các nhánh ngoài phạm vi không thay đổi. Kiểm thêm nguồn CFR
+và PTS không đều; không suy ra nguồn CFR từ FPS trung bình.
+
+**Tiếp theo:** Thử cảnh cuộn/kéo và con trỏ thực trên Mac được phép,
+đặc biệt bật làm mượt và zoom, rồi đo nhịp/độ trễ thực tế trước khi
+mở rộng phạm vi. Kết quả hiện tại chỉ xác minh dữ liệu tổng hợp và
+tệp xuất, không phải độ mượt khi thu/phát native hay tăng tốc.
