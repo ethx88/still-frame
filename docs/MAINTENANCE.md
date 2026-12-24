@@ -1691,3 +1691,37 @@ Conceptual reference: [FFmpeg n7.1.6 codec thread options](https://github.com/FF
 LGPL-2.1-or-later; automatic versus explicit per-codec
 threading. No upstream code or dependency reused.
 Mac capture/playback/whole-app memory remain unverified.
+
+
+### Webcam single-trim ingress (0.5.136)
+
+The existing integer-microsecond entrance check now applies to the
+camera label for one effective unmasked video run after the existing
+merge of touching equal-rate segments. Preserve the prior
+screen check, all exclusive Out and output clock expressions, independent
+camera delay/onset/border and tail hold behavior, and all masked or
+genuinely multiple-run camera paths. No source decoder seek, DSP, encoder
+or capture change. Test the actual camera ID at .45 both at zero and
+positive consistent .20 source origin, rather than inferring identity
+from a solid-colour frame or output frame count. The new moving-picture
+test in Render/test_draft_grid.py covers actual 60-fps Draft and MP4,
+slow and off-grid covering points, and graph guards for masked camera.
+Actual NSH 0.9 Web/bridge diagnostics on seven synthetic projects
+executed 40 successful POSTs and decoded 32 MP4s / 1,776 video slots
+per version: 16 corrected unmasked camera slots across 12 pairs; 20
+pairs byte-identical. All screen IDs, rational output PTS and decoded
+signed stereo PCM matched A/B; the independent trim/rate/concat/mix/AAC
+control matched exactly. Include VFR camera, short camera EOF hold,
+late camera and positive/negative border visibility, keyboard toggle,
+Undo, 25 paused video ID reads per version, source and prior export
+receipt preservation. Disjoint and opaque-mask controls were byte
+identical. Both versions retain the pre-existing first-frame identity
+mismatch in the masked control; the tested black ROI remains covered.
+Do not widen this change to masked ingress or tracking. The fixtures
+validate projected 60 Hz edit-time selection, not native camera FPS,
+long-session drift, real-device A/V latency or macOS capture smoothness.
+
+Conceptual reference: [FFmpeg n7.1.6 select filter](https://github.com/FFmpeg/FFmpeg/blob/bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee/libavfilter/f_select.c#L359-L360)
+LGPL-2.1-or-later exposes PTS and floating seconds separately.
+Only use the project's already-established integer clock at the
+initial retained tick; no upstream code reuse or dependency.

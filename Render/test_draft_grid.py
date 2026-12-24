@@ -105,7 +105,7 @@ class DraftGrid(unittest.TestCase):
             self.assertEqual(pts, [Fraction(i, 60) for i in range(30)])
             self.assertEqual(ids, list(range(15, 45)))
 
-    def test_single_ingress_guard_does_not_advance_mask_or_camera_paths(self):
+    def test_single_ingress_guard_keeps_masked_screen_and_camera_paths(self):
         cuts = edits(dict(segments=[dict(start=.45, end=.95, rate=1)]), 1.6)[0]
         solid = Mask(.45, .8, "solid", "#000000", 1, .15, .2, .4, .4)
         plain = Graph(Path("."), 60, cuts)
@@ -115,12 +115,67 @@ class DraftGrid(unittest.TestCase):
         masked = Graph(Path("."), 60, cuts)
         masked.masks = [solid]
         masked.video("0", "screen", {"width": W, "height": H})
-        self.assertIn("if(lt(pts,450000),0,if(lt(t,0.95),1,0))", plain.lines[-1])
-        for graph in cam, masked:
+        masked_cam = Graph(Path("."), 60, cuts)
+        masked_cam.masks = [solid]
+        masked_cam.video("0", "cam", {"width": W, "height": H})
+        for graph in plain, cam:
+            self.assertIn("if(lt(pts,450000),0,if(lt(t,0.95),1,0))", graph.lines[-1])
+        for graph in masked, masked_cam:
             self.assertIn("if(lt(t,0.45),0,if(lt(t,0.95),1,0))", graph.lines[-1])
         self.assertIn("drawbox", masked.lines[-1])
-        for graph in plain, cam, masked:
+        for graph in plain, cam, masked, masked_cam:
             self.assertIn("setpts='((0+max(0,T-0.45)/1))/TB'", graph.lines[-1])
+
+    def test_single_trim_camera_ingress_retains_independent_picture_ids(self):
+        # Unlike a solid-colour onset control, every camera frame has a
+        # recoverable ID. The screen and camera use their own source clocks.
+        # No new seek, change to camera onset, or renderer option is needed.
+        with tempfile.TemporaryDirectory() as td:
+            folder = Path(td)
+            screen, camera = folder/"screen.mov", folder/"camera.mov"
+            fixture(screen)
+            raw = b"".join(b"".join(bytes([230 if n & (1 << b) else 24])*16
+                                    for b in range(8))*128
+                           for n in range(96))
+            subprocess.run([binary("ffmpeg"), "-v", "error", "-nostdin",
+                            "-f", "rawvideo", "-pix_fmt", "gray", "-s", "128x128",
+                            "-r", "60", "-i", "-", "-threads", "1", "-c:v", "libx264",
+                            "-bf", "0", "-pix_fmt", "yuv420p", camera],
+                           input=raw, check=True, timeout=20)
+            delayed = folder/"delayed.mov"
+            run(binary("ffmpeg"), "-v", "error", "-nostdin", "-itsoffset", "0.2",
+                "-i", camera, "-map", "0:v:0", "-c", "copy", "-copyts", delayed)
+            style = dict(STYLE, showCamera=True, mirrorCamera=False,
+                         cameraPosition="top-left", cameraShape="square",
+                         cameraScale=.5, cameraBorderWidth=0)
+            cases = [(camera, 0, .45, 1, True), (camera, 0, .45, 1, False),
+                     (delayed, 12, .45, 1, True), (delayed, 12, .45, 1, False),
+                     (delayed, 12, .45, .5, True), (camera, 0, .450001, 1, True)]
+            for cam, delay, start, rate, preview in cases:
+                with self.subTest(camera=cam.name, start=start, rate=rate, preview=preview):
+                    project, out = folder/"project.json", folder/"trim.mp4"
+                    project.write_text(json.dumps(dict(screen=screen.name, camera=cam.name,
+                        duration=1.6, style=style, segments=[dict(start=start, end=.95, rate=rate)])))
+                    run(sys.executable, "-B", CLI, "--project", project, "--output", out,
+                        "--width", 320, "--height", 180, "--fps", 60,
+                        *(["--preview-job", "--quality", "draft"] if preview else []))
+                    meta = json.loads(run(binary("ffprobe"), "-v", "error", "-select_streams",
+                        "v:0", "-show_entries", "stream=time_base:frame=best_effort_timestamp",
+                        "-show_streams", "-show_frames", "-of", "json", out))
+                    pts = [Fraction(meta["streams"][0]["time_base"])*f["best_effort_timestamp"]
+                           for f in meta["frames"]]
+                    want = [i for i in range(27, 57) for _ in range(round(1/rate))]
+                    self.assertEqual(pts, [Fraction(i, 60) for i in range(len(want))])
+                    pixels = ffmpeg("-i", out, "-an", "-pix_fmt", "gray", "-fps_mode", "passthrough",
+                                    "-threads", "1", "-f", "rawvideo", "-")
+                    screen_ids = [sum(1 << b for b in range(8)
+                                      if pixels[(i*180+157)*320+b*40+20] > 125)
+                                  for i in range(len(want))]
+                    camera_ids = [sum(1 << b for b in range(8)
+                                      if pixels[(i*180+51)*320+int(6+(b+.5)*90/8)] > 125)
+                                  for i in range(len(want))]
+                    self.assertEqual(screen_ids, want)
+                    self.assertEqual(camera_ids, [i-delay for i in want])
 
     def test_first_multi_cut_static_solid_uses_integer_ingress_only(self):
         cuts = edits(dict(segments=[dict(start=.2, end=.7, rate=1),

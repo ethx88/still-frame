@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.135 preview.**
+**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.136 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1225,3 +1225,44 @@ hợp mặc định 60 fps.
 nhất là ScreenCaptureKit và AVPlayer khi cuộn/kéo nhanh.
 Không suy diễn phép đo bộ dựng Linux thành hiệu năng native
 hay thay đổi thuật toán mask.
+
+
+### 25/12 · 0.5.136 preview: giữ khung webcam đầu cùng khung màn hình sau trim
+
+**Đã làm:** Với một đoạn video giữ lại hiệu dụng (sau bước
+hợp nhất các đoạn kề nhau cùng tốc độ vốn đã có) và không
+mask, dùng phép so mốc PTS nguyên trên lưới nguồn 60 Hz
+cho khung webcam đầu tiên, giống phần màn hình. Không
+đổi điểm Out loại trừ, đồng hồ dựng, xử lý webcam đến
+trễ/hết khung, đường mask, nhiều đoạn hiệu dụng, tiếng,
+encoder hay thu hình.
+
+**Đã kiểm:** Nguồn màn hình và camera tổng hợp có mã hình
+riêng. Sau trim [0,45;0,95), bản .135 giữ hình màn hình
+#27 nhưng webcam ở mốc 0 hiển thị #28 thay #27; camera
+có mốc PTS bắt đầu 0,20 giây hiển thị #16 thay #15.
+Bản sửa giữ đúng hình đầu, cả hai khung giữ ở 0,5×,
+và các mốc sau theo lưới chiếu 60 Hz, không đổi PTS đầu ra.
+Bài thử trực tiếp còn kiểm điểm In ngoài lưới. Web/Linux
+NSH 0.9 thực qua bridge: 7 ca, 40/40 POST thành công mỗi
+bản, 32 MP4 / 1.776 khung mỗi bản, 16 vị trí camera
+không mask được sửa trên 12 cặp, 20 cặp MP4 giống từng
+byte. Mọi mã hình màn hình, PTS hữu tỉ và PCM stereo có
+dấu đã giải mã trùng trước/sau và khớp phép dựng tiếng
+độc lập (1.468.800 mẫu trình bày trên mỗi kênh mỗi bản).
+Kiểm Draft30/60, xuất MP4, VFR camera, camera ngắn (giữ
+hình cuối), camera đến trễ và viền chưa hiện ở 9 khung
+đầu/hiện ở 15 khung sau, tắt camera bằng bàn phím và Undo;
+25 điểm đọc hình tạm dừng, nguồn và 16 bản xuất trước đó
+giữ nguyên trên mỗi bản. Đối chứng nhiều đoạn tách rời
+và mask giống từng byte: mask đen vẫn che vùng kiểm,
+không sửa sai lệch khung đầu của đường masked đã có từ
+.135. Tiếng thử là tín hiệu chẩn đoán, không phải nhạc
+hay bản ghi người thật. Không coi việc sửa khung đầu là
+chứng nhận đồng bộ native hoàn hảo.
+
+**Tiếp theo:** Đo nguồn camera thực và AVAssetWriter trên
+Mac được phép; kiểm dài phiên cùng audio đầu vào riêng.
+Giữ đường mask hiện có, đưa sai lệch khung đầu masked
+vào nợ kiểm Mac; không suy từ fixture Linux ra độ mượt
+khi quay macOS.
