@@ -36,7 +36,23 @@ class DecoderBudget(unittest.TestCase):
             self.assertEqual(self.budget(screen(avg_frame_rate=rate),draft=False), 0)
             self.assertEqual(self.budget(screen(avg_frame_rate=rate,codec_name="hevc")), 0)
             self.assertEqual(self.budget(screen(avg_frame_rate=rate,tags={"rotate":"90"})), 0)
-        for rate in ("30000/1001", "29999/1000", "30001/1000", "40/1", "49/1", "0/0", "invalid"):
+        for rate in ("2997/100", "29999/1000", "30001/1000", "40/1", "49/1", "0/0", "invalid"):
+            self.assertEqual(self.budget(screen(avg_frame_rate=rate)), 0)
+
+    @patch.dict("os.environ", {"STILLFRAME_LIMIT_DRAFT_DECODER": "1"})
+    def test_exact_average_30000_over_1001_only_additional_scope(self):
+        for rate in ("30000/1001", "60000/2002"):
+            src = screen(avg_frame_rate=rate)
+            self.assertEqual(self.budget(src), 4)
+            self.assertEqual(self.budget(screen(avg_frame_rate=rate,width=2160,height=3840)), 4)
+            self.assertEqual(self.budget(screen(avg_frame_rate=rate,width=1920,height=1080)), 0)
+            self.assertEqual(self.budget(src,masked=True), 0)
+            self.assertEqual(self.budget(src,draft=False), 0)
+            self.assertEqual(self.budget(screen(avg_frame_rate=rate,codec_name="hevc")), 0)
+            self.assertEqual(self.budget(screen(avg_frame_rate=rate,tags={"rotate":"90"})), 0)
+            with patch.dict("os.environ", {"STILLFRAME_LIMIT_DRAFT_DECODER": "0"}):
+                self.assertEqual(self.budget(src), 0)
+        for rate in ("2997/100", "2997003/100000", "30001/1001", "29999/1001"):
             self.assertEqual(self.budget(screen(avg_frame_rate=rate)), 0)
 
     @patch.dict("os.environ", {"STILLFRAME_LIMIT_DRAFT_DECODER": "1"})
