@@ -1,4 +1,6 @@
-# Stillframe 0.5.128 source preview for macOS
+# Stillframe 0.5.129 source preview for macOS
+
+Capture always records pointer metadata. When Show cursor and Click highlights are explicitly off and the recording has no other visual inputs or excluded effects, that unused events file no longer prevents the existing 30 fps edited-grid correction. Existing asset verification, active pointer effects, masks, non-aligned cuts and other export profiles are unchanged.
 
 A very short retained 4× audio run can otherwise produce no samples in two tempo stages. The renderer now gives eligible runs of up to one 30 Hz source step (at most 1600 rounded 48 kHz source samples and 400 output samples) bounded zero-only trailing context after trimming. This recovers the tested short tone without reading removed neighboring audio; existing output sample counts and the actual audio filters remain in place. For more than eight qualifying runs, use the existing path. This is not a guarantee that every transient survives time stretching.
 

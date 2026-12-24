@@ -868,10 +868,16 @@ def render(args):
             grade = style.get("effect", "none")
             plain_preview = graph.allow_seek and graph.draft and grade in ("none", "mono", "warm")
             plain_manual = not gif and not getattr(args, "preview_job", False) and grade == "none"
+            # Recording metadata has no visual effect when both pointer
+            # controls are explicitly off and no camera/zoom is present.
+            # Keep asset validation above; never inspect event content here.
+            plain_assets = set(assets) == {"screen"} or (
+                set(assets) == {"screen", "events"} and
+                style.get("showCursor") is False and style.get("showClicks") is False)
             graph.plain_grid = (
                 (plain_preview or plain_manual) and fps == 30 and args.codec == "h264" and
                 not graph.masks and not zooms and not subtitles and
-                omitted_camera is None and omitted_mic is None and set(assets) == {"screen"} and
+                omitted_camera is None and omitted_mic is None and plain_assets and
                 assets["screen"].suffix.lower() in {".mp4", ".mov"} and source.get("codec_name") == "h264" and
                 source.get("start_pts") == 0 and source.get("start_time") == "0.000000" and
                 mask_source_upright(source))

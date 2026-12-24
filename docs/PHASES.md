@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 24/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.128 preview.**
+**Cập nhật: 24/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.129 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -979,3 +979,34 @@ có đối chứng. Không phải phép nghe thật hay bảo đảm mọi tiế
 **Tiếp theo:** Thử thu và dựng lời nói/cú nhấp thật trên Mac được phép,
 đánh giá âm thanh khi bật lọc/chuẩn hóa và đo tài nguyên trước khi mở
 rộng ngưỡng. Chưa sửa bộ ghi, tracking mask hay nhịp hình của đoạn lẻ.
+
+
+### 24/12 · 0.5.129 preview: nhịp Draft và MP4 khi đã tắt cả hai hiệu ứng con trỏ
+
+**Đã làm:** Mã quay native vẫn lưu events.json ngay cả khi không dùng
+hiệu ứng con trỏ. Cho bản dựng đủ điều kiện của 0.5.87/.88/.127 sử dụng
+lưới thời gian 60 Hz đã có khi dự án chỉ có màn hình và tệp sự kiện,
+và cả Show cursor lẫn Click highlights là false rõ ràng. Vẫn kiểm tra
+đường dẫn tệp trước khi dựng; không đọc nội dung sự kiện khi hai nút
+tắt (như trước). Điều kiện 30 fps H.264, đoạn rời đúng 1×, biên cắt
+trùng 30 Hz, microgiây, mốc đầu và hướng hình như trước. Không mở rộng
+phạm vi cho hiệu ứng con trỏ đang bật, camera, mic, mask, zoom, phụ đề,
+HEVC, tua nhanh hay các màu xuất tay đã bị loại.
+
+**Kiểm:** Dữ liệu tổng hợp 60 fps với ba đoạn rời và tệp sự kiện
+không rỗng. Đối chứng .128 thiếu tham chiếu sự kiện có đủ 36/36 mã
+khung đúng, còn khi gắn metadata dù cả hai hiệu ứng đã tắt, 25/36 mã
+lấy lệch trong Draft30 và MP4 30. NSH Web/Linux qua thao tác tắt hai
+nút thật: bản mới đúng 36/36 mã ở cả hai đầu ra, Draft60 vẫn đúng
+72/72. Các mốc PTS và PCM giải mã ở cả chín cặp đầu ra đều trùng
+bản cũ, 57.600 mẫu tiếng khai báo, gồm dấu âm giữ lại và dấu đã bỏ.
+Các điều kiện hiệu ứng đang bật, chỉ bật click, Undo và vùng che đặc
+đối chứng trùng từng byte; vùng che lấy mẫu không lộ dấu thử. Nhánh
+có mask giữ nguyên cả hạn chế lấy mẫu vốn có. Hồi quy kiểm CFR và
+VFR (kể cả FPS trung bình đúng 60), các màu Draft trong phạm vi cũ,
+tệp thiếu và việc vẫn đọc sự kiện khi bật hiệu ứng.
+
+**Tiếp theo:** Kiểm chuyển động cuộn/kéo thực tế trên Mac được phép,
+so nguồn có hiệu ứng con trỏ đang bật trước khi xét điều kiện mới.
+Không thay đổi thu hình, tracker, đồng hồ âm thanh, hoặc kết luận
+tăng tốc xuất/độ mượt native từ phép thử Linux.
