@@ -1,4 +1,6 @@
-# Stillframe 0.5.132 source preview for macOS
+# Stillframe 0.5.133 source preview for macOS
+
+Upright, unmasked 4K-or-larger H.264 MP4/MOV drafts now also use the existing four-thread screen decoder budget for recordings with an exact average of 30 fps. The prior high-rate gate remains. Repeated Linux synthetic tests reduced peak memory of the rendering FFmpeg process at identical output bytes; this is not a native whole-app RAM or capture-speed claim. Manual export, masks, other source rates, webcam and audio decoder policy stay unchanged.
 
 If the displayed Draft becomes unavailable, Stillframe pauses when returning to Source at the last reported source position. A failed refresh is not permission to play the original. Source playback you explicitly started stays running, as does an available Draft retained after a failed profile switch. Source remains a guide; use a rendered Draft or export to verify the actual masks/effects.
 

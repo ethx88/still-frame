@@ -1101,3 +1101,44 @@ phát trên máy Mac được phép, đo mốc cuối nhận được và ảnh 
 Không khẳng định mốc dừng chính xác từng hình khi phát liên tục,
 hiệu năng, bảo mật tuyệt đối của Source hoặc chất lượng thu
 ScreenCaptureKit từ phép thử Web.
+
+
+### 24/12 · 0.5.133 preview: giảm bộ nhớ giải mã Draft nguồn 4K có nhịp trung bình đúng 30 fps
+
+**Đã làm:** Mở đúng một điều kiện cho giới hạn bốn luồng giải mã
+video màn hình đã dùng ở .13: nguồn H.264 MP4/MOV thẳng, diện
+tích ít nhất 3.840 × 2.160, không mask, Draft được phép dùng đường
+giải mã tối ưu, với FPS trung bình đúng 30. Điều kiện cũ từ 50 fps
+trở lên và tùy chọn tắt giới hạn giữ nguyên. Không suy ra CFR từ
+FPS trung bình. 29,97; các mức khác trước 50; nguồn HD, HEVC,
+xoay/mirror, mask, lượt dựng lại không tối ưu và xuất thủ công
+giữ nguyên. Không đổi luồng mã hóa, webcam, âm thanh, kích cỡ
+và đồng hồ hình/tiếng.
+
+**Đã kiểm:** Hai nguồn 4K tổng hợp 30 fps, một cảnh mục tiêu di
+chuyển 2,5 giây và một cảnh test pattern chi tiết 7 giây; ba
+đoạn rời giữ 1,5 và 4,5 giây tương ứng. Với mỗi nguồn và mỗi
+Draft30/Motion60, bốn cặp xen kẽ auto/bốn luồng trên cùng
+Linux, giữ nguyên kích cỡ 960 × 540 và mọi thông số đầu ra.
+Mọi MP4 cùng cấu hình trùng từng byte, mã khung giải mã, PTS
+và PCM. Trung vị RAM đỉnh của riêng tiến trình FFmpeg trong
+cảnh chi tiết lần lượt 499.482 → 319.980 KiB (Draft30) và
+506.526 → 359.812 KiB (Motion60). Cảnh ngắn cũng giảm trong
+mọi cặp; toàn bộ 16 cặp ở hai cảnh đều giảm mức RAM đỉnh.
+Thời gian/CPU có biến thiên từng cặp, không kết luận nhanh hơn
+trên mọi máy. Motion60 của nguồn 30 không sinh thêm hình mới.
+
+**Kiểm Web thực:** NSH .9/Chromium qua bridge và FFmpeg với
+nguồn trên và đối chứng có PTS không đều nhưng trung bình đúng
+30. Năm Draft đủ điều kiện chỉ thêm -threads:v 4 ngay trước
+input màn hình đầu tiên; tám đầu ra HD, mask, xuất MP4 thủ công
+giữ auto. Cả 13 cặp MP4 A/B trùng từng byte, hình/PTS/PCM;
+Split/Undo khôi phục dự án, nguồn, metadata sự kiện và mọi
+MP4 đã lưu còn nguyên; mỗi bên 15 POST chủ động. Vùng che đặc
+max RGB 0, hạn chế lấy mẫu cũ 1/90 hình Motion60 có mask
+không đổi. Thêm tùy chọn benchmark 4K30 có webcam/mic/system
+và tốc độ hỗn hợp, không tăng khối lượng benchmark mặc định.
+
+**Tiếp theo:** Đo trên Mac được phép với quay cửa sổ/cuộn nhanh,
+AVPlayer và ngân sách RAM tổng thể. Không coi phép đo một
+tiến trình Linux là độ trễ quay/phát native hoặc RAM toàn app.
