@@ -1,4 +1,6 @@
-# Stillframe 0.5.136 source preview for macOS
+# Stillframe 0.5.137 source preview for macOS
+
+For the narrow Natural H.264 30 fps camera edit with multiple effective 1× retained runs, all original edges must be exactly on the 30 Hz grid and effective run boundaries must pass the existing integer-microsecond AVTB cut gate. For those edits (not every 30 Hz-aligned fractional edge), nominally exact-60 screen and webcam source clocks now restore the projected 60 Hz lattice together before sampling the even 30 fps output ticks. This removes 1/3-tick alternation without changing entered cut boundaries, visibility gates or audio. A nominal average is not a physical CFR guarantee; the existing 60 Hz projection can hold or skip actual VFR pictures. Masks, mixed rates, active pointer/camera avoidance, separate mic, non-aligned or unsupported source clocks, input seeks and other excluded paths stay unchanged.
 
 On an unmasked single retained video run (after the existing merge of touching same-rate splits), the webcam ingress uses the same integer projected source-tick comparison as screen ingress, preventing an early one-frame camera advance at a boundary such as 0.45 s. The existing late-camera visibility gate, masked and genuinely multiple-run paths, audio, encoder and native capture remain unchanged.
 
