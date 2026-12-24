@@ -282,6 +282,108 @@ class DraftGrid(unittest.TestCase):
                 self.assertEqual(output.read_bytes(),original)
                 spec["style"][key]=False
 
+    def test_active_natural_pointer_uses_the_edited_screen_grid(self):
+        for irregular in (False, True):
+            with self.subTest(irregular=irregular), tempfile.TemporaryDirectory() as td:
+                base = Path(td)
+                source = base/"screen.mov"
+                fixture(source, irregular=irregular)
+                pts, ids, _ = decode(source)
+                ticks = [int(t*60 + Fraction(1, 2)) for t in pts]
+                spans = [(6, 18), (30, 60), (66, 96)]
+                want = [ids[bisect_right(ticks,t)-1] for a,b in spans for t in range(a,b,2)]
+                project, output = base/"project.json", base/"actual.mp4"
+                events = base/"events.json"
+                # Actual overlay events placed below the independent frame-ID row.
+                events.write_text(json.dumps(dict(events=[
+                    dict(t=n/60,x=.2+.6*(n%9)/8,y=.94,kind="click" if n in (8,24,34,70) else "move")
+                    for n in range(96)])))
+                for cursor, clicks in ((True, False), (False, True), (True, True)):
+                    for preview in (False, True):
+                        with self.subTest(cursor=cursor, clicks=clicks, preview=preview):
+                            spec = dict(screen=source.name, events=events.name, duration=1.6,
+                                        style=dict(STYLE, showCursor=cursor, showClicks=clicks),
+                                        segments=[dict(start=a/60,end=b/60,rate=1) for a,b in spans])
+                            project.write_text(json.dumps(spec))
+                            run(sys.executable,"-B",CLI,"--project",project,"--output",output,
+                                "--width",W,"--height",H,"--fps",30,
+                                *(["--preview-job","--quality","draft"] if preview else []))
+                            frames, got, _ = decode(output)
+                            self.assertEqual(frames,[Fraction(n,30) for n in range(len(want))])
+                            self.assertEqual(got,want)
+
+    def test_active_pointer_overlays_meet_moving_source_target(self):
+        # A target moving 18 source pixels per tick makes a one-tick
+        # sampling error visible without inferring it from output PTS.
+        width, height = 320, 180
+        def position(n):
+            return (60+18*(n%10), 60+5*(n%3))
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            raw = bytearray()
+            records = []
+            for n in range(96):
+                x,y = position(n)
+                plane = bytearray(bytes([25,55,95])*(width*height))
+                for row in range(y-9,y+10):
+                    at = (row*width+x-9)*3
+                    plane[at:at+19*3] = bytes([30,230,30])*19
+                for row in range(115,142):
+                    at = row*width*3
+                    plane[at:at+width*3] = b"".join(bytes([225 if n&(1<<b) else 20])*120 for b in range(8))
+                raw.extend(plane)
+                kind = "click" if n in (8,24,34,64,70) else "hide" if n in (44,45) else "move"
+                records.append(dict(t=n/60,x=x/width,y=y/height,kind=kind))
+            src,events,project,out = [base/name for name in ("screen.mov","events.json","project.json","output.mp4")]
+            subprocess.run([binary("ffmpeg"),"-v","error","-nostdin","-f","rawvideo","-pix_fmt","rgb24",
+                "-s","320x180","-r","60","-i","-","-threads","1","-c:v","libx264","-bf","0",
+                "-pix_fmt","yuv420p",src],input=raw,check=True,timeout=20)
+            events.write_text(json.dumps(dict(events=records)))
+            spans = [(6,18),(30,60),(66,96)]
+            project.write_text(json.dumps(dict(screen=src.name,events=events.name,duration=1.6,
+                style=dict(STYLE,showCursor=True,showClicks=True,cursorScale=3,cursorSmoothing=0,clickColor="#FF00FF"),
+                segments=[dict(start=a/60,end=b/60,rate=1) for a,b in spans])))
+            want=[n for a,b in spans for n in range(a,b,2)]
+            for preview in (False,True):
+                with self.subTest(preview=preview):
+                    run(sys.executable,"-B",CLI,"--project",project,"--output",out,
+                        "--width",width,"--height",height,"--fps",30,
+                        *(["--preview-job","--quality","draft"] if preview else []))
+                    rgb=ffmpeg("-i",out,"-an","-pix_fmt","rgb24","-fps_mode","passthrough","-threads","1","-f","rawvideo","-")
+                    stride=width*height*3
+                    self.assertEqual(len(rgb),stride*len(want))
+                    for i,n in enumerate(want):
+                        frame=rgb[i*stride:(i+1)*stride]
+                        ident=sum(1<<b for b in range(8) if frame[(127*width+b*40+20)*3]>125)
+                        self.assertEqual(ident,n)
+                        x,y=position(n)
+                        green,white,pink=[],[],[]
+                        for sy in range(35,110):
+                            for sx in range(30,300):
+                                at=(sy*width+sx)*3
+                                r,g,b=frame[at:at+3]
+                                if g>130 and g-r>65 and g-b>65:green.append((sx,sy))
+                                if min(r,g,b)>165 and max(r,g,b)-min(r,g,b)<45:white.append((sx,sy))
+                                if r>130 and b>130 and r-g>65 and b-g>65:pink.append((sx,sy))
+                        self.assertTrue(green)
+                        gx,gy=zip(*green)
+                        self.assertLessEqual(abs((min(gx)+max(gx))/2-x),2)
+                        self.assertLessEqual(abs((min(gy)+max(gy))/2-y),2)
+                        if n==44:
+                            self.assertFalse(white)
+                        else:
+                            self.assertTrue(white)
+                            ax,ay=zip(*white)
+                            self.assertLessEqual(abs(min(ax)-x),6)
+                            self.assertLessEqual(abs(min(ay)-y),10)
+                        if n in (8,34,70):
+                            self.assertTrue(pink)
+                            px,py=zip(*pink)
+                            self.assertLessEqual(abs((min(px)+max(px))/2-x),4)
+                            self.assertLessEqual(abs((min(py)+max(py))/2-y),4)
+                        if n in (6,30,66):
+                            self.assertFalse(pink)  # Removed or prior-clip click cannot cross the seam.
+
     def test_color_grades_preserve_frame_pts_and_apply_existing_lut(self):
         # Feed the actual graph line a two-frame input with the original VFR
         # timestamps. Do not rely on the rounded PTS or pixels of a lossy export.

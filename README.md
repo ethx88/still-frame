@@ -1,4 +1,6 @@
-# Stillframe 0.5.129 source preview for macOS
+# Stillframe 0.5.130 source preview for macOS
+
+With Natural appearance and an otherwise eligible 30 fps H.264 edit, the existing exact edited screen grid also applies while cursor or click overlays are explicitly enabled. The overlay position, click phase and audio clocks remain as before; screen pictures can now meet their intended pointer sample. Other grades with active pointer, other inputs/effects, mask and off-grid paths remain unchanged.
 
 Capture always records pointer metadata. When Show cursor and Click highlights are explicitly off and the recording has no other visual inputs or excluded effects, that unused events file no longer prevents the existing 30 fps edited-grid correction. Existing asset verification, active pointer effects, masks, non-aligned cuts and other export profiles are unchanged.
 

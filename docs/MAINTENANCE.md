@@ -1463,3 +1463,34 @@ distinguishes an enabled filter from a passthrough when its timeline
 enable condition is false. LGPL-2.1-or-later. Stillframe uses this
 concept only to separate inert metadata from rendering work in its own
 existing graph; no upstream code, assets, text or dependencies reused.
+
+
+### Active pointer, Natural and 30 fps edited grid (0.5.130)
+
+If the only recorded inputs are screen and events, Natural appearance
+and both pointer flags explicitly boolean may satisfy the existing
+30 fps H.264 edited-grid asset gate. The inactive-event gate for
+preview grades remains intact. Keep every other pre-existing
+condition: zero-start upright H.264 MOV/MP4, aligned disjoint unit-rate
+cuts and integer microsecond boundaries, no mask/camera/mic/zoom/
+caption/omitted input and no verified input seek. No change to native
+recording, output frame count, smoothing, event reads, cursor/halo
+projection, ring phase, audio or encoder policies. Active Mono/Warm
+remain excluded. A malformed non-boolean flag retains its prior path.
+
+Run the active Natural pointer tests in Render/test_draft_grid.py,
+including independent decoded CFR/VFR projected ticks and RGB target/
+arrow/click geometry. At zero smoothing on the synthetic moving
+target, visible cursor/target and click onset should refer to the same
+sample; hide and removed-click seam controls remain. This is not a
+guarantee that intentionally smoothed coordinates or arbitrary sparse
+capture events coincide with the picture. The Web toggle/UI and
+manual export A/B preserve exact PTS, PCM and unchanged profile/masked
+outputs, and restore inactive state on Undo. No speed inference.
+
+Conceptual reference: [FFmpeg n7.1.6 framesync.h](https://github.com/FFmpeg/FFmpeg/blob/bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee/libavfilter/framesync.h#L78-L96)
+documents how multiple streams are selected by timestamp distance.
+LGPL-2.1-or-later. Stillframe keeps its overlay on the same output
+clock and restores only the existing earlier screen-sampling lattice;
+no FFmpeg framesync setting or upstream code/text/assets/dependency
+copied or changed.
