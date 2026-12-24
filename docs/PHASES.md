@@ -1142,3 +1142,44 @@ và tốc độ hỗn hợp, không tăng khối lượng benchmark mặc địn
 **Tiếp theo:** Đo trên Mac được phép với quay cửa sổ/cuộn nhanh,
 AVPlayer và ngân sách RAM tổng thể. Không coi phép đo một
 tiến trình Linux là độ trễ quay/phát native hoặc RAM toàn app.
+
+
+### 24/12 · 0.5.134 preview: giữ Source Go/Play khi trở về Draft30 từ Motion Draft60
+
+**Đã làm:** Nếu đang có Motion Draft60 đã xác nhận và chủ động
+yêu cầu Render Draft30, Go hợp lệ trong Source sau lúc yêu cầu
+sẽ giữ đúng mốc nguồn mới nhất. Web sử dụng cùng mã nhận diện
+lệnh Play đã xác nhận của .111: hai báo cáo thời gian thực sự
+tiến của đúng trình phát/URL/lượt dựng. Khi kết quả đến trước,
+dùng khoảng chờ có giới hạn tối đa 150 ms đã có; không thêm
+timer, không tăng tần suất báo cáo. Draft30 sẵn sàng vẫn mở
+thủ công được. Không có lệnh mới, Go bị từ chối, Draft30 thông
+thường, hoặc chỉ bấm lane/nút tua khi đổi ngược profile vẫn
+giữ hành vi cũ. Các lệnh Source của Motion60, Source button,
+điều kiện giữ Draft cũ khi lỗi, mask, renderer và xuất giữ nguyên.
+
+**Đã kiểm:** NSH Web/Linux trên dữ liệu tổng hợp có mã hình 60 Hz,
+ba đoạn rời. FFmpeg thật được giữ trong lần đổi ngược profile,
+trước khi dựng hoặc sau khi mã hóa xong. Hai lần Go đến
+.6 và 2.2 giây trong Source: .133 mở Draft30 ở 0 (hình 12);
+.134 giữ Source 2.2 (hình 132). Source Play đang tiến cũng giữ
+cùng trình phát và đồng hồ, không có lệnh phát/dừng/tua/tải mới
+khi bản dựng đến; thử cả trường hợp nhấn Play ngay trước khi
+giải phóng bản mã hóa. Mở Draft30 thủ công tại mốc nguồn 2.2
+đưa đến mốc dựng 1.4. Đối chứng Source button, Motion60 chiều
+thuận, Go sai, thụ động, Draft30 thường, lane/nudge và vùng
+che đặc; không mở rộng phạm vi lane/scrub/nudge chiều ngược.
+Play rồi dừng trước khi đồng hồ báo tiến vẫn tự mở Draft;
+đổi profile lỗi còn giữ Draft60 hợp lệ thì Source không bị
+giành, URL cũ vẫn phục vụ đúng Range. Khi thành công, URL
+cũ trả 404. Tổng 13 ca, 40 POST mỗi bên đều do thao tác
+chủ động; 37 đầu ra MP4 và một bản đối chứng Draft cũ được
+giữ trùng từng byte, PTS/PCM, dấu âm giữ/bỏ, nguồn và MP4
+đã lưu; Split/Undo khôi phục dự án. Vùng che đặc max RGB 0;
+lệch lấy mẫu cũ trong đường mask (2/144 ở 60, 48/72 ở 30)
+không thay đổi. Thêm kiểm tra Web opt-in đổi ngược profile.
+
+**Tiếp theo:** Đo thực tế trên Mac được phép với AVPlayer,
+đổi profile khi tua/phát nhanh, và xem xét các cử chỉ Source
+khác ở chiều ngược dựa trên yêu cầu/kiểm chứng riêng. Không
+suy luận độ mượt native hay frame tại đúng lúc Pause từ Web.

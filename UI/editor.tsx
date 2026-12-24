@@ -198,6 +198,7 @@ export function Editor(props: any) {
   let previousURL = previewURL();
   let awaitingRender = false;
   let wantedProfile: "draft30" | "motion60" = "draft30";
+  let returningFromMotion = false;
   let refreshingDraft = false;
   let chosePlayerDuringRender = false;
   let transportAttempt: object | undefined;
@@ -207,7 +208,10 @@ export function Editor(props: any) {
   type ScrubPointer = { owner?: SourceIntent; from: number; ended?: boolean };
   let scrubPointer: ScrubPointer | undefined;
   let scrubIntent: { owner?: SourceIntent; from: number } | undefined;
-  function pendingSourceIntent(): SourceIntent | undefined {
+  function pendingSourceIntent(forPlay = false): SourceIntent | undefined {
+    // Keep the existing Motion60 seek-intent scope. The explicit return
+    // profile also accepts an advancing Play, but is not an ordinary Draft30.
+    if (wantedProfile !== "motion60" && !forPlay) return;
     if (!transportAttempt || !awaitingRender || !video || rendered() || !loaded() || mediaError() || !src()) return;
     return { attempt: transportAttempt, player: video, url: src(), instance: videoInstance() };
   }
@@ -488,9 +492,10 @@ export function Editor(props: any) {
       rejectedClock.set(draft ? limit : "source");
       return;
     }
-    // A valid Source Go during this Motion Draft is an explicit choice to
-    // inspect the original, like pressing Source. Don't jump back on readiness.
-    if (!draft && awaitingRender && wantedProfile === "motion60") choseSourceTransport();
+    // A valid Source Go during an explicit Motion60 or return-to-Draft30
+    // request chooses the original, like pressing Source. Preserve the
+    // ordinary first/refresh Draft30 policy when no Motion Draft preceded it.
+    if (!draft && awaitingRender && (wantedProfile === "motion60" || returningFromMotion)) choseSourceTransport();
     seek(draft ? toSource(Math.min(time, limit)) : time);
     rejectedClock.set(null);
     timeInput.set("");
@@ -558,7 +563,8 @@ export function Editor(props: any) {
     forgetGap();
     if (queued) clearScrub();
     clearTransportAttempt();
-    if (webMedia && motion60) transportAttempt = {};
+    returningFromMotion = !motion60 && !!previewURL() && props.draftProfile?.() === "motion60";
+    if (webMedia && (motion60 || returningFromMotion)) transportAttempt = {};
     paused.set(true);
     refreshingDraft = rendered();
     chosePlayerDuringRender = false;
@@ -574,7 +580,7 @@ export function Editor(props: any) {
     forgetGap();
     playIntent = undefined;
     if (paused()) {
-      const owner = pendingSourceIntent();
+      const owner = pendingSourceIntent(true);
       if (owner) playIntent = { owner };
       const at = rendered() ? position() ?? 0 : playhead();
       if (at >= (rendered() ? duration() : length) - 0.01) {

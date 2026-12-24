@@ -3,6 +3,7 @@
 Use NSH 0.9 and its Web runtime, FFmpeg, Node, Playwright and Chromium:
     python3 -B tests/check-web-lane-motion.py --chrome /path/to/chromium
 Only a loopback bridge and temporary projects containing synthetic media run.
+Add --reverse-profile for the explicit return-to-Draft30 Go/Play controls.
 """
 import argparse
 import json
@@ -27,7 +28,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import session
 
 
-def verify(chrome, work):
+def verify(chrome, work, reverse=False):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -72,7 +73,9 @@ def verify(chrome, work):
             raise RuntimeError("Local bridge did not start.")
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=chrome, chromium_sandbox=True)
-            for case in ("video", "text", "gap", "same-position", "regular"):
+            cases = ("reverse-go", "reverse-play", "reverse-passive", "reverse-invalid") if reverse else (
+                "video", "text", "gap", "same-position", "regular")
+            for case in cases:
                 project = data / str(uuid4())
                 project.mkdir()
                 os.link(src, project / "screen.mov")  # The disposable source is never written.
@@ -89,7 +92,7 @@ def verify(chrome, work):
                 page = browser.new_page(viewport={"width": 1280, "height": 780})
                 page.set_default_timeout(10000)
                 posts, held = [], []
-                pending = case != "text"  # Most cases hold acceptance; Text holds final completion.
+                pending = not reverse and case != "text"  # Hold reverse acceptance only after Motion60 is confirmed.
 
                 def route(hop):
                     req = hop.request
@@ -103,7 +106,7 @@ def verify(chrome, work):
                         assert response.status == 200 and response.json()["preview"]["state"] == "running"
                         held.append((hop, response))
                         return
-                    if url.path == "/api/status" and not pending and not held and "wait=preview" in url.query:
+                    if not reverse and url.path == "/api/status" and not pending and not held and "wait=preview" in url.query:
                         response = hop.fetch()
                         if response.json()["preview"]["state"] == "done":
                             held.append((hop, response))
@@ -126,6 +129,65 @@ def verify(chrome, work):
                             v.currentSrc.includes('/media/'+kind+'/') &&
                             Math.abs(v.currentTime-at)<tol ? [v.currentTime] : null;
                     }""", arg=[kind, at, tolerance]).json_value()[0]
+
+                if reverse:
+                    # Start with a genuinely confirmed Motion60, then keep
+                    # a newer profile POST's real acceptance reply pending.
+                    ids("tab-Motion").click()
+                    ids("render-motion-draft").click()
+                    expect(ids("draft")).to_be_enabled(timeout=15000)
+                    position("preview", 0)
+                    ids("source").click()
+                    def go(t):
+                        ids("timecode").locator("input").fill(t)
+                        ids("jump").click()
+                    go("0.5")
+                    position("source", .5)
+                    page.evaluate("()=>window.sourceNode=document.querySelector('video')")
+                    pending = True
+                    ids("render-preview").click()
+                    for _ in range(120):
+                        if held:
+                            break
+                        page.wait_for_timeout(60)
+                    else:
+                        raise AssertionError("Did not intercept a real reverse profile response.")
+                    expect(ids("draft")).to_be_disabled()
+                    if case == "reverse-go":
+                        go("1.0")
+                        position("source", 1)
+                        go("3.5")
+                        position("source", 3.5)
+                    elif case == "reverse-play":
+                        ids("play").click()
+                        page.wait_for_function("()=>{const v=document.querySelector('video');return v===window.sourceNode&&!v.paused&&v.currentTime>.75}")
+                    elif case == "reverse-invalid":
+                        go("5.5")
+                        position("source", .5)
+                    hold, response = held[0]
+                    hold.fulfill(response=response)
+                    expect(ids("draft")).to_be_enabled(timeout=15000)
+                    if case == "reverse-play":
+                        # Actual Source playback, not just the UI toggle,
+                        # must continue from the same player and advance.
+                        page.wait_for_function("()=>{const v=document.querySelector('video');return v===window.sourceNode&&!v.paused&&v.currentSrc.includes('/media/source/')}")
+                        at=page.evaluate("()=>document.querySelector('video').currentTime")
+                        page.wait_for_function("t=>{const v=document.querySelector('video');return v===window.sourceNode&&!v.paused&&v.currentSrc.includes('/media/source/')&&v.currentTime>t+.1}",arg=at)
+                        ids("play").click()
+                        go("3.5")
+                        position("source", 3.5)
+                    if case in ("reverse-go", "reverse-play"):
+                        position("source", 3.5)
+                        ids("draft").click()
+                        position("preview", 3)
+                    else:
+                        position("preview", 0)
+                    assert posts == ["/api/preview", "/api/preview"], posts
+                    assert manifest.read_bytes() == original
+                    assert len(list(project.glob("preview-*.mp4"))) == 1
+                    print("PASS:", case, flush=True)
+                    page.close()
+                    continue
 
                 target = 2.25 if case == "gap" else 3.5
                 position("source", 0)
@@ -183,6 +245,7 @@ def verify(chrome, work):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--chrome", required=True, type=str)
+    parser.add_argument("--reverse-profile", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="stillframe-lane-web-") as tmp:
-        verify(args.chrome, Path(tmp))
+        verify(args.chrome, Path(tmp), args.reverse_profile)

@@ -1609,3 +1609,46 @@ Conceptual reference: [FFmpeg n7.1.6 codec thread option](https://github.com/FFm
 documents automatic versus explicit codec threading. LGPL-2.1-or-later
 core. No upstream code, text, assets or new dependencies; apply the
 existing app policy to this measured class only.
+
+
+### Source Go/Play when returning from Motion60 to Draft30 (0.5.134)
+
+An explicit return profile is identified when requesting Draft30 with
+an already confirmed nonempty Motion60 preview URL. Keep valid Source
+Go during that attempt, just as the existing Motion60 Go policy.
+For Web, allow only explicit Source Play to use the existing
+attempt/player/URL/instance-bound progress confirmation and scheduled
+150 ms readiness grace. Do not broaden lane, scrub, nudge or arrow
+ownership in the reverse direction in this release; ordinary Draft30
+first/refresh and all forward Motion60 intent rules are unchanged.
+A failed switch may retain only the previously authorized Draft as
+before, and a successful result retires its previous URL.
+
+Use UI/preview-switch.test.tsx and the opt-in real-Web checks:
+
+```sh
+python3 -B tests/check-web-lane-motion.py --chrome /path/to/chromium --reverse-profile
+```
+
+The original forward lane checks are the default. In packed NSH .9
+Web/Chromium on Linux, verify actual decoded Source frame IDs and
+clock continuity during a real held profile change, not just the
+Play label. Exercise latest Go, advancing Play (including an early
+ready reply), passive, invalid, explicit Source, ordinary Draft30 and
+forward Motion60 controls; lane/nudge reverse behavior stays old.
+Also exercise Play immediately followed by Pause without advancing
+clock, and a reverse-profile failure that keeps the valid Motion60.
+Verify zero unintended POSTs, old retained URL during the job and
+retirement after success, independently decoded Draft/MP4 frames,
+PTS/PCM and source/Undo/export integrity. The synthetic 13-case lab
+compared 37 actual outputs and one additional copy of the retained
+Draft; all corresponding files matched. The existing mask sample
+differences (2/144 at 60 fps and 48/72 at 30) remain unchanged.
+Use an opaque static mask as a renderer parity control only, not a
+Source privacy claim.
+
+Conceptual API: [NSH v0.9.0 Video props/events](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/website/elements/video.md#L85-L108)
+documents declarative paused state and periodic progress while playing;
+Apache-2.0 (LICENSE-APACHE). Keep the app's existing Web confirmation,
+no new upstream code, text, assets or dependency. Real native decoder
+timing, latency and screen-capture motion remain separate.
