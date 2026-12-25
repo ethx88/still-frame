@@ -1,4 +1,6 @@
-# Stillframe 0.5.138 source preview for macOS
+# Stillframe 0.5.139 source preview for macOS
+
+On Web, if the selected Source reports no positive picture dimensions at metadata load (even if its clock can advance), a small informational note below the stage says so and points to the existing manual Render preview or available Draft action if the picture is blank. The note is about the load event, not a codec verdict or continuous picture-availability test. It does not start a render, switch media, change playback, or replace real errors and Reload video. Native playback, mask fail-safe and rendered output are unchanged.
 
 An upright, unmasked HEVC MP4/MOV Draft may now use four screen decoder threads only for exact 3840 × 2160 visible and coded dimensions, an exact average of 60 fps and Main/yuv420p (8-bit) metadata. Main 10 remains on auto: prototype measurements found a possible material latency cost despite its RAM benefit. In repeated Linux synthetic Main measurements, peak RSS of the rendering FFmpeg process fell with identical encoded preview bytes; detailed VFR end-to-end paired median time changed +1.8%/+0.7% (Draft30/Motion60), with individual outliers and noisy same-code controls. No general speed, physical CFR, raw browser HEVC playback or native RAM guarantee. Manual exports, other HEVC sizes/rates/profiles, masks, and camera/audio decoder policy stay unchanged.
 
