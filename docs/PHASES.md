@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.138 preview.**
+**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.139 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1387,3 +1387,39 @@ Xuất H.264/HEVC thật trong Web. Chromium Linux không xác minh
 AVPlayer, quay cuộn/kéo cửa sổ nhanh và ngân sách RAM toàn app;
 xem xét Main 10 riêng nếu có đo độ trễ đủ thuyết phục. Không
 nới điều kiện decode hoặc thay cadence/mask khi chưa có đối chứng.
+
+
+### 25/12 · 0.5.139 preview: phân biệt metadata Source với hình ảnh đang hiển thị trên Web
+
+**Vấn đề:** Trên NSH Web .9/Chromium Linux, Source HEVC tổng hợp có
+âm thanh, `readyState=4`, đồng hồ chạy khi người dùng bấm Play, nhưng cả
+hai kích thước video bằng 0, không có khung hình giải mã được quan sát
+và không có lỗi media. Giao diện cũ chỉ ghi Source/frame guide; Draft
+H.264 vẫn mở được và có dấu nhận dạng hình thực. Điều này không chứng
+minh tất cả trình duyệt không hỗ trợ HEVC hoặc lỗi trên AVPlayer.
+
+**Đã làm:** Chỉ lúc Source Web đã nhận metadata mà thiếu kích thước dương,
+thêm dòng thông tin dưới vùng hình: kích thước chưa được báo lúc tải;
+nếu hình trống, dùng Render preview hoặc chọn Draft đã có. Dòng này
+không che vùng hình/mask, không tự render, chuyển nguồn, sửa thời gian
+hay đổi bộ giải mã. NSH .9 không cung cấp sự kiện resize/presentation
+cho Video TSX; vì vậy nội dung nói về thời điểm tải, không khẳng định
+tình trạng hình hiện tại. Ẩn khi đổi media, lỗi, reload, mất kết nối
+hoặc khi có metadata kích thước dương. Lỗi thật và Reload video vẫn
+hiển thị như trước; mất tracking Sensitive vẫn che kín.
+
+**Nghiệm thu:** Kiểm opt-in `tests/check-web-source-picture.py` chạy UI
+thực đóng gói NSH .9, Chromium sandbox, HTTP có xác thực và bridge,
+HEVC thiếu hình, H.264 giữ lại phản hồi thật trước metadata, HTTP404
+và Reload khi tệp quay lại, Source→Draft→Source, phản hồi Source cũ
+được giải phóng sau khi chọn Draft, và Sensitive mất tracking. Kiểm
+thêm ở 1024×660 để dòng không bị cắt hoặc đè hình. So sánh MP4/Draft
+trước-sau trên cùng dữ liệu tổng hợp cắt giữ nhiều đoạn, giải mã dấu
+hình, PTS phân số và PCM stereo, che kín và tệp gốc/xuất cũ. Đây là kiểm
+chức năng chọn nguồn và hướng dẫn UI, không phải đo FPS/compositor.
+
+**Tiếp theo:** Kiểm playback và quay thật trên Mac cloud được phép,
+đặc biệt HEVC, cuộn/kéo cửa sổ nhanh và đồng bộ AVPlayer. Giữ nguyên
+chính sách bộ nhớ Main8 của .138 (Main10 vẫn auto); không đổi mask
+tracking. Khi NSH cung cấp sự kiện kích thước/hình sau metadata, đánh
+giá lại hướng dẫn dựa trên sự kiện ấy thay vì đoán bằng bộ đếm giờ.

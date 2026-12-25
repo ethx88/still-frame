@@ -117,6 +117,16 @@ export function Editor(props: any) {
   const src = () => rendered() ? previewURL() : sourceURL();
   const mediaError = signal(false), loaded = signal(false);
   const webMedia = platform.name==="web";
+  const sourceSizeUnreported = signal(false);
+  // The Web host reports dimensions at metadata load, not on every later
+  // resize or presented frame. State the load-time fact, not a codec verdict.
+  const sourcePictureNote = computed(() => webMedia && !rendered() && loaded() &&
+    !mediaError() && !props.exportUnavailable?.() && sourceSizeUnreported()
+      ? "Source picture size not reported at load. If blank, " +
+        (previewURL() && !props.previewPending?.()
+          ? "choose " + (props.draftProfile?.()==="motion60" ? "Draft 60." : "Draft.")
+          : "use Render preview.")
+      : "");
   const firstVideo = {}, reloadVideo = signal<object|undefined>();
   const videoInstance = () => reloadVideo() ?? firstVideo;
   const restartingVideo = () => !!reloadVideo() && !loaded() && !mediaError();
@@ -130,6 +140,7 @@ export function Editor(props: any) {
       paused.set(true);
       loaded.set(false);
       mediaError.set(false);
+      sourceSizeUnreported.set(false);
       reloadVideo.set({});
     });
   }
@@ -305,6 +316,7 @@ export function Editor(props: any) {
     clearScrub();
     loaded.set(false);
     mediaError.set(false);
+    sourceSizeUnreported.set(false);
   });
 
   function seek(sourceSeconds: number, scrubPhase?: "move" | "release", draftKeySeek?: number) {
@@ -524,9 +536,11 @@ export function Editor(props: any) {
       onLoad={(e) => {
         if(!current()) return;
         clearScrub();
+        const sizeKnown = e.size.width > 0 && e.size.height > 0;
+        if (webMedia) sourceSizeUnreported.set(!rendered() && !sizeKnown);
         loaded.set(true);
         mediaError.set(false);
-        if (!rendered() && e.size.width > 0 && e.size.height > 0) rawRatio.set(e.size.width / e.size.height);
+        if (!rendered() && sizeKnown) rawRatio.set(e.size.width / e.size.height);
         video?.seek(rendered() ? position() ?? 0 : playhead());
       }}
       onProgress={(e) => {
@@ -553,7 +567,10 @@ export function Editor(props: any) {
         if(!current()) return;
         clearScrub();
         playIntent = undefined;
-        if(webMedia) loaded.set(false);
+        if(webMedia) {
+          loaded.set(false);
+          sourceSizeUnreported.set(false);
+        }
         mediaError.set(true);
         paused.set(true);
       }} />
@@ -1106,6 +1123,12 @@ export function Editor(props: any) {
             </If>
           </View>
         </View>
+        <If when={!!sourcePictureNote()}>
+          <View style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
+            <Text testID="source-picture-note" accessibilityLiveRegion="polite"
+              style={{ color: C.warm, fontSize: 12, lineHeight: 16, textAlign: "center" }}>{sourcePictureNote()}</Text>
+          </View>
+        </If>
 
         <View style={{ ...row, paddingHorizontal: 16, height: 53 }}>
           <Action id="prev-cut" returnFocus={focusStage} label="Prev cut" hint="Previous clip start" small

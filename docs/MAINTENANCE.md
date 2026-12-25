@@ -1861,3 +1861,52 @@ saved exports per side stay intact; Split/Undo restores the model and
 Draft. Chromium raw HEVC reported videoWidth/videoHeight=0; successful
 H.264 Draft playback and FFmpeg import/export are not raw HEVC visual,
 AVPlayer or Mac capture verification.
+
+
+### 0.5.139: Web Source picture-size note (metadata only)
+
+On the packed NSH .9 Web/Linux host, an HEVC MOV with a diagnostic
+audio track reached readyState 4, zero video dimensions and zero
+observed decoded pictures, without a media error. A deliberate Play
+advanced its clock while the stage remained blank; a manually rendered
+H.264 Draft had real, identifiable pictures. This is an observed host
+behavior, not a codec-availability or native capture guarantee.
+
+Only the Web Source load's nonpositive size sets a small informational
+note beneath the stage, with the conditional existing manual Render
+preview or available Draft/Draft 60 action. It records the load-time
+fact, not a claim of persistent missing pictures. Reset on new media,
+retry, error and positive load; suppress when rendered or offline.
+No new request, timer, transport behavior, automatic render or selection
+change; no renderer/encoder, mask or native playback changes. The lost
+Sensitive guide still covers the original and actual rendered output.
+
+Conceptual upstream: Native Shell [Video component, v0.9.0](https://github.com/longbridge/nsh/blob/v0.9.0/website/elements/video.md),
+exact commit `24aaed6cad66d4456cbaae5145694dd9c1aafae0`, Apache-2.0
+(LICENSE-APACHE). The official packed .9 Web runtime's Video wiring
+forwards `loadedmetadata` dimensions via `onLoad`, not later standalone
+resize or presented-frame events. VideoRef exposes seek rather than
+a live size query. This informs neutral event-specific copy; do not
+infer unavailable codec or continuously sample/probe the native player.
+No upstream code copied, run as a separate project, or added as a dependency.
+
+Real opt-in regression (existing Chromium/Playwright test tools, no
+product dependency):
+
+```sh
+python3 -B tests/check-web-source-picture.py --chrome /path/to/chromium --compact --require-blank
+```
+
+`--require-blank` requires the tested host's audio-ready, zero-sized
+HEVC result on the pinned browser. Without it, the test instead checks
+the actual dimensions during `loadedmetadata`: later resize/pictures do
+not change that historical fact or require another NSH onLoad. Use
+synthetic inputs only. Checks verify actual metadata and decoded markers, retained real HTTP response before load,
+real authenticated 404 and explicit Reload, manual Draft selection and
+stale Source response, Source/old outputs unchanged, opaque mask, and
+compact note geometry and `aria-live=polite`. Differential release QA
+compares 5 cases on old/new with three actual outputs per case, rational
+video PTS and independent retained-window IDs, complete PCM including
+AAC padding and saved output/source pins. In-browser frame callbacks
+and canvas reads are not a synchronized compositor recording; report
+only bounded sampled picture comparisons, not smooth/native FPS.
