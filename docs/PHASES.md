@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.143 preview.**
+**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.144 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1579,3 +1579,46 @@ có giới hạn, không phải bộ đếm hình rơi.
 được phép; không nới điều kiện sang FPS/tốc độ khác khi chưa
 có oracle riêng. Không đo hay hứa tốc độ mã hóa, capture/window
 drag, AVPlayer, hoặc tối ưu tracker mask từ kiểm Linux này.
+
+
+### 25/12 · 0.5.144 preview: giữ tín hiệu tiếng ở lát dựng chậm cực ngắn
+
+**Đã làm:** Khi người dùng đổi đúng 0,5× một đoạn tiếng rất ngắn,
+FFmpeg 7.1.6 có thể kết thúc bộ lọc atempo mà không trả mẫu nào dù
+phần nguồn giữ lại có tín hiệu. Chỉ với đoạn tiếng hiệu dụng có tối đa
+800 mẫu nguồn theo phép làm tròn đồng hồ đã quy về 48 kHz và tối đa
+1.600 mẫu đầu ra, thêm 3.200 mẫu số 0 sau atrim đã có rồi mới chạy
+atempo. Giới hạn riêng tối đa tám đoạn đủ điều kiện mỗi track; nếu nhiều
+hơn giữ đường cũ. Ngữ cảnh bổ sung chỉ là số 0, không lấy thêm mẫu từ đoạn bỏ. Không đổi
+số mẫu đích, ghép, chỉnh âm lượng, chuỗi hiệu ứng audio, hình/webcam/PTS
+hoặc mask; việc giải mã/đổi tần số lấy mẫu và AAC/limiter/chuẩn hóa vẫn
+có hành vi cũ, có thể có đuôi codec quanh biên hoặc thay đổi toàn mix.
+Đoạn 0,5× dài hơn hoặc tốc độ khác giữ đường trước, cả điều kiện 4× của .128.
+
+**Đã kiểm:** Trên NSH 0.9 Web/Linux thực, chọn Source 1,400–1,416 giây
+và đổi 0,5× một lát có dấu tiếng chẩn đoán. .143 cho cả lát đầu ra
+1.536 mẫu/kênh bằng 0 trong Draft 30/60 và MP4, dù ở 1× nguồn
+giữ lại có dấu tiếng. Bài hồi quy dùng phép cắt mảng mẫu nguồn riêng
+và nối đúng 3.200 mẫu 0 để đối chiếu FFmpeg thực trước AAC: khớp
+từng mẫu PCM16 trước AAC trong bài đơn vị; mẫu bên ngoài đoạn đổi tốc độ
+trong phép so PCM thô, cực tính và kênh đối chứng được giữ. 19 cặp dựng trực tiếp có 1.109 khung mỗi bản,
+mã hình/PTS giữ nguyên; 8 cặp chỉ thay tiếng ở đường đủ điều kiện,
+11 cặp giống từng byte gồm im lặng, 801 mẫu, đoạn dài, tốc độ khác,
+hai đoạn chạm nhau, chín đoạn và đối chứng lọc/chuẩn hóa có đoạn 0,5×
+dài hơn ngưỡng. Đoạn ngắn đủ điều kiện vẫn chạy chuỗi lọc/chuẩn hóa
+đã có nếu người dùng bật. Lát
+16 ms hệ thống và mic lossless riêng có RMS khoảng 9.851–9.871 theo
+PCM16 thay vì 0; thử thêm mic AAC và nguồn 44,1 kHz, webcam và
+đối chứng che kín. Thêm năm cặp direct: mic ALAC vào trong lát giữ
+(1,404 s) khôi phục tín hiệu, mic vào sau lát (1,420 s) vẫn im lặng
+và file giống từng byte; ba ca đoạn ngắn bật lọc mic, chuẩn hóa hoặc
+cả hai khớp toàn bộ PCM đã giải mã với tham chiếu độc lập từ dữ liệu
+nguồn đã cắt và chuỗi lọc cũ (không đòi toàn mix ngoài lát giữ bằng
+trước/sau khi bật xử lý động). 5 ca Web thực ở 1280×780 mỗi ca 9 POST
+và 7 MP4; cả 1.530 khung/PTS và màn hình/camera giữ nguyên, 12 MP4
+có lát tín hiệu phục hồi, im lặng và Undo giữ nguyên. Không coi RMS
+là đánh giá nghe hay chứng nhận chất lượng/đồng bộ thu thật.
+
+**Tiếp theo:** Xác minh tiếng nói/cú nhấp thực và thiết bị ghi trên
+Mac được phép trước khi cân nhắc mở rộng ngưỡng hoặc điều chỉnh
+cách đổi tốc độ; giữ nguyên điều kiện khác và nợ mask/capture native.
