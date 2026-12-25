@@ -812,7 +812,9 @@ decimal cut boundary; the last cut remains the fallback for the tail.
 Fixed-point frame bounds are outward-rounded. Only an ambiguous ceiling
 uses the rational prefix, never a global time tolerance or per-frame
 rational arithmetic. The existing source-time interpolation, event
-lookahead and halo lifetime still apply inside the selected cut. Do not
+lookahead and halo lifetime still apply inside the selected cut. Since
+0.5.147, only unmasked exactly touching equal-rate pieces may share the
+pointer event window; the selected cut and source clock stay unchanged. Do not
 reuse this change to relax the renderer's video, audio or privacy clocks.
 
 Run `python3 -B Render/test_pointer_clock.py` for 15/24/30/59/60-fps
@@ -2213,3 +2215,46 @@ exports; compare actual editor Draft30/Motion60, manual MP4/GIF
 and Undo, decoded IDs/PTS/PCM and lost-sensitive control. Compression
 and integer crop geometry limit pixel coordinates; do not claim exact
 subpixel alignment, native capture cadence or whole-app speed.
+
+### 0.5.147: Continuous pointer windows for an exact touching Split
+
+The historical transparent video-split change in 0.5.23 deliberately
+left the original pointer cut list alone. With a pure Split in a
+retained source run, that made an already-visible click halo end
+at the artificial boundary and cut off cursor lookahead/smoothing
+even though no source was removed and the rate stayed identical.
+Keep the original cut objects and exact cut-frame ownership and
+source-time mapping (0.5.94); only share the pointer interpolation,
+smoothing and halo admission bounds among immediately touching
+pieces with **exactly equal** source endpoint and rate. This is not
+a tolerance or a timeline normalization. A positive gap of even 1 ns,
+any rate change and every mask project keep the old boundary policy.
+The existing sparse sample cutoff, visibility handling, 0.38 s
+halo lifetime, ease/zoom and continuous camera avoidance are unchanged.
+The existing source/audio sample and privacy clocks are not modified.
+No newly shared event window crosses a genuine gap. The inherited event
+lookup (including its existing epsilon and prior-position carry) is unchanged;
+this is not a blanket claim that no pointer state can originate in a
+discarded interval.
+Do not infer equality of every possible encoded split from represented
+floating-point times; the shared bounds are the intended correction.
+
+Conceptual upstream: OpenTimelineIO [Time Ranges, v0.18.1](https://github.com/AcademySoftwareFoundation/OpenTimelineIO/blob/v0.18.1/docs/tutorials/time-ranges.md),
+commit `44236713c1db295a6ffc66189ae98dbdfd0cb9c4`,
+[Apache-2.0](https://github.com/AcademySoftwareFoundation/OpenTimelineIO/blob/v0.18.1/LICENSE.txt).
+Separating the source range from its placement in a parent timeline
+helps distinguish a retained span from an editorial boundary.
+This is an editorial-model concept only; OTIO does not specify
+Stillframe's pointer effects or this policy. No upstream code copied,
+executed or dependency added.
+
+Run `python3 -B Render/test_pointer_split.py`. Use actual output at
+15/30/60 fps with a click already active at 1.6 s; an exact plain
+split must match the unsplit rendered picture. Verify the existing
+cut-owned clock, hide, sparse and multiple touching windows, a
+1 ns removed gap and rate-switch controls. Actual packaged Web editor
+Split, Draft30/Motion60, MP4/GIF and Undo on synthetic numbered
+source/camera and diagnostic stereo; retain original media and old
+manual outputs. Compare decoded IDs, frame PTS, PCM and mask
+controls. Continuous camera routing stays separate from the sampled
+pointer window. No native or whole-app performance claim.

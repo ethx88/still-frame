@@ -1,4 +1,6 @@
-# Stillframe 0.5.146 source preview for macOS
+# Stillframe 0.5.147 source preview for macOS
+
+For an unmasked project, an exact touching Split at the same speed no longer cuts short an already-visible click highlight or truncates the cursor interpolation/smoothing window. The original cut list, source-time mapping and zoom/camera-avoidance clocks stay intact. A real removed gap, any rate change and masked projects retain their previous behavior. This is a rendered pointer-continuity correction, not a native playback or capture-speed claim.
 
 Frame-sampled cursor and click highlights now choose the same zoom window as the existing zoompan output-frame gate. At a precisely retained mixed-speed seam, a floating-point offset could put a click on the wrong side of the already-zoomed image for one frame. The zoom filter, smoothing, continuous click geometry for camera avoidance, source/audio selection and mask policy remain unchanged. This is a rendered-overlay timing correction, not a Mac capture or playback-speed claim.
 

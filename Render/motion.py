@@ -205,8 +205,26 @@ def _cut_end_frames(cuts, fps):
         yield first
 
 
-def cursor_tracks(events, cuts, motion, frames, width, height, smooth):
-    """Project cursor and each click separately, without crossing a cut or hide."""
+def _pointer_windows(cuts):
+    """Only exact touching equal-rate pieces share pointer sample bounds."""
+    bounds = []
+    first = 0
+    for end in range(1, len(cuts) + 1):
+        if (end < len(cuts) and cuts[end - 1].end == cuts[end].start and
+                cuts[end - 1].rate == cuts[end].rate):
+            continue
+        bounds.extend([(cuts[first].start, cuts[end - 1].end)] * (end - first))
+        first = end
+    return bounds
+
+
+def cursor_tracks(events, cuts, motion, frames, width, height, smooth, *,
+                  continuous_splits=False):
+    """Project cursor and each click without crossing a removed gap, rate or hide."""
+    # Keep the exact original cut-frame ownership and source-time mapping.
+    # Only interpolation, smoothing and click lifetime use a continuous
+    # source window when a split removes no source and changes no rate.
+    windows = _pointer_windows(cuts) if continuous_splits and len(cuts) > 1 else None
     times = [e[0] for e in events]
     clicks = [e for e in events if e[3] in ("click", "down", "mousedown")]
     clicks_at = [e[0] for e in clicks]
@@ -222,6 +240,7 @@ def cursor_tracks(events, cuts, motion, frames, width, height, smooth):
             cut_index += 1
             next_cut_frame = next(cut_frames, frames)
         cut = cuts[cut_index]
+        begin, end = windows[cut_index] if windows is not None else (cut.start, cut.end)
         # The first included frame can precede the floating-point offset
         # by a rounding error. Don't read before the selected cut's start.
         source = cut.start + ((t - cut.offset) * cut.rate if t >= cut.offset else 0.)
@@ -234,7 +253,7 @@ def cursor_tracks(events, cuts, motion, frames, width, height, smooth):
                 b, x1, y1, kind = events[i + 1]
                 gap = b - a
                 sparse_next = kind != "hide" and gap > interpolation_gap
-                if kind != "hide" and .00001 < gap <= interpolation_gap and b < cut.end:
+                if kind != "hide" and .00001 < gap <= interpolation_gap and b < end:
                     u = bounded((source - a) / gap, 0, 1)
                     x += u * (x1 - x)
                     y += u * (y1 - y)
@@ -242,8 +261,8 @@ def cursor_tracks(events, cuts, motion, frames, width, height, smooth):
             # points, smear hidden coordinates, or leak samples from a cut.
             if smooth:
                 radius = .09 * smooth
-                left = bisect.bisect_left(times, max(source - radius, cut.start))
-                right = bisect.bisect_left(times, min(source + radius, cut.end))
+                left = bisect.bisect_left(times, max(source - radius, begin))
+                right = bisect.bisect_left(times, min(source + radius, end))
                 if sparse_next:
                     # Keep a sparse hold from anticipating the next position.
                     right = min(right, i + 1)
@@ -265,7 +284,7 @@ def cursor_tracks(events, cuts, motion, frames, width, height, smooth):
             pos = motion.project((x, y), t, width, height, frame=frame)
         pointer.append(pos)
         i = bisect.bisect_right(clicks_at, source + 1e-8) - 1
-        if i >= 0 and clicks_at[i] >= cut.start and source - clicks_at[i] < .38:
+        if i >= 0 and clicks_at[i] >= begin and source - clicks_at[i] < .38:
             halo.append(motion.project(clicks[i][1:3], t, width, height, frame=frame))
             phase.append(bounded(int(11 * (source - clicks_at[i]) / .38), 0, 10))
         else:
