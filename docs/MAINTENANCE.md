@@ -2181,3 +2181,35 @@ actual wide Web A/B cases: 12 GIF pairs / 78 frames each side,
 only the last GCE low byte; all other pairs byte-identical.
 No GIF audio, perceptual quality, playback, performance or native
 macOS claim.
+
+### 0.5.146: Frame-sampled pointer uses the existing zoompan window gate
+
+Motion.filter already admits zoom windows at ceil(position*fps-1e-7).
+The old frame-sampled projection instead bisected continuous float
+positions. A sum such as 2.8000000000000003 could keep the preceding zoom
+in the overlay at frame 168 even though zoompan chose its successor.
+Store the existing admitted frame indices once; both the existing
+filter and frame-sampled cursor/click projection use them with the
+same rightmost-window rule, including coincident quantized boundaries.
+Only the branch choice changes; do not alter zoom coefficients, position
+of events, time-domain smoothing, click lifetime, or output clocks.
+The default continuous projection remains unchanged for camera avoidance;
+the mask and source/audio pipelines are not modified.
+
+Conceptual reference: FFmpeg [n7.1.6 vf_zoompan.c](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/vf_zoompan.c)
+and [vf_overlay.c](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/vf_overlay.c),
+commit `bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee`, LGPL-2.1-or-later
+source headers. Zoompan evaluates on the output frame index; overlay
+evaluates on its own per-frame counter. Use the app's existing output
+frame gate rather than converting back to a floating time for selection.
+No upstream code copied, executed separately or dependency added.
+
+Run `python3 -B Render/test_pointer_zoom_clock.py`. Verify the
+exact 2.8 s mixed-speed seam at 15/30/60 fps, 24 fps off-grid,
+an interval between ticks, and actual RGB positions of a diagnostic
+marker and click accent. Separate unchanged continuous projection from
+frame-sampled projection. Preserve the input media and prior saved
+exports; compare actual editor Draft30/Motion60, manual MP4/GIF
+and Undo, decoded IDs/PTS/PCM and lost-sensitive control. Compression
+and integer crop geometry limit pixel coordinates; do not claim exact
+subpixel alignment, native capture cadence or whole-app speed.

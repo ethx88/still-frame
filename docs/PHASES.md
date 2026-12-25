@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 26/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.145 preview.**
+**Cập nhật: 26/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.146 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1660,3 +1660,28 @@ bên, giữ nguồn và bản đã lưu, Undo chính xác.
 thiết bị macOS được phép; khác biệt mỗi vòng là 10 ms ở ca
 đo, không suy ra độ mượt hiển thị, độ trễ hoặc tốc độ bộ mã hóa.
 Giữ nợ capture và mask native.
+
+### 26/12 · 0.5.146 preview: con trỏ theo đúng cửa sổ zoom ở khung cắt
+
+**Đã làm:** Bộ dựng video đã lượng tử hóa mép cửa sổ zoom theo
+chỉ số khung output; con trỏ và vòng nhấp lại tìm mép bằng thời
+gian float. Ca bốn đoạn 1×/2×/0,5×/1× có offset tích lũy
+2,8000000000000003 s: zoompan đổi tâm ở khung 2,8 s nhưng
+con trỏ/vòng mới vẫn chiếu qua tâm cũ. Dùng chung chỉ số khung
+đã dùng cho zoompan khi chiếu pointer/halo theo từng khung. Không
+đổi công thức, ngưỡng lượng tử, đường easing, interpolation/smoothing,
+chọn sự kiện, nhịp hình/tiếng, vị trí camera avoidance tính theo
+thời gian nhấp liên tục hay luật che.
+
+**Đã kiểm:** Với nguồn tổng hợp dấu xanh cố định và click tím,
+trình FFmpeg thật ở 15/30/60 fps: tâm click lệch ~149 px trên
+khung 320 px ở .145, trong bản sửa nằm sát dấu nguồn (sai số
+cho phép 10 px trong oracle ảnh nén). Kiểm ngay trước/sau mép,
+24 fps không có tick đúng 2,8 s, và zoom ngắn nằm giữa hai tick.
+Đối chiếu trực tiếp cùng đường đồ họa, mốc khung và âm thanh,
+và luồng Web thực với Draft, MP4/GIF và Undo.
+
+**Tiếp theo:** Thử chuỗi zoom/con trỏ khi cuộn và kéo cửa sổ
+trên nguồn quay thật bằng máy macOS được phép; đây chỉ là hiệu
+chỉnh nhánh tọa độ overlay offline, không đo cadence ghi/phát
+native hay độ trễ cảm nhận. Giữ nợ mask/capture native.

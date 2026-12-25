@@ -100,13 +100,16 @@ class Motion:
                 self.starts.extend([a, b])
                 self.values.extend([(cut, z), None])
                 i += 1
+        # Use zoompan's existing output-frame admission for frame-sampled
+        # overlays too. A floating-point edit offset can be just after the
+        # exact tick already selected by zoompan.
+        self.frame_starts = [math.ceil(pos * fps - 1e-7) for pos in self.starts]
 
     def filter(self, width, height):
         if len(self.starts) == 1:
             return f"scale={width}:{height}:flags=lanczos"
         zrows, xrows, yrows = [], [], []
-        for pos, active in zip(self.starts, self.values):
-            first_frame = math.ceil(pos * self.fps - 1e-7)
+        for first_frame, active in zip(self.frame_starts, self.values):
             if not active:
                 zexp, cx, cy = "1", ".5", ".5"
             else:
@@ -128,8 +131,12 @@ class Motion:
                 f":y='ih*({tree(yrows,'on')}-0.5/zoom)'"
                 f":d=1:s={width}x{height}:fps={self.fps}")
 
-    def project(self, point, t, width, height):
-        active = self.values[bisect.bisect_right(self.starts, t) - 1]
+    def project(self, point, t, width, height, *, frame=None):
+        # Camera avoidance still projects continuous click time. Only the
+        # cursor/halo sampled at an actual output frame use the zoompan gate.
+        index = (bisect.bisect_right(self.starts, t) if frame is None else
+                 bisect.bisect_right(self.frame_starts, frame))
+        active = self.values[index - 1]
         x, y = point
         if active:
             cut, zoom = active
@@ -255,11 +262,11 @@ def cursor_tracks(events, cuts, motion, frames, width, height, smooth):
                     if total:
                         x += (sx / total - x) * mix
                         y += (sy / total - y) * mix
-            pos = motion.project((x, y), t, width, height)
+            pos = motion.project((x, y), t, width, height, frame=frame)
         pointer.append(pos)
         i = bisect.bisect_right(clicks_at, source + 1e-8) - 1
         if i >= 0 and clicks_at[i] >= cut.start and source - clicks_at[i] < .38:
-            halo.append(motion.project(clicks[i][1:3], t, width, height))
+            halo.append(motion.project(clicks[i][1:3], t, width, height, frame=frame))
             phase.append(bounded(int(11 * (source - clicks_at[i]) / .38), 0, 10))
         else:
             halo.append(hidden)
