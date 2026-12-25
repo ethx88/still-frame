@@ -78,7 +78,7 @@ if "-/filter_complex" not in args:
     os.execv(ff, [ff, *args])
 dest = Path(args[-1]).resolve()
 assert dest.parent == Path.cwd() and dest.parent.parent == root
-assert dest.name == "output.mp4" and dest.parent.name.startswith(".stillframe-")
+assert dest.name in ("output.mp4", "output.gif") and dest.parent.name.startswith(".stillframe-")
 fast = "-noaccurate_seek" in args
 with (root/"attempts").open("a") as log:
     print("seek" if fast else "sequential", file=log)
@@ -91,6 +91,17 @@ if mode == "full":
     rc = sp.call([ff, *args, "-flags", "+global_header", "-f", "tee", tee])
     (root/"partial").write_text(str(dest.stat().st_size))
     sys.exit(rc)
+if mode == "temporary-output-path":
+    dest.write_bytes(b"partial output")
+    print("Error opening output file " + str(dest) + ".", file=sys.stderr)
+    # An input diagnostic is not the private generated output filename.
+    print("Input diagnostic: " + str(root/"screen.mov"), file=sys.stderr)
+    print("Other encoder diagnostic retained", file=sys.stderr)
+    sys.exit(1)
+if mode == "unavailable-encoder":
+    assert args[args.index("-c:v")+1] == "libx264"
+    args[args.index("-c:v")+1] = "stillframe_test_unavailable_encoder"
+    os.execv(ff, [ff, *args])
 if mode == "quota":
     dest.write_bytes(b"partial output")
     print("[out#0/mp4 @ 0xabc] Error writing trailer: Disk quota exceeded", file=sys.stderr)
@@ -223,6 +234,40 @@ class Storage(unittest.TestCase):
                     with self.assertRaises(OSError) as raised:
                         render.publish_output(file, self.output)
                     self.assertIs(raised.exception, error)
+
+    def test_only_exact_generated_output_path_is_hidden_from_encoder_diagnostics(self):
+        for preview, suffix, action, attempts in (
+            (False, ".mp4", "Export", ["sequential"]),
+            (False, ".gif", "Export", ["sequential"]),
+            (True, ".mp4", "Preview", ["seek", "sequential"]),
+        ):
+            with self.subTest(preview=preview, suffix=suffix):
+                command = self.command(preview)
+                output = self.output if suffix == ".mp4" else self.root/"saved.gif"
+                output.write_bytes(b"previous output")
+                command[command.index("--output")+1] = str(output)
+                (self.root/"attempts").write_text("")
+                result = sp.run(command, env=self.environment("temporary-output-path"),
+                                capture_output=True, text=True, timeout=30)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stderr.strip(),
+                    action + " failed: FFmpeg failed: Error opening output file [temporary output].\n"
+                    "Input diagnostic: " + str(self.source) + "\nOther encoder diagnostic retained")
+                self.assertNotIn('"output"', result.stdout)
+                self.assertEqual((self.root/"attempts").read_text().splitlines(), attempts)
+                self.assertEqual(output.read_bytes(), b"previous output")
+                self.assertFalse(list(self.root.glob(".stillframe-*")))
+
+    def test_actual_unavailable_encoder_keeps_cause_without_generated_path(self):
+        result = sp.run(self.command(False), env=self.environment("unavailable-encoder"),
+                        capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Export failed: FFmpeg failed:", result.stderr)
+        self.assertIn("stillframe_test_unavailable_encoder", result.stderr)
+        self.assertNotIn(str(self.root/".stillframe-"), result.stderr)
+        self.assertNotIn('"output"', result.stdout)
+        self.assertEqual((self.root/"attempts").read_text().splitlines(), ["sequential"])
+        self.assertEqual(self.output.read_bytes(), b"previous output")
 
     def test_unrelated_seek_failure_recovers_even_on_exit_228(self):
         self.assertEqual(self.invoke("recover", True), ["seek", "sequential"])

@@ -832,6 +832,10 @@ def encode(graph, audio, gif, dest, progress, *, quality="balanced", codec="h264
                 why = tail.decode(errors="replace")
                 if "No such filter" in why and "ass" in why:
                     why = "Captions require FFmpeg with libass (brew install ffmpeg-full)."
+                # This exact generated staging filename is deleted on failure
+                # and is not the user's output destination. Keep the cause and
+                # any other source/encoder diagnostics, after classification.
+                why = why.replace(str(dest), "[temporary output]")
                 raise ValueError("FFmpeg failed: " + why.strip())
         except BaseException:
             if proc.poll() is None:

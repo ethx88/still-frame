@@ -1,4 +1,6 @@
-# Stillframe 0.5.139 source preview for macOS
+# Stillframe 0.5.140 source preview for macOS
+
+When FFmpeg reports an ordinary encoder failure, Stillframe replaces only the exact generated staging output filename in that diagnostic with `[temporary output]`. This deleted temporary file is not the user’s destination. The actual error cause and unrelated input/encoder diagnostics remain, as do the existing storage classification, operation labels, retry policy, transport and output/mask behavior. This is not blanket path redaction or a performance change.
 
 On Web, if the selected Source reports no positive picture dimensions at metadata load (even if its clock can advance), a small informational note below the stage says so and points to the existing manual Render preview or available Draft action if the picture is blank. The note is about the load event, not a codec verdict or continuous picture-availability test. It does not start a render, switch media, change playback, or replace real errors and Reload video. Native playback, mask fail-safe and rendered output are unchanged.
 

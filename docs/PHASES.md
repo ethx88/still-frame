@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.139 preview.**
+**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.140 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1423,3 +1423,34 @@ chức năng chọn nguồn và hướng dẫn UI, không phải đo FPS/composi
 chính sách bộ nhớ Main8 của .138 (Main10 vẫn auto); không đổi mask
 tracking. Khi NSH cung cấp sự kiện kích thước/hình sau metadata, đánh
 giá lại hướng dẫn dựa trên sự kiện ấy thay vì đoán bằng bộ đếm giờ.
+
+
+### 25/12 · 0.5.140 preview: thông báo lỗi bộ mã hóa không lẫn tệp dựng tạm
+
+**Vấn đề:** Trên NSH .9 Web/Linux với Draft đã dựng và MP4 trước đó
+đã lưu, một lần xuất MP4 60 fps tiếp theo nhận mã lỗi thật từ FFmpeg
+(không có encoder thử nghiệm). Giao diện .139 báo đúng Export failed,
+giữ Draft, nhưng chèn tên tệp tuyệt đối trong thư mục `.stillframe-*`
+vào thông báo/Details. Tệp tạm này bị dọn sau lỗi, không phải đích xuất
+của người dùng và không giúp xử lý lỗi encoder.
+
+**Đã làm:** Sau đúng các phân loại lỗi hiện có, chỉ thay chuỗi chính
+xác tên tệp xuất tạm do renderer tạo bằng `[temporary output]` trong
+thông báo FFmpeg. Giữ nguyên nguyên nhân, chẩn đoán nguồn khác, lỗi
+dung lượng/quyền ghi, tiền tố Preview/Export, cơ chế retry/cancel,
+đích xuất, lựa chọn Draft và mask. Không phải che mọi đường dẫn hoặc
+đổi bộ mã hóa.
+
+**Nghiệm thu:** Bài kiểm thử lỗi MP4/GIF/Draft với chuỗi chẩn đoán
+riêng và lỗi encoder thực; đích cũ còn nguyên, Draft giữ đúng số lần
+fallback đã có, không tự retry MP4. Web/bridge thực dùng nguồn chuyển
+động tổng hợp và Sensitive mất tracking, giữ Draft30 đang phát/xem
+qua điểm cắt khi job MP4 60 fps đang chờ; lỗi thật, thử lại bằng một
+Click mới, cùng thông số và receipt mới. So sánh độc lập IDs, PTS
+phân số, PCM stereo và tệp export trước-sau; mask che kín vẫn đen
+hoàn toàn. Không đo hiệu năng hay FPS compositor.
+
+**Tiếp theo:** Kiểm lỗi thiết bị/bộ mã hóa và chuyển động thật trên
+Mac cloud được phép, giữ thông tin chẩn đoán hữu ích và ngăn nhầm
+receipt; không đổi AVPlayer/ScreenCaptureKit hoặc tối ưu tracking
+mask khi chưa có bằng chứng native.
