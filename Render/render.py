@@ -184,6 +184,28 @@ def projected_camera_clock(path, stream):
         return False
 
 
+def exact_speed_cuts(cuts):
+    """The already projected source ticks map to an exact 120 Hz edit grid."""
+    if len(cuts) < 2 or not any(c.rate == 2 for c in cuts):
+        return False
+    elapsed = Fraction(0)
+    for cut in cuts:
+        a, b, rate, offset = (Fraction(str(v)) for v in
+                              (cut.start, cut.end, cut.rate, cut.offset))
+        # Only exact AVTB source edges and whole 60 Hz output ranges.
+        # Do not approximate a user's fractional edge or accumulated offset.
+        if (rate not in (Fraction(1, 2), 1, 2) or
+                any((t * 60).denominator != 1 or
+                    (t * 1_000_000).denominator != 1 for t in (a, b)) or
+                offset != elapsed):
+            return False
+        length = (b - a) / rate
+        if (length * 60).denominator != 1:
+            return False
+        elapsed += length
+    return True
+
+
 def first_camera_frame(path, stream, cuts, fps, frames):
     """Hide the first-frame clones from fps without discarding real black frames."""
     # A late camera may begin with an empty edit. Only use
@@ -357,6 +379,7 @@ class Graph:
         self.masks, self.draft = [], False
         self.plain_grid = False
         self.camera_grid = False
+        self.speed_grid = False
         self.seek_seconds, self.allow_seek = 0, False
         self.grouped_audio = False
 
@@ -464,7 +487,13 @@ class Graph:
         restore_grid = (grid_track and not seek and integer_cuts and
                         all(c.rate == 1 and t == round(t * 30) / 30
                             for c in self.cuts for t in (c.start, c.end)))
-        grid = "settb=1/60," if restore_grid else ""
+        # At 2×, projected source ticks lie on the 120 Hz edit lattice.
+        # Only restore that lattice when every original retained range maps
+        # exactly to a whole 60 Hz output interval. Otherwise keep AVTB.
+        restore_speed = (self.speed_grid and label == "screen" and self.fps == 60 and
+                         not seek and integer_cuts and exact_speed_cuts(self.cuts))
+        grid = ("settb=1/120," if restore_speed else
+                "settb=1/60," if restore_grid else "")
         self.add(chain + f"setpts='{clock}',{grid}"
                  f"fps={self.fps}:start_time=0:eof_action=pass,tpad=stop_mode=clone:stop={self.frames},"
                  f"trim=end_frame={self.frames},settb=1/{self.fps},setpts=N,setsar=1[{label}]")
@@ -951,6 +980,21 @@ def render(args):
                 source.get("start_pts") == 0 and source.get("start_time") == "0.000000" and
                 projected_camera_clock(assets["screen"], source) and
                 projected_camera_clock(assets["camera"], streams["camera"]["video"]))
+            # Mixed 1×/2×/0.5× screen-only 60 fps Natural H.264. The
+            # fps filter above projects real input PTS, including irregular
+            # source timestamps, before transforming the edited clock.
+            # Inactive event metadata does not affect these pictures.
+            speed_assets = (set(assets) == {"screen"} or
+                            (set(assets) == {"screen", "events"} and
+                             style.get("showCursor") is False and
+                             style.get("showClicks") is False))
+            graph.speed_grid = (
+                (plain_manual or (getattr(args, "preview_job", False) and graph.draft)) and
+                grade == "none" and fps == 60 and args.codec == "h264" and
+                not graph.masks and not zooms and not subtitles and
+                omitted_camera is None and omitted_mic is None and speed_assets and
+                source.get("start_pts") == 0 and source.get("start_time") == "0.000000" and
+                projected_camera_clock(assets["screen"], source))
             audio = graph.compose(assets, streams, style, zooms, subtitles, w, h, gif)
             dest = Path(tmp)/("output" + suffix)
             try:
