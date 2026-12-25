@@ -2032,3 +2032,53 @@ Undo actions still save correctly. The actual prior Draft receipt and file
 remain verified through an unchanged edit, and saved export/source pins
 remain intact.
 No native capture or general performance claim.
+
+ 
+### 0.5.143: Exact mixed-speed projected 60 fps clock
+
+At 2×, a projected 60 Hz source tick can fall exactly halfway between
+two 60 Hz output ticks. AVTB quantization before the final fps filter
+can move a half tick to the wrong side of FFmpeg's existing nearest
+rounding. For the measured 1×/2×/0.5× edit, restore 1/120 **after**
+source sample admission and edit timestamp mapping, not before
+input projection. Restrict the guard to exact integer-microsecond
+and 60 Hz source cut edges, exact whole 60 Hz output slice lengths
+and offsets reconstructed from the declared cuts with Fraction,
+multiple effective runs and at least one 2× rate. The admitted rates
+can be any subset of 0.5×, 1×, 2× that contains 2×; two separated
+all-2× runs are eligible. No approximate
+true-CFR detector: MOV/MP4 H.264 upright zero origin and exact
+average 60 are metadata guards; the already existing fps=60
+projection uses real input presentation timestamps, including
+VFR picture holds/skips. The change affects only Natural H.264
+60 fps sequential screen-only Draft/manual output, with absent
+events or both explicit pointer switches off. Exclude mask,
+camera, separate mic, zooms, captions, all other rates/fps/codecs,
+off-grid edges, input seek and omitted assets. Keep real audio cuts,
+encoder configuration, other grid decisions and fallback policy.
+
+Conceptual upstream: FFmpeg [n7.1.6 vf_fps.c](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/vf_fps.c#L107-L112)
+and timestamp rescaling around L249, commit
+`bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee`, LGPL-2.1-or-later source
+header. The existing nearest rounding is not changed; restore only
+the exactly representable edited lattice. No upstream code copied,
+run separately or added as dependency. No new packet scan.
+
+Run `python3 -B Render/test_speed_grid.py`. The source-PTS oracle
+rounds actual decoded input timestamps onto the existing 60 Hz
+projected clock, keeping the last frame on a tie, then independently
+maps retained intervals/rates onto rational output ticks. Compare
+ordinary CFR and exact-average adversarial VFR (not equivalent
+physical cadence). Direct renderer A/B of 22 synthetic cases:
+five eligible 210-slot pairs correct 21 positions each (including
+an exact touching equal-rate Split with encoded/PCM equivalence to
+its unsplit counterpart); two separated all-2× runs correct 37 of
+48 positions. Six eligible pairs match the projected ID oracle.
+16 excluded pairs retain exact filter graph and encoded bytes,
+including full opaque mask. Independently decode exact PCM from
+the source sample slices, standard atempo/limiter and AAC; validate
+output PTS, source identity and prior receipts. Actual Web editor
+test applies 2× from a precisely selected Source interval, checks
+Motion60 vs manual60, excluded Draft30, playback across the rate
+boundary and exact Undo. Do not treat the projected grid as physical
+capture FPS, a native playback guarantee or encoding latency claim.

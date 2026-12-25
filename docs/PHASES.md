@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.142 preview.**
+**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.143 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1525,3 +1525,57 @@ phải bằng chứng AVPlayer/capture native, FPS hay độ trễ.
 **Tiếp theo:** Kiểm thao tác Zoom và phát native trên Mac cloud
 được phép khi có, đo luồng capture/window-drag thực tế. Giữ nợ
 tracking mask native riêng; không có thêm giả định FPS hay tốc độ.
+
+ 
+### 25/12 · 0.5.143 preview: nhịp 2× đều trong đoạn dựng hỗn hợp 60 fps
+
+**Vấn đề:** Nguồn tổng hợp 60 fps lưu đúng 240 hình có mã ID và
+PTS. Đoạn giữ [1,25;2,25) ở 2× trong bản dựng 1×/2×/0,5× có
+30 hình ở đầu ra 60 fps, nhưng bản .142 lấy ID 76,77,80,82…
+thay vì 75,77,79,81…; 9 bước 1 tick, 11 bước 2 tick, 9 bước
+3 tick. AVTB microsecond làm sai việc làm tròn mốc nửa tick
+trước bộ lọc fps cuối, dù PTS đầu ra vẫn đều.
+
+**Đã làm:** Chỉ nhánh Natural H.264 60 fps màn hình, gồm Motion
+Draft 60 và MP4 tay đủ điều kiện, khôi phục time base 1/120 sau
+khi đã chiếu timestamp nguồn qua fps=60 và quyết định cắt/tốc độ.
+Yêu cầu ít nhất một đoạn 2×, tốc độ thuộc tập 0,5×/1×/2× (không
+bắt buộc đủ cả ba; kể cả các đoạn rời đều 2×), nhiều đoạn giữ
+hiệu lực sau gộp,
+biên nguồn đúng cả hai lưới 60 Hz và microsecond, offset và độ
+dài mỗi đoạn đầu ra nguyên tick 60 Hz theo Fraction chính xác.
+Nguồn MOV/MP4 H.264 thẳng, mốc 0, average đúng 60 là ràng buộc
+metadata, không khẳng định CFR. Không quét thêm packet. VFR
+vẫn đi qua phép chiếu timestamp thực có sẵn; không tạo hình
+thật ở chỗ nguồn giữ/mất. Chỉ cho tệp event sẵn có khi tắt rõ
+cả con trỏ và click; không mở sang camera, mic riêng, mask,
+zoom, caption, hiệu ứng khác, biên lệch, fps/codec khác hoặc
+seek dựa vào đầu vào. Audio và PTS đầu ra giữ nguyên.
+
+**Nghiệm thu:** Kiểm A/B trực tiếp 22 nhóm dữ liệu tổng hợp:
+sáu nhóm đủ điều kiện, trong đó năm nhóm (CFR/VFR average
+đúng 60, Draft/MP4, event không hoạt động và Split liền kề
+cùng tốc độ) mỗi nhóm sửa 21 vị trí 2×, khớp 210/210 ID chiếu.
+Split 2× liền kề giữ đúng byte và PCM so với bản chưa Split.
+Hai đoạn rời đều 2× sau trim sửa thêm 37 vị trí, khớp 48/48
+ID chiếu. Cả 29 bước CFR 2× trong ca hỗn hợp đều tăng 2 tick.
+Nguồn VFR thực có khoảng 1/120, 1/40, 1/60 giây, 240 ID
+giải mã nhưng lưới chiếu chỉ 121 ID khác nhau, đối chứng
+độc lập từ PTS thật. 16 đường loại trừ giống byte, gồm VFR
+average lệch, fps30, Mono, active event, mask, zoom/caption,
+tốc độ khác, biên nguồn/đầu ra lệch, không 2×, một đoạn,
+webcam, mic và HEVC. PCM stereo khớp nguồn tham chiếu độc
+lập ở nhóm đủ điều kiện; hai test mới đỏ ở .142, xanh ở
+bản mới. Kiểm UI thực đóng gói NSH .9: chọn chính xác đoạn Source,
+đổi thành 2×, Draft30/Motion60, MP4 60 và Undo. Trên Web
+compact VFR, 21 vị trí lệch của cả Motion60 và MP4 đã về
+oracle, các tệp không đủ điều kiện/Undo giữ byte. Kiểm ảnh
+đứng tại các mốc đầu ra nguyên millisecond, phát qua mép
+2×/0,5× bằng cùng player, PTS, PCM, mask che kín, nguồn và
+receipt cũ; callback hình khi đang phát là phép quan sát
+có giới hạn, không phải bộ đếm hình rơi.
+
+**Tiếp theo:** Xác minh FPS thực đã ghi và xem trên Mac cloud
+được phép; không nới điều kiện sang FPS/tốc độ khác khi chưa
+có oracle riêng. Không đo hay hứa tốc độ mã hóa, capture/window
+drag, AVPlayer, hoặc tối ưu tracker mask từ kiểm Linux này.
