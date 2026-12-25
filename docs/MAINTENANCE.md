@@ -1910,3 +1910,42 @@ video PTS and independent retained-window IDs, complete PCM including
 AAC padding and saved output/source pins. In-browser frame callbacks
 and canvas reads are not a synchronized compositor recording; report
 only bounded sampled picture comparisons, not smooth/native FPS.
+
+
+### 0.5.140: Exact generated encoder output path in failure diagnostics
+
+A genuine ordinary FFmpeg encoder failure in the Web editor displayed
+its absolute, generated `.stillframe-*/output.mp4` pathname in the
+error footer/Details. It is a deleted staging file, not the user's
+destination. After existing storage, group, cancellation and libass
+classification, replace only the exact staging output pathname in the
+returned encoder diagnostic with `[temporary output]`. Preserve the
+actual cause, unrelated input/encoder diagnostics, operation labels,
+user destination guidance and all existing retry/cleanup/publication
+semantics. This deliberately does not redact other paths or promise to
+sanitize an arbitrary/truncated diagnostic.
+
+Conceptual upstream: FFmpeg [n7.1.6 CLI](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/fftools/ffmpeg.c),
+commit `bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee`, LGPL-2.1-or-later
+(source header/COPYING.LGPLv2.1; distribution configuration separate).
+The CLI propagates parse/transcode errors through cleanup and process
+return. Stillframe must use its existing actual process result and
+validated file/receipt, not a progress or invocation as success. No
+upstream code copied, run as a separate project or added as dependency.
+
+Run `python3 -B Render/test_encoder_storage.py`. The targeted regression
+checks exact generated-path replacement with other input diagnostics
+retained for MP4, GIF and the pre-existing Draft fallback; it also runs
+a real unavailable-encoder error through an isolated test wrapper.
+The negative controls retain the original output, no MP4 retry, storage
+classification and temp cleanup. Genuine NSH .9 Web/bridge differential
+with numbered synthetic H.264 and signed diagnostic stereo PCM keeps
+a rendered Draft30 playing through an accepted, held MP4 60 job. Only
+the test-owned encoder invocation is faulted; actual FFmpeg exits nonzero.
+Explicit Go across a retained cut, playing, disabled mutation controls,
+prior output and Draft pins, no stale Copy path or automatic retry,
+manual retry with new receipt/same settings, rational frame timestamps
+and independent picture/audio oracle are checked. A lost-sensitive
+mask fixture remains opaque black. The output/path classification is
+not a claim about encoder availability, live capture, native Mac,
+compositor FPS or performance.
