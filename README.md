@@ -1,4 +1,6 @@
-# Stillframe 0.5.140 source preview for macOS
+# Stillframe 0.5.141 source preview for macOS
+
+In a confirmed Web Motion Draft 60, Prev cut and Next cut now use the existing exact inverse-mapped 60 Hz presentation seek when a retained start coincides with a frame tick. This avoids showing the preceding picture at a fractional-millisecond seam such as 65/60 s. When the intended tick was rounded away by the renderer (a very short final retained run), no new picture exists: the tested Web player clamps to its last available picture while the logical cut target remains exact. The edit clock still uses the exact retained source start. Distinct off-grid cuts, Source, regular Draft 30, typed Go, scrubbing, one-second nudges, native playback dispatch, renderer and masks remain unchanged.
 
 When FFmpeg reports an ordinary encoder failure, Stillframe replaces only the exact generated staging output filename in that diagnostic with `[temporary output]`. This deleted temporary file is not the user’s destination. The actual error cause and unrelated input/encoder diagnostics remain, as do the existing storage classification, operation labels, retry policy, transport and output/mask behavior. This is not blanket path redaction or a performance change.
 

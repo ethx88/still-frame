@@ -434,6 +434,17 @@ export function Editor(props: any) {
     seekFromTransportControl(rendered() ? toSource((position() ?? 0) + delta) : playhead() + delta);
   }
 
+  // Presentation-only dispatch for explicit Web Motion60 frame/cut controls.
+  // Exact inverse source equality recognizes round-trip ULPs at a kept seam;
+  // no time tolerance, logical position adjustment, or general seek snapping.
+  function motion60DisplaySeek(sourceSeconds: number, outputSeconds: number) {
+    const tick = Math.round(outputSeconds * 60);
+    const at = tick / 60;
+    return Number.isSafeInteger(tick * 1000) && outputSeconds >= 0 &&
+      outputSeconds < duration() && at < duration() && toSource(at) === sourceSeconds
+      ? Math.ceil(tick * 1000 / 60) / 1000 : undefined;
+  }
+
   // Only an explicitly selected Motion Draft has a known 60 Hz rendered
   // clock. Source, standard Draft and the export preference keep 30 Hz steps.
   const keyStepHz = () => rendered() && props.draftProfile?.() === "motion60" ? 60 : 30;
@@ -464,21 +475,19 @@ export function Editor(props: any) {
     // mapped Motion Draft tick, ask for the first whole millisecond in that
     // picture (at most 2/3 ms later). This also handles roundoff when reversing
     // from an aligned end, without snapping the logical source/edit clock.
-    // Keep distinct off-grid, native, non-keyboard, clamped end and other
-    // media seeks on their previous path.
-    const displayTick = Math.round(t * hz);
-    const displayAt = displayTick / hz;
-    const draftKeySeek = webMedia && draft && hz === 60 &&
-      Number.isSafeInteger(displayTick * 1000) && t >= 0 && t < duration() &&
-      displayAt < duration() && toSource(displayAt) === next
-      ? Math.ceil(displayTick * 1000 / hz) / 1000 : undefined;
+    // Keep distinct off-grid, native, clamped end and other media seeks on
+    // their previous path, except the explicit Motion60 cut controls below.
+    const draftKeySeek = webMedia && draft && hz === 60
+      ? motion60DisplaySeek(next, t) : undefined;
     seekFromTransportControl(next, draftKeySeek);
     // seek clears the sequence. Never carry overshoot into the reverse step.
     if (t > 0 && t < (draft ? duration() : length) && rendered() === draft) arrowRun = run;
   }
 
-  // Navigate strictly between retained starts, not discarded ends. seek()
-  // already maps a kept source start to its exact seam on the draft clock.
+  // Navigate strictly between retained starts, not discarded ends. Keep
+  // that exact source coordinate for the edit clock. On confirmed Web
+  // Motion60 only, use the same presentation rule as a frame key so the
+  // fractional-ms cut seam cannot show the preceding retained picture.
   function jumpCut(forward: boolean) {
     const clips = segments(), time = playhead();
     let lo = 0, hi = clips.length;
@@ -488,7 +497,11 @@ export function Editor(props: any) {
       else hi = mid;
     }
     const target = clips[forward ? lo : lo - 1];
-    if (target) seekFromTransportControl(target.start);
+    if (target) {
+      const t = webMedia && rendered() && props.draftProfile?.() === "motion60"
+        ? toOutput(target.start) : null;
+      seekFromTransportControl(target.start, t === null ? undefined : motion60DisplaySeek(target.start, t));
+    }
   }
 
   function jump() {

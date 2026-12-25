@@ -1949,3 +1949,45 @@ and independent picture/audio oracle are checked. A lost-sensitive
 mask fixture remains opaque black. The output/path classification is
 not a claim about encoder availability, live capture, native Mac,
 compositor FPS or performance.
+
+
+### 0.5.141: Explicit Web Motion60 retained-cut presentation seek
+
+On the packed .9 Web/Chromium fixture, the logical retained cut at
+output 65/60 seconds maps to source 2.4 seconds, but the old Prev/Next
+cut dispatch presented time 1.083 and the preceding decoded frame
+(ID 105 rather than ID 144). A 31/60 cut rounded up correctly. Use
+the existing exact inverse-source Motion60 presentation condition
+from .131 for explicit Prev/Next cut only on the confirmed Web Motion60
+player. On an eligible target, ask for the first whole millisecond
+inside the intended tick; when that picture exists this avoids the
+preceding picture. A very short final retained run can round away in
+the renderer, so no new picture exists and the tested Web player clamps
+to the last available picture while the logical source cut stays exact.
+No second command or logical clock change.
+The shared arithmetic of the previous frame-key rule is unchanged.
+Keep distinct off-grid cuts, typed Go, scrub, Source, regular Draft30,
+one-second nudges and native dispatch on the existing paths. No changes
+to rendering, sampling, profile ownership, mask, history or export.
+
+Conceptual upstream: MLT [v7.30.0 producer seek](https://github.com/mltframework/mlt/blob/v7.30.0/src/framework/mlt_producer.c),
+commit `d6eaddcf916b1f7f560ea3325ca407acf52770b4`, LGPL-2.1-or-later
+(source header/COPYING). Its producer seeks separate the cut-relative
+playhead from the absolute frame property. Stillframe uses a different
+seconds-based NSH VideoRef and retains its exact source coordinate; only
+the proven Web Motion60 presentation dispatch is adapted. No MLT code
+copied, executed or added as a dependency.
+
+Run `python3 -B tests/check-motion-cut-seeks.py` with the pinned NSH CLI.
+The trace verifies 40 single Seek commands from four headless host/edge
+fixtures, including ordinary Source/Draft30 and typed controls. A separate
+actual packed-Web comparison checks independently numbered moving H.264
+pictures at two seams, round-up/round-down and a distinct off-grid cut,
+mixed rates, both directions, consecutive clicks and keyboard activation,
+exact source Mark In/Trim and Undo, old output receipts, opaque lost-mask
+output, and decoded rational frame PTS and stereo PCM from retained
+source slices. A separate 1/240-second final-run control has 65 actual
+Motion60 frames, not a frame at tick 65: old/new both show last decoded
+frame 64 (source ID 105), preserve exact source Mark In/Trim at 2.4 s
+and Undo, and have identical rendered files. Do not treat headless macOS dispatch or sampled browser
+pictures as native playback, compositing FPS or measured seek latency.

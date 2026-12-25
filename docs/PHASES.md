@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.140 preview.**
+**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.141 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1454,3 +1454,41 @@ hoàn toàn. Không đo hiệu năng hay FPS compositor.
 Mac cloud được phép, giữ thông tin chẩn đoán hữu ích và ngăn nhầm
 receipt; không đổi AVPlayer/ScreenCaptureKit hoặc tối ưu tracking
 mask khi chưa có bằng chứng native.
+
+
+### 25/12 · 0.5.141 preview: chọn đúng cảnh khi Prev/Next cut trong Motion Draft 60
+
+**Vấn đề:** Với Draft60 đã dựng trên Web/Linux, biên giữ lại đúng
+khung 65/60 giây (nguồn 2,4 giây) bị trình phát biểu diễn thành
+1,083 giây. Prev cut và Next cut đã chọn đúng tọa độ nguồn nhưng
+ảnh dừng là hình 64, dấu nguồn 105 ở cảnh trước, thay vì hình 65,
+dấu 144. Biên 31/60 giây là đối chứng trình phát làm tròn lên.
+
+**Đã làm:** Chỉ với nút Prev cut/Next cut trong Motion Draft60
+đã xác nhận trên Web, dùng cùng quy tắc trình bày của bước phím
+0.5.131: khi điểm nguồn chính xác bằng phép đổi ngược của tick
+60 Hz, yêu cầu millisecond nguyên đầu tiên nằm trong hình. Tại
+65/60, đích hiển thị là 1,084 giây, tọa độ nguồn vẫn 2,4 giây.
+Nếu đoạn giữ lại cuối quá ngắn và renderer làm tròn mất tick đó,
+không có hình mới để hiển thị; Web đã thử nghiệm giữ hình cuối
+giải mã được, tọa độ cắt logic vẫn chính xác. Không thêm dung sai
+làm tròn hoặc tua lần hai. Giữ nguyên mốc
+ngoài lưới, gõ Go, scrub, nút ±1 s, Source, Draft30, xử lý native,
+renderer, lịch sử, mask và tệp xuất.
+
+**Nghiệm thu:** Kiểm lệnh Seek headless theo từng thao tác cho
+Motion60 Web, biên lên/xuống, điểm ngoài lưới, Go, Source, Draft30
+và fixture host macOS (không phải AVPlayer thật). NSH Web đóng gói
+thực tế dùng nguồn 60 fps đánh dấu hình/PTS, tempo hỗn hợp, biên
+ngoài lưới và mask mất tracking che kín. Kiểm Prev/Next bằng click
+và Enter, nhấn kế tiếp, Mark In/Trim chính xác mốc nguồn và Undo.
+Đối chứng đoạn cuối 1/240 giây cho 65 hình đã dựng: không
+có hình 65, trình phát giữ hình 64 (dấu 105), Mark In/Trim lưu
+đúng nguồn 2,4 giây và Undo khôi phục. Đối chiếu khung hình giải
+mã và PTS hữu tỉ, PCM stereo với nguồn độc lập; tệp xuất và
+nguồn giữ nguyên. Đây không phải bằng chứng
+độ trễ tua, tốc độ thu hình hay thông số native.
+
+**Tiếp theo:** Kiểm hiển thị tại biên và tua nhanh bằng AVPlayer
+trên máy Mac cloud được phép; đo chuyển động cuộn/kéo thực tế.
+Không suy ra hành vi native từ trình duyệt.
