@@ -564,13 +564,22 @@ class Graph:
                       and 0 < round(stop*48000)-round(offset*48000) <= 400}
         if len(short_fast) > 8:
             short_fast.clear()
+        # A single atempo=0.5 can also flush no samples for a retained
+        # source slice no longer than one 60 Hz step. Supply bounded,
+        # zero-only tail context after trim, never neighboring source audio.
+        short_slow = {i for i, (begin, finish, rate, offset, stop) in enumerate(runs)
+                      if rate == .5 and 0 < round(finish*48000)-round(begin*48000) <= 800
+                      and 0 < round(stop*48000)-round(offset*48000) <= 1600}
+        if len(short_slow) > 8:
+            short_slow.clear()
         final = []
         for i, (begin, finish, rate, offset, stop) in enumerate(runs):
             samples = round(stop*48000) - round(offset*48000)
             if samples <= 0:
                 self.add(f"[{label}in{i}]anullsink")
                 continue
-            context = ["apad=pad_len=9600"] if i in short_fast else []
+            context = (["apad=pad_len=9600"] if i in short_fast else
+                       ["apad=pad_len=3200"] if i in short_slow else [])
             parts = [f"atrim=start={fmt(begin)}:end={fmt(finish)}", "asetpts=PTS-STARTPTS",
                      *context, *tempo(rate), f"apad=whole_len={samples}", f"atrim=end_sample={samples}",
                      "asetpts=N/SR/TB"]

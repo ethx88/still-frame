@@ -2082,3 +2082,58 @@ test applies 2× from a precisely selected Source interval, checks
 Motion60 vs manual60, excluded Draft30, playback across the rate
 boundary and exact Undo. Do not treat the projected grid as physical
 capture FPS, a native playback guarantee or encoding latency claim.
+
+
+### 0.5.144: A bounded 0.5x retained audio tail context
+
+The established 4x context remains untouched. On the tested FFmpeg
+7.1.6 host, a single atempo=0.5 flush of 768 retained samples may
+return zero samples, so the existing output padding yields complete
+digital silence for the user's 1,536-sample slowed range. Count
+effective source runs (after touching same-rate coalescing). Admit
+only exact declared rate .5, positive rounded 48 kHz source range
+length <=800 samples and positive rounded output length <=1600
+samples, no more than 8 eligible runs per track. Append 3,200 zeros
+after the existing atrim (not to the source track), then the existing
+tempo, precise output trim/pad and concat. This is bounded added
+context, not a promise of reconstructed, pitch-perfect or longer
+speech. The added context contains only zeros, not extra discarded source
+samples. Existing decoding and resampling can already spread a coded
+marker near a boundary; downstream cleanup, normalization, limiter and
+AAC can change neighboring samples or the full mix. No global clock
+correction, filter coefficient or video/mask change.
+
+Conceptual upstream FFmpeg [n7.1.6 af_atempo.c](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/af_atempo.c#L236-L269)
+and [fragment flush](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/af_atempo.c#L830-L920),
+commit `bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee`,
+LGPL-2.1-or-later in source header. WSOLA is a windowed
+overlap algorithm; the tested input may end before it has a usable
+fragment. Preserve the installed filter and supply only zero context
+to the already-selected slice. No upstream code copied/executed
+separately or added dependency.
+
+Run `python3 -B Render/test_short_slow_audio.py` alongside the prior
+4x regression. Test exact 800/801 declared sample boundary, 8/9
+runs, merged same-rate slices, no other rates, signed diagnostic
+channel polarity and true silence with opposite-channel discarded
+neighbors. The independent oracle physically slices source bytes,
+appends zeros, uses float format as in the actual audio path, and
+compares the retained output before AAC, including exact other
+kept samples. The direct old/new check on 19 paired MP4s keeps
+all 1,109 decoded video slots and clocks intact; 11 excluded/silent
+pairs byte-identical and 8 eligible pairs change audio. System PCM,
+separate lossless ALAC and AAC mic, 44.1 kHz source, both tracks,
+camera and lost-sensitive mask controls. A longer 0.5x cleanup/normalize
+case is excluded by length, not by effect switches. Eligible tiny
+runs still pass through the existing effects. Five additional direct
+pairs cover ALAC mic start 1.404 s inside the short slice, 1.420 s
+after it (unchanged silent retained slice), and tiny mic cleanup,
+normalize, or both. All ten full decoded PCM outputs match the
+independently sliced source plus original downstream processing.
+The same real packed Web
+entrypoint selects the 16 ms range, applies .5x, renders, exports
+and Undoes; independently derive PCM from the physically retained
+slices and actual rendered duration. Existing normal-speed output
+duration rounding and AAC padding are not newly fixed by this path.
+No native, physical listening, measured speed or general audio quality
+claim.
