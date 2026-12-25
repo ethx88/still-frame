@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.144 preview.**
+**Cập nhật: 26/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.145 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1622,3 +1622,41 @@ là đánh giá nghe hay chứng nhận chất lượng/đồng bộ thu thật.
 **Tiếp theo:** Xác minh tiếng nói/cú nhấp thực và thiết bị ghi trên
 Mac được phép trước khi cân nhắc mở rộng ngưỡng hoặc điều chỉnh
 cách đổi tốc độ; giữ nguyên điều kiện khác và nợ mask/capture native.
+
+
+### 26/12 · 0.5.145 preview: đúng nhịp mép vòng lặp GIF 15 fps
+
+**Đã làm:** Định dạng GIF chỉ biểu diễn mốc theo đơn vị 10 ms.
+Nút xuất GIF luôn chọn 15 fps; trước đây bộ dựng giữ khung cuối
+7 đơn vị dù lưới thời gian của cả N khung cần lần lượt 7 hoặc 6.
+Dùng đúng hiệu hai mốc làm tròn N×100/15 và (N−1)×100/15 để
+có thời điểm kết vòng gần nhất với N/15 giây của số khung thực sự
+dựng, không phải hiệu chỉnh thời lượng nguồn đã cắt. Khung cuối
+giữ 6 hoặc 7 đơn vị, không bằng 0. Không đổi lấy mẫu hình, mốc
+các khung trước, palette, trong suốt, vòng lặp, MP4/Draft, tiếng,
+mask hay các FPS GIF khác được gọi riêng qua CLI.
+
+**Đã kiểm:** Bản .144 NSH Web/Linux thực dùng Source Trim hoặc
+2× chọn đoạn có 2/5/8 khung GIF: vòng dài 14/34/54 centigiây
+thay vì 13/33/53; đối chứng 3 khung đúng 20. Tín hiệu stereo
+và mã hình nguồn/webcam độc lập, vị trí bị che kín, các bản đã
+xuất và Undo giữ nguyên. Đối chiếu 20 cặp GIF dựng trực tiếp
+(151 khung mỗi bên) trên cùng nguồn cho thấy 9 cặp đủ điều kiện
+chỉ thay đúng một byte thời gian trong Graphic Control Extension
+của khung cuối (7→6); toàn bộ RGBA giải mã, mốc và khoảng
+giữ trước, bảng màu, vòng lặp vô hạn và các khối khác giữ nguyên;
+131 GCE của khung cập nhật mang cờ trong suốt, không có nghĩa
+131 ảnh RGBA đã ghép phải trong suốt. 11 cặp còn lại trùng từng
+byte, gồm 1/3/4/6/7/30 khung, FPS CLI 10/24/25/30/60.
+Có nguồn nhịp không đều (144 mã hình khác nhau, khoảng mốc 1/60
+và 1/30), hình lặp tĩnh, đoạn tách/đổi tốc, webcam và đối chứng
+che đen toàn màn hình. Bốn ca Web thật ở 1280×780 đối chiếu 12
+cặp GIF (78 khung mỗi bên) và 8 cặp Draft60/MP4 (108 khung mỗi
+bên): 5 GIF chỉ thay một byte cuối; các cặp còn lại giống từng byte,
+mã hình/mốc và PCM stereo đo độc lập khớp, 7 POST mỗi ca mỗi
+bên, giữ nguồn và bản đã lưu, Undo chính xác.
+
+**Tiếp theo:** Kiểm tra phát GIF dài và nguồn quay thật trên
+thiết bị macOS được phép; khác biệt mỗi vòng là 10 ms ở ca
+đo, không suy ra độ mượt hiển thị, độ trễ hoặc tốc độ bộ mã hóa.
+Giữ nợ capture và mask native.
