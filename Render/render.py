@@ -44,7 +44,7 @@ def binary(name):
 
 def probe(path):
     args = [binary("ffprobe"), "-v", "error", "-protocol_whitelist", "file",
-            "-show_entries", "stream=codec_type,codec_name,width,height,avg_frame_rate,start_time,nb_frames,start_pts,duration_ts,time_base,sample_rate:stream_tags=rotate:stream_side_data=side_data_type,displaymatrix,rotation:format=duration",
+            "-show_entries", "stream=codec_type,codec_name,profile,pix_fmt,width,height,coded_width,coded_height,avg_frame_rate,start_time,nb_frames,start_pts,duration_ts,time_base,sample_rate:stream_tags=rotate:stream_side_data=side_data_type,displaymatrix,rotation:format=duration",
             "-of", "json", str(path)]
     proc = subprocess.run(args, capture_output=True, timeout=45)
     if proc.returncode:
@@ -59,11 +59,23 @@ def probe(path):
 def draft_decoder_threads(source, *, preview_draft, has_masks):
     """Bound screen decoder memory on the measured class of high-rate drafts."""
     if (not preview_draft or has_masks or
-            os.environ.get("STILLFRAME_LIMIT_DRAFT_DECODER", "1") != "1" or
-            source.get("codec_name") != "h264"):
+            os.environ.get("STILLFRAME_LIMIT_DRAFT_DECODER", "1") != "1"):
+        return 0
+    codec = source.get("codec_name")
+    if codec not in ("h264", "hevc"):
         return 0
     try:
         rate = Fraction(source["avg_frame_rate"])
+        if codec == "hevc":
+            # Only the measured 4K landscape Main 8-bit, exact-average 60
+            # class. Main 10 stays on auto because its timing trade-off was
+            # not acceptable. An average rate is not proof of physical CFR.
+            measured = (source.get("profile") == "Main" and
+                        source.get("pix_fmt") == "yuv420p")
+            return 4 if (measured and rate == 60 and
+                         (source["width"], source["height"]) == (3840, 2160) and
+                         (source.get("coded_width"), source.get("coded_height")) == (3840, 2160) and
+                         mask_source_upright(source)) else 0
         # The measured exact averages 30 and 30000/1001 are not claims
         # of CFR; preserve the older >=50 gate and other exclusions.
         if (source["width"] * source["height"] >= 3840 * 2160 and

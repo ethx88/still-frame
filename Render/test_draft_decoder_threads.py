@@ -56,6 +56,28 @@ class DecoderBudget(unittest.TestCase):
             self.assertEqual(self.budget(screen(avg_frame_rate=rate)), 0)
 
     @patch.dict("os.environ", {"STILLFRAME_LIMIT_DRAFT_DECODER": "1"})
+    def test_exact_4k_hevc_sixty_main_only(self):
+        src = screen(codec_name="hevc", avg_frame_rate="60/1", profile="Main", pix_fmt="yuv420p",
+                     coded_width=3840, coded_height=2160)
+        self.assertEqual(self.budget(src), 4)
+        self.assertEqual(self.budget({**src, "avg_frame_rate": "120/2"}), 4)
+        self.assertEqual(self.budget(src, draft=False), 0)
+        self.assertEqual(self.budget(src, masked=True), 0)
+        for override in ({"width": 1920, "height": 1080}, {"width": 2160, "height": 3840},
+                         {"width": 4096}, {"coded_width": 4096}, {"coded_height": None},
+                         {"avg_frame_rate": "60000/1001"}, {"avg_frame_rate": "30000/1001"},
+                         {"avg_frame_rate": "30/1"}, {"avg_frame_rate": "120/1"},
+                         {"avg_frame_rate": "59999/1000"}, {"avg_frame_rate": "0/0"},
+                         {"avg_frame_rate": "invalid"}, {"profile": None}, {"profile": "Rext"},
+                         {"profile": "Main 10", "pix_fmt": "yuv420p10le"},
+                         {"profile": "Main 10"}, {"pix_fmt": "yuv420p10le"},
+                         {"pix_fmt": "yuv444p"}, {"pix_fmt": None}, {"tags": {"rotate": "90"}},
+                         {"side_data_list": [{"side_data_type": "Display Matrix", "rotation": 90}]}):
+            self.assertEqual(self.budget({**src, **override}), 0, override)
+        with patch.dict("os.environ", {"STILLFRAME_LIMIT_DRAFT_DECODER": "0"}):
+            self.assertEqual(self.budget(src), 0)
+
+    @patch.dict("os.environ", {"STILLFRAME_LIMIT_DRAFT_DECODER": "1"})
     def test_other_routes(self):
         self.assertEqual(self.budget(masked=True), 0)
         self.assertEqual(self.budget(draft=False), 0)
