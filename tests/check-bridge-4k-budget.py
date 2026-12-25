@@ -32,7 +32,9 @@ def until(action, seconds=50):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--fractional", action="store_true", help="Use exact 30000/1001 fps instead of the existing 60 fps fixture.")
+    media=parser.add_mutually_exclusive_group()
+    media.add_argument("--fractional", action="store_true", help="Use exact 30000/1001 fps instead of the existing 60 fps fixture.")
+    media.add_argument("--hevc", action="store_true", help="Use exact-average 60 fps HEVC Main 4K instead of H.264.")
     opts=parser.parse_args()
     rate="30000/1001" if opts.fractional else "60"
     with tempfile.TemporaryDirectory(prefix="sf-4k-budget-") as folder:
@@ -41,13 +43,22 @@ def main():
         project=tmp/"data"/project_id
         project.mkdir(parents=True)
         ffmpeg=shutil.which("ffmpeg")
+        encoder=(["-c:v","libx265","-preset","ultrafast","-x265-params",
+                  "pools=2:frame-threads=2:log-level=error","-tag:v","hvc1","-pix_fmt","yuv420p"] if opts.hevc else
+                 ["-c:v","libx264","-pix_fmt","yuv420p","-threads","3","-preset","ultrafast"])
         sp.run([ffmpeg,"-v","error","-f","lavfi","-i",
                 f"color=blue:s=3840x2160:r={rate}:d=1.6,drawbox=x=1500:y=750:w=840:h=660:c=red:t=fill",
-                "-an","-c:v","libx264","-pix_fmt","yuv420p","-threads","3","-preset","ultrafast",
+                "-an",*encoder,
                 project/"screen.mov"],check=True)
         measured=sp.check_output(["ffprobe","-v","error","-select_streams","v:0","-show_entries",
                                   "stream=avg_frame_rate","-of","default=nw=1:nk=1",project/"screen.mov"],text=True)
         assert Fraction(measured.strip())==Fraction(rate), measured
+        if opts.hevc:
+            props=json.loads(sp.check_output(["ffprobe","-v","error","-select_streams","v:0","-show_entries",
+                 "stream=codec_name,profile,pix_fmt,width,height,coded_width,coded_height",
+                 "-of","json",project/"screen.mov"],text=True))["streams"][0]
+            assert props=={"codec_name":"hevc","profile":"Main","pix_fmt":"yuv420p",
+                           "width":3840,"height":2160,"coded_width":3840,"coded_height":2160},props
         spec={"screen":"screen.mov","duration":1.6,"segments":[{"start":.2,"end":1.4,"rate":1}],
               "style":{"aspect":"source","padding":0,"cornerRadius":0,"showCursor":False,"showClicks":False}}
         (project/"project.json").write_text(json.dumps(spec))

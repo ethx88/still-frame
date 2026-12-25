@@ -170,7 +170,7 @@ Repeat `python3 -B tests/check-bridge-draft-fallback.py --camera --headless --wa
 
 ## Screen decoder budget for high-rate drafts
 
-Only the screen video input of an upright, unmasked, H.264 MP4/MOV draft may use four decoder threads, from 3,840 × 2,160 coded pixel area and either exact 30 fps average (0.5.133) or at least 50 fps average source cadence (0.5.13). The manual export, camera/audio streams, seek-entry proof and output validation stay on their existing paths. A failed fast attempt rebuilds with the normal decoder. Set `STILLFRAME_LIMIT_DRAFT_DECODER=0` to force the ordinary decoder size; this is separate from the seek toggle.
+Only the screen video input of eligible upright, unmasked MP4/MOV drafts may use four decoder threads. The existing H.264 gate retains its area threshold and exact average 30 or 30000/1001 fps or at least 50 fps average. The separate HEVC gate (0.5.138) requires both visible and coded dimensions exactly 3840 × 2160, exact average 60 fps and matching Main/yuv420p metadata (8-bit); Main 10 stays on auto. No physical CFR assertion or extra packet/frame probe. Manual export, camera/audio streams, seek-entry proof and output validation stay on their existing paths. Existing eligible failed fast-attempt rebuilds use the normal decoder; this is not a new universal retry policy. Set `STILLFRAME_LIMIT_DRAFT_DECODER=0` to force the ordinary decoder size; this is separate from the seek toggle.
 
 ```sh
 python3 -B tests/check-draft-decoder-budget.py --rounds 4 /path/to/synthetic-1080p60-60s.mp4
@@ -1575,9 +1575,9 @@ STILLFRAME_LIMIT_DRAFT_DECODER=0. The additional class requires
 exactly 30 as a rational average rate (not CFR), coded area >=
 3840 × 2160, upright unmasked H.264 MP4/MOV and the existing
 eligible preview attempt. At .133, 30000/1001 was excluded; .135 adds
-only that exact average (see below). Do not broaden to nearby rates,
+only that exact average (see below). Do not broaden this H.264 branch to nearby rates,
 rates between 30 and 50, lower-resolution sources, HEVC, masks, manual export,
-or the verified fallback renderer. Only the screen input receives
+or the verified fallback renderer. The separate HEVC class is documented below. Only the screen input receives
 -threads:v 4; the encoder and other demuxers/decoders are unchanged.
 
 Run Render/test_draft_decoder_threads.py. Compare actual alternating
@@ -1780,3 +1780,84 @@ touching equal-rate effective single run, HEVC) confirmed twenty-two
 byte-identical output pairs. The fractional source clock was read from
 actual media, not inferred from requested remux offset. No performance
 or native claims.
+
+
+### Exact 4K60 HEVC Main Draft screen decoder budget (0.5.138)
+
+Keep the existing H.264 gate unchanged. For HEVC, require both visible
+and coded 3840 × 2160 landscape dimensions, exact rational average 60
+and matching Main/yuv420p (8-bit). Main 10 is deliberately excluded.
+The additional fields come from the existing stream metadata probe.
+No packet/frame scan, new dependency, resampling rule or CFR claim.
+Missing, unknown or mismatched metadata, portrait/larger, 60000/1001,
+30/30000/1001, other rates, unsupported profiles, rotated/mirrored,
+non-MP4/MOV, masked, manual and fallback paths must not receive the
+new scope. Only the screen video's input option changes; audio/camera
+decoders and encode settings stay unchanged. The existing decoder
+opt-out and applicable fallback stay intact.
+
+Run `Render/test_draft_decoder_threads.py` and opt-in authenticated
+`python3 -B tests/check-bridge-4k-budget.py --hevc`, plus prior legacy
+and `--fractional` H.264 cases. Default workload stays unchanged. The
+opt-in Main fixture validates exact measured metadata and actual draft
+input option, same-graph MP4 picture parity and opaque mask.
+
+Actual FFmpeg 7.1.6 child wait4 measurements (not Python or whole app
+RSS) on two exact-average60 HEVC Main 8-bit 4K synthetic inputs,
+180 distinct source markers each/3s, three disjoint 1× retained runs
+totaling 2s, output 960 × 540 identical settings. Main CFR had 132
+decoded B pictures; four AB/BA pairs per rate on the original input
+option experiment plus two AB/BA using the actual prototype's opt-out
+and on path. All 12 pairs lower peak RSS, median paired changes
+−37.17%/−37.29% (Draft30/Motion60); median CPU −38.89%/−35.56%.
+Ten of twelve renderer wall pairs lower, two higher (+12.4%, +3.3%);
+no general speed claim. Detail-matched Main8 VFR has actual PTS gaps
+1/150, 1/60, 2/75 seconds, with holds/skips on the projected clock.
+Four actual AB/BA pairs per rate plus A/A and B/B for each rate, no
+option injection. All eight pairs lower RSS, median paired change
+−40.84%/−39.18%; CPU median −11.22%/−17.22%; FFmpeg child wall
+median +10.68%/+2.72%; end-to-end renderer wall median +1.77%/+0.73%.
+Individual renderer wall changes +51.57%, −3.98%, −20.33%, +7.51%
+and −13.29%, +29.45%, +0.92%, +0.54%. Same-code wall variation
+39.14%/15.87% and 7.37%/3.18% (absolute). Shared timing is variable;
+these data do not prove a latency improvement or absence of regressions.
+All twenty Main A/B pairs (40 actual MP4) and eight detailed
+same-code outputs match byte-for-byte within their fixture/profile,
+with independently decoded picture IDs (60 exact projected, 30 in
+retained two-tick windows), rational PTS and signed stereo PCM including
+AAC padding matching references. Separate screen + H.264 webcam +
+AAC microphone measurements on Main checked three paired byte-identical
+outputs including manual HEVC60; 300 screen and camera slots per side,
+complete mix oracle and source integrity. No cap on the other inputs
+or manual export.
+
+Deliberately **do not enable Main 10**. A broader held prototype had
+eight initial alternating Main10 VFR pairs, then four actual opt-out/on
+pairs with lower RSS but unsettled latency. Actual product renderer
+wall medians 4.75→5.71s (Draft30), 4.08→6.77s (Motion60); both actual
+Motion60 pairs higher (+71.6%, +59.4%), CPU also higher. A/A and B/B
+context varied, not evidence the latency cost is absent. Leave Main10
+on auto unless comparable future low-latency tests justify a change.
+
+Conceptual upstream: FFmpeg [n7.1.6 HEVC decoder](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavcodec/hevc/hevcdec.c)
+uses thread-specific local contexts and advertises frame/slice threading;
+[options_table.h](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavcodec/options_table.h)
+exposes the thread-count option including auto. LGPL-2.1-or-later
+(source headers; distribution build configuration is separate). This
+suggests measuring memory versus concurrency; it does not establish
+Stillframe's limit or codec parity. No upstream source copied into
+the product, executed or added as a dependency.
+
+Packed NSH .9 Web/Chromium/bridge A/B covers qualified Main CFR and
+detailed Main VFR, Main10 VFR explicitly uncapped, 60000/1001 HEVC, HD
+HEVC and a stationary opaque mask. All 25 paired actual MP4 (including
+H.264 and explicit HEVC exports) match byte-for-byte, 2280 rational
+video slots and complete PCM per side; 44 paused Draft Go picture
+checks, 27 deliberate HTTP200 POSTs, 5 qualified Main drafts capped
+and 20 uncapped outputs. Main10 Draft30/60 bytes match both the stable
+version and the held broader prototype without its cap. All 360 masked
+slots per side have zero interior RGB, six source copies and twelve
+saved exports per side stay intact; Split/Undo restores the model and
+Draft. Chromium raw HEVC reported videoWidth/videoHeight=0; successful
+H.264 Draft playback and FFmpeg import/export are not raw HEVC visual,
+AVPlayer or Mac capture verification.

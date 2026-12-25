@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.137 preview.**
+**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.138 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1322,3 +1322,68 @@ MP4 giống từng byte. Tín hiệu PCM chẩn đoán không phải nhạc.
 kéo cửa sổ/cuộn nhanh; kiểm clock camera dài phiên và
 theo dõi nợ mask trên Mac. Không suy từ lưới dựng thành
 độ mượt native hoặc nhanh hơn/nhẹ hơn toàn ứng dụng.
+
+
+### 25/12 · 0.5.138 preview: ngân sách bộ nhớ giải mã HEVC Main 4K 60 fps
+
+**Đã làm:** Thêm một nhánh riêng vào giới hạn bốn luồng giải mã
+video màn hình của Draft. Chỉ HEVC MP4/MOV thẳng, không mask,
+kích thước hiển thị và coded đều đúng 3840 × 2160, FPS trung bình
+chính xác 60 và cặp metadata Main/yuv420p (8-bit). Đọc thêm các
+trường metadata từ lần ffprobe vốn có, không quét khung/gói tin
+mới. Không coi FPS trung bình là CFR. Main 10, thiếu metadata,
+xoay/lật, portrait, các độ phân giải/rate/profile khác, lượt dựng
+lại ngoài điều kiện và xuất tay vẫn theo đường cũ. Nhánh H.264,
+mã hóa, lấy mẫu hình, audio/webcam và tùy chọn tắt cũ giữ nguyên.
+
+**Đã kiểm:** Hai nguồn HEVC Main 8-bit 4K tổng hợp, mỗi nguồn
+180 hình mã ID riêng trong 3 giây, ba đoạn giữ rời tổng 2 giây.
+CFR có 132 ảnh B giải mã thật; VFR nền chi tiết chuyển động có
+PTS 1/150, 1/60, 2/75 giây, trung bình chính xác 60 (lưới chiếu
+có giữ/bỏ hình). Giữ đầu ra 960 × 540, cấu hình như nhau. Với
+CFR, mỗi Draft30/Motion60 đo bốn cặp thử tùy chọn input và hai
+cặp trên nguyên đường dựng của bản thử: cả 12 cặp giảm RSS
+đỉnh riêng FFmpeg, trung vị thay đổi theo cặp −37,17%/−37,29%;
+10/12 giảm thời gian dựng, hai cặp tăng 12,4%/3,3%. Với VFR
+chi tiết, bốn cặp AB/BA mỗi profile, đều giảm RSS (trung vị
+thay đổi theo cặp −40,84%/−39,18%), CPU trung vị −11,22%/−17,22%,
+thời gian dựng trung vị +1,77%/+0,73%. Có cặp riêng tăng
+51,57%/29,45%; đối chứng cùng mã có biến thiên tới 39,14%/7,37%.
+Không khẳng định nhanh hơn hay không có trường hợp chậm, không
+suy luận nguyên nhân tốc độ hoặc RAM toàn app. Cả 20 cặp Main
+và bốn cặp cùng mã VFR Main có MP4 trùng từng byte trong nhóm,
+ID hình/PTS phân số/PCM stereo gồm padding AAC trùng tham chiếu.
+Đường Motion60 khớp lưới chiếu; Draft30 giữ cửa sổ hai tick cũ,
+không sửa cadence.
+
+**Quyết định không mở Main 10:** Bản thử rộng hơn cũng giảm RAM
+ở nguồn VFR Main10, nhưng hai cặp kiểm đúng đường dựng của từng
+profile có độ trễ tăng; trung vị thời gian dựng Draft30
+4,75→5,71 giây và Motion60 4,08→6,77 giây. Tám cặp thử trước
+biến thiên khác nhau, các đối chứng cùng mã cũng có nhiễu. Vì
+không đủ bằng chứng phù hợp ưu tiên nhẹ và nhanh, giữ Main 10
+trên auto, không phát hành nhánh thử rộng hơn.
+
+**Đối chứng:** Ba cặp render riêng với webcam H.264 mã ID độc
+lập và mic AAC trộn 50% xác nhận cùng byte, 300 khung màn hình
+và webcam mỗi bên, PTS/PCM trùng tham chiếu; chỉ input video
+màn hình nhận tùy chọn giới hạn trên hai Draft, MP4 HEVC xuất
+tay không nhận. Nguồn và dự án không đổi.
+
+**Kiểm Web thực:** 6 dự án trên NSH .9/Chromium/bridge: Main
+CFR, Main VFR nền chi tiết, Main10 VFR, HEVC 60000/1001, HEVC HD
+và mask che đặc. 27 POST mỗi bên đều chủ động; 25 cặp MP4
+trùng từng byte, 2280 slot hình và PTS, PCM stereo hết padding;
+44 vị trí Go đọc đúng hình Draft mỗi bên. Chỉ 5 Draft Main đủ
+điều kiện nhận giới hạn; 20 đầu ra còn lại không nhận, kể cả
+hai Draft Main10 (trùng với bản ổn định và bản thử rộng hơn).
+360 slot vùng che đặc RGB0 mỗi bên. Split/Undo khôi phục toàn
+dự án và Draft; 6 nguồn, 12 bản xuất đã lưu mỗi bên giữ nguyên.
+Xuất H.264/HEVC thật trong Web. Chromium Linux không xác minh
+được hình Source HEVC (videoWidth/videoHeight=0 dù báo sẵn sàng);
+ảnh giao diện là hình H.264 giải mã của Draft, không phải native.
+
+**Tiếp theo:** Xác minh trên Mac được phép với HEVC thực,
+AVPlayer, quay cuộn/kéo cửa sổ nhanh và ngân sách RAM toàn app;
+xem xét Main 10 riêng nếu có đo độ trễ đủ thuyết phục. Không
+nới điều kiện decode hoặc thay cadence/mask khi chưa có đối chứng.
