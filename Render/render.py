@@ -853,7 +853,15 @@ def encode(graph, audio, gif, dest, progress, *, quality="balanced", codec="h264
     else:
         args += ["-an"]
     if gif:
-        args += ["-loop", "0", "-final_delay", str(max(1, round(100 / graph.fps)))]
+        delay = max(1, round(100 / graph.fps))
+        if graph.fps == 15:
+            # GIF packet timestamps are centiseconds. Match the final
+            # hold to the same rounded grid as the earlier packet starts.
+            # Only the default 15 fps GIF path changes; never change the
+            # sample count, previous packet timestamps or other encoders.
+            delay = (round(Fraction(graph.frames * 100, 15)) -
+                     round(Fraction((graph.frames - 1) * 100, 15)))
+        args += ["-loop", "0", "-final_delay", str(delay)]
     else:
         args += mp4_options(args[0], quality, codec)
     args += ["-r", str(graph.fps), "-fps_mode", "cfr", "-map_metadata", "-1", "-t", fmt(graph.frames/graph.fps), str(dest)]

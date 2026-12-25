@@ -2137,3 +2137,47 @@ slices and actual rendered duration. Existing normal-speed output
 duration rounding and AAC padding are not newly fixed by this path.
 No native, physical listening, measured speed or general audio quality
 claim.
+
+
+### 0.5.145: Quantized final GIF hold at the editor's 15 fps
+
+GIF packet timestamps use a 1/100 second time base. The muxer
+uses the next packet's start to determine the previous delay
+and an explicit final_delay at trailer. Keep the existing sample
+count and timestamps. On the default 15 fps GIF path only,
+choose the last hold as round(N*100/15) - round((N-1)*100/15),
+computed from the exact Fraction, where N is the number of rendered
+pictures (at least one). The denominator is odd; no ambiguous
+half-ties occur. This yields 6 or 7 centiseconds and closes the
+loop at the nearest representable N/15 seconds. The older constant
+7 adds 1 centisecond to N=2,5,8,17 etc. No other explicit GIF
+frame rate or encoder/decoder, video projection, audio or mask
+policy changes.
+
+Conceptual upstream: FFmpeg [n7.1.6 libavformat/gif.c](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavformat/gif.c#L75-L200),
+commit `bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee`,
+LGPL-2.1-or-later source header and 1/100 time base. The installed
+muxer's final_delay option is in centiseconds; preserve it, simply
+use the intended quantized final difference. No upstream code
+copied, separately executed or added dependency.
+
+Run `python3 -B Render/test_gif_loop_clock.py` against the actual
+GIF encoder/muxer. Compare packet timestamps and delays for 1–5,
+8, 17 frames plus existing explicit FPS controls. Direct 20
+paired actual GIFs, 151 decoded slots per side: 9 eligible pairs
+are identical except one changed byte in the final GCE delay,
+11 others byte-identical. Compare raw full RGBA, loop extension,
+all flags, palette/image descriptors, previous GCE/packet timing;
+includes 131 frame-update GCEs carrying a transparency flag
+(composited RGBA still identical), static repeats, actual VFR screen, camera, mixed-speed trimming, opaque mask and
+other explicit frame rates (10/24/25/30/60). The real editor
+workflow uses typed Source range, Trim or 2x, Motion Draft, manual
+GIF and MP4, Undo and receipt preservation. Independently decode
+source picture IDs and timestamps using the existing AVTB
+quantized projector, verify GIF centisecond packets and complete
+source-sliced signed PCM for the unchanged Motion60/MP4. Four
+actual wide Web A/B cases: 12 GIF pairs / 78 frames each side,
+8 Draft60/MP4 pairs / 108 frames each side, 5 GIF pairs change
+only the last GCE low byte; all other pairs byte-identical.
+No GIF audio, perceptual quality, playback, performance or native
+macOS claim.
