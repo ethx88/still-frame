@@ -1,4 +1,6 @@
-# Stillframe 0.5.145 source preview for macOS
+# Stillframe 0.5.146 source preview for macOS
+
+Frame-sampled cursor and click highlights now choose the same zoom window as the existing zoompan output-frame gate. At a precisely retained mixed-speed seam, a floating-point offset could put a click on the wrong side of the already-zoomed image for one frame. The zoom filter, smoothing, continuous click geometry for camera avoidance, source/audio selection and mask policy remain unchanged. This is a rendered-overlay timing correction, not a Mac capture or playback-speed claim.
 
 At the editor’s default 15 fps GIF export, the last picture’s hold now follows the same centisecond rounding as the earlier GIF packet starts. A GIF of N rendered pictures ends at the closest representable N/15-second loop boundary, with a 6- or 7-centisecond final hold instead of always 7. In the tested 2-, 5-, 8- and 17-picture loops, this removes an extra 10 ms of final hold per repeat. Other explicit GIF frame rates, the chosen pictures, previous delays, palette, transparency, loop setting, MP4/Draft and audio/masks remain unchanged. This is a file-format clock correction, not a guarantee about browser presentation, visual smoothness, encoding speed or native recording.
 
