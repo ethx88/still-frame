@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.141 preview.**
+**Cập nhật: 25/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.142 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1492,3 +1492,36 @@ nguồn giữ nguyên. Đây không phải bằng chứng
 **Tiếp theo:** Kiểm hiển thị tại biên và tua nhanh bằng AVPlayer
 trên máy Mac cloud được phép; đo chuyển động cuộn/kéo thực tế.
 Không suy ra hành vi native từ trình duyệt.
+
+
+### 25/12 · 0.5.142 preview: giữ phát khi lặp chỉnh Zoom không đổi
+
+**Vấn đề:** Trong Draft30 Web/Linux đang phát, chọn “Use current
+range” khi khoảng thời gian đã trùng hoàn toàn Zoom được chọn vẫn
+đổi về Source đang dừng và gửi một POST project thừa. Bridge đã
+nhận ra nội dung trùng và bảo toàn file/receipt Draft; không phải
+lỗi mất dữ liệu hay bộ dựng. Việc ngắt phát và làm lại công việc
+UI là không cần thiết.
+
+**Đã làm:** Chỉ trong updateZoom, so sánh chính xác các trường được
+yêu cầu với Zoom hiện tại trước commit/mode(false). Không có dung
+sai gần đúng; bất kỳ trường nào thực sự khác vẫn lưu theo đường cũ,
+kể cả chỉnh tâm, scale, range. Không đổi renderer, lịch sử, mask,
+capture hay cách bridge xác minh tệp.
+
+**Nghiệm thu:** NSH Web đóng gói thật với Draft30 và Motion60:
+click/phím Enter dùng lại range đã trùng giữ player đang phát,
+không thêm POST hay Undo. Đặt lại đúng tọa độ tâm thực sự đã lưu
+trong Source cũng không ngắt phát; tọa độ bấm vẫn qua bước làm
+tròn bốn chữ số thập phân có sẵn, không thêm dung sai so sánh.
+Hai fixture rộng (thường và Sensitive mất tracking) mỗi bên A/B
+kiểm 7 MP4/case, tổng 2.310 hình với PTS hữu tỉ, PCM stereo khớp
+nguồn tham chiếu độc lập và 1.155 hình mask đen RGB 0; tất cả tệp
+trước/sau cùng mô hình khớp byte. POST chủ động 14→11 mỗi case
+(do bỏ 3 yêu cầu trùng), đổi tâm/range thật và hai Undo lưu đúng.
+Ba test headless Web/Linux đỏ ở bản cũ, xanh ở bản mới. Không
+phải bằng chứng AVPlayer/capture native, FPS hay độ trễ.
+
+**Tiếp theo:** Kiểm thao tác Zoom và phát native trên Mac cloud
+được phép khi có, đo luồng capture/window-drag thực tế. Giữ nợ
+tracking mask native riêng; không có thêm giả định FPS hay tốc độ.
