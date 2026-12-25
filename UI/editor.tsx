@@ -746,7 +746,9 @@ export function Editor(props: any) {
     if (time != null || z) seek(time ?? (z.start + z.end) / 2);
   }
   function updateZoom(values: Partial<Zoom>) {
-    if (!zoom()) return;
+    // Keep the selected player and saved Draft for an exact unchanged edit.
+    const current = zoom();
+    if (!current || (Object.keys(values) as (keyof Zoom)[]).every(key => values[key] === current[key])) return;
     const next = zooms().map((z, i) => i === selectedZoom() ? { ...z, ...values } : z);
     commit({ ...project(), zooms: next });
   }

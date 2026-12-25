@@ -1,4 +1,6 @@
-# Stillframe 0.5.141 source preview for macOS
+# Stillframe 0.5.142 source preview for macOS
+
+Reapplying a selected Zoom’s exact existing range or focus values is not a new edit. It keeps the current Source or confirmed Draft playback and avoids an unnecessary project-save request. Actual changes still follow the existing save, Draft invalidation and Undo rules; there is no tolerance that discards a distinct coordinate. This avoids duplicate work, not a measured latency or native-capture claim.
 
 In a confirmed Web Motion Draft 60, Prev cut and Next cut now use the existing exact inverse-mapped 60 Hz presentation seek when a retained start coincides with a frame tick. This avoids showing the preceding picture at a fractional-millisecond seam such as 65/60 s. When the intended tick was rounded away by the renderer (a very short final retained run), no new picture exists: the tested Web player clamps to its last available picture while the logical cut target remains exact. The edit clock still uses the exact retained source start. Distinct off-grid cuts, Source, regular Draft 30, typed Go, scrubbing, one-second nudges, native playback dispatch, renderer and masks remain unchanged.
 

@@ -1991,3 +1991,44 @@ Motion60 frames, not a frame at tick 65: old/new both show last decoded
 frame 64 (source ID 105), preserve exact source Mark In/Trim at 2.4 s
 and Undo, and have identical rendered files. Do not treat headless macOS dispatch or sampled browser
 pictures as native playback, compositing FPS or measured seek latency.
+
+ 
+### 0.5.142: Exact unchanged Zoom values keep the current player
+
+On a playing, confirmed Draft30 in packed NSH 0.9 Web, selecting
+"Use current range" at the exact already-saved Zoom span previously
+called commit/mode(false) and sent a redundant project POST. The
+browser switched to paused Source. The bridge already detected the
+equal project and kept its current Draft file/receipt; there was no
+backend data loss. Compare only the fields actually requested with
+the selected Zoom before editing. Strict equality of the requested model fields is deliberate;
+do not introduce crop-equivalence or a fuzzy threshold. The existing
+four-decimal focus-coordinate quantization before this comparison stays
+unchanged.
+A true change still validates, saves, invalidates the old Draft and
+enters history exactly as before. Keep mask, renderer, native player/capture code, actual focus selection,
+slider gesture guards and other transport policy intact.
+
+Conceptual upstream: Qt [QUndoStack v6.8.3](https://github.com/qt/qtbase/blob/v6.8.3/src/gui/util/qundostack.cpp#L388-L406),
+commit `c07c2d5a527a644d36e7853d55132ae38921682f`. Source SPDX options:
+Qt Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only.
+Obsolete/no-effect commands should not consume history; Stillframe
+instead avoids dispatch of a known unchanged edit before any transport
+side effect. No Qt code, execution or dependency is used.
+
+Run `nsh test --release zoom-noop.test.tsx`: two host fixtures exercise
+repeated existing range while playing a Draft, real selected-Zoom range
+change and Undo; another repeats the same real pointer-placement position
+after an actual source edit. Supplement with actual packed Web and
+bridge, 30/60 fps Draft, mixed-rate synthetic clips, click and keyboard,
+repeat an already-saved focus while Source plays. Require no new
+project POST or change of confirmed player/receipt for equal values.
+The wide actual Web A/B has seven encoded outputs per case (plain and
+lost-sensitive), 2,310 video frames per side including 1,155 opaque RGB-zero
+frames, exact rational PTS and independent signed stereo PCM parity.
+Each case has 14 vs 11 deliberate project/render/export POSTs, eliminating
+exactly three duplicate project requests. Real focus/range changes and two
+Undo actions still save correctly. The actual prior Draft receipt and file
+remain verified through an unchanged edit, and saved export/source pins
+remain intact.
+No native capture or general performance claim.
