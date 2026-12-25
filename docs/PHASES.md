@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 26/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.146 preview.**
+**Cập nhật: 26/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.147 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1685,3 +1685,36 @@ và luồng Web thực với Draft, MP4/GIF và Undo.
 trên nguồn quay thật bằng máy macOS được phép; đây chỉ là hiệu
 chỉnh nhánh tọa độ overlay offline, không đo cadence ghi/phát
 native hay độ trễ cảm nhận. Giữ nợ mask/capture native.
+
+### 26/12 · 0.5.147 preview: giữ hiệu ứng con trỏ qua Split không đổi nội dung
+
+**Đã làm:** Nút Split chỉ tách đoạn thành hai đoạn chung điểm nguồn,
+giữ đúng tốc độ và không bỏ hình/tiếng. Bộ dựng hình/tiếng trước đây
+đã có đường xử lý liên tục cho các đoạn chạm nhau cùng tốc độ; ở
+0.5.23, tối ưu hình cố ý không thay đường con trỏ. .146 vẫn cắt
+ngắn cửa sổ nội suy, smoothing và vòng click theo từng đoạn. Nguồn
+mẫu tại 1,6 s: vòng click đang hiện biến mất ở hình 96 khi Split,
+con trỏ nhảy qua vị trí trung gian. Chỉ ở dự án không có mask, dùng
+cùng cửa sổ **sự kiện pointer** cho các đoạn có endpoint nguồn bằng
+nhau tuyệt đối và tốc độ bằng nhau tuyệt đối. Vẫn giữ đối tượng cut,
+lựa chọn cut ở mỗi frame, phép đổi giờ nguồn, zoom, camera avoidance,
+lifetime click 0,38 s, quy tắc hide/mẫu thưa, và mọi đường video/audio.
+Chỗ bỏ dù 1 ns, chỗ đổi tốc độ và dự án có mask không có cửa sổ
+sự kiện mới đi qua mép. Cơ chế tra sự kiện cũ (kể cả epsilon và giữ
+vị trí con trỏ trước đó) không đổi; không suy ra rằng con trỏ cũ
+luôn không chứa trạng thái từ đoạn đã bỏ. Không gộp hoặc viết lại
+danh sách đoạn.
+
+**Đã kiểm:** Cùng nguồn hình và tín hiệu stereo tổng hợp, ở ca 1×
+khung 1,6 s vẫn có vòng click và vị trí con trỏ nối tiếp như bản
+chưa chia ở 15/30/60 fps. FFmpeg và luồng editor Web kiểm Split
+thực, dựng Draft cùng bản xuất, Undo, mốc hình/tiếng và bản xuất cũ.
+Kiểm các ranh giới thật (kể cả khoảng bỏ 1 ns), hide, nhiều đoạn
+chạm, tốc độ khác, mask và camera avoidance. Không đảm bảo mọi
+tệp hoặc mọi mô hình số thực sau Split đều giống từng byte; sửa
+cửa sổ hiệu ứng, không đổi đồng hồ hay phép lượng tử.
+
+**Tiếp theo:** Thử đường con trỏ từ các cú cuộn/kéo cửa sổ thật
+trên máy macOS được phép, gồm đoạn chia ngay giữa cú nhấp và
+mốc đổi tốc độ. Không coi kiểm tra offline là phép đo FPS, tốc
+độ quay/phát native hoặc RAM/tốc độ toàn ứng dụng.
