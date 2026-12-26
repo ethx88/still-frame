@@ -2776,3 +2776,91 @@ signed s32le match every sample, including existing AAC padding:
 No throughput, playback FPS, whole-app memory, perceptual
 smoothness, actual recording, native packaging or macOS playback
 claim. This scope concerns manual caption Update only.
+
+### 0.5.154 — exact single-trim 30 Hz projected picture cadence
+
+Concept only: FFmpeg n8.0 commit
+`140fd653aed8cad774f991ba083e2d01e86420c7`,
+[vf_fps.c lines 105–120 and 245–294](https://github.com/FFmpeg/FFmpeg/blob/140fd653aed8cad774f991ba083e2d01e86420c7/libavfilter/vf_fps.c#L245-L294).
+The existing fps filter rounds timestamps into its output timebase
+and chooses amongst available samples on that clock; default near
+rounding makes exactly half-grid projected 60 Hz ticks sensitive to
+integer-microsecond rounding. The file is LGPL-2.1-or-later
+([license](https://github.com/FFmpeg/FFmpeg/blob/140fd653aed8cad774f991ba083e2d01e86420c7/COPYING.LGPLv2.1)).
+Stillframe reuses its own existing 1/60 post-selection grid restoration.
+No upstream code/resources executed or copied and no new dependency.
+
+Previous admission used integer_cuts for effective multi-run edits.
+The new single_grid admission is narrower than existing multi-run
+behavior: Natural H.264 30fps only, previous plain-screen or paired
+camera grid eligibility, nominal 60 Hz screen stream metadata
+consistent with the existing projected_camera_clock guard, no
+mask/zoom/subtitle/foreign asset or fast seek; if event metadata is
+present both pointer controls must be explicitly off. Exactly one
+original retained run, nonzero In, 1x, each source edge represented
+exactly both as a Fraction(str(t))*30 integer and as AVTB integer
+microseconds. No fuzzy alignment; no restoration for touching
+Split objects merged to one effective run. Keep previous single
+ingress selection, exclusive Out, output clock expression and
+existing positive camera-origin visibility policy. Restore only
+time base after that selection before fps=30. Do not change mask
+coverage/selection or any previously admitted multi-run path.
+
+Actual .153/.154 packaged Web/Linux NSH .9, sandboxed Chromium 151,
+two physical numbered streams at 60 Hz and diagnostic signed
+48 kHz stereo, trusted Source Go/In/Out/Trim, real Draft30/manual30,
+Motion60/manual60 and Undo. Separate identical lost-track opaque
+projects repeat the workflow, two viewports each. Every one of the
+four projects per side has exactly 10 accepted POSTs (2 real
+edit/Undo, 8 deliberate render/export) and source/old-export pins
+intact. Initial/Undo exact same files within each side.
+32 matching Web MP4 pairs: four intended positive 30fps trim files
+change; 28 excluded/matching prior full/Undo/60 and opaque cases
+byte-identical. 96 physical screen and camera IDs source PTS n/60,
+1,488 output slots/side, exact rational output PTS. In each eligible
+trim [0.2,1.2) CFR file, old 20/30 screen and camera IDs are one
+source tick ahead, new all 30 exact [12,14,...,70]; moving-frame
+step counts 6 x 1,17 x 2,6 x 3 become 29 x 2, not a measured
+capture/player FPS or perceptual performance claim. In the
+deliberate unchanged masked constraint, first masked-path Motion60/
+manual60 frame is existing +1 (#13 instead of #12) and remaining
+59 camera / 41 other visible source frames match the ideal clock.
+Masked trim30 retains existing 15 visible source and20 camera
++1 IDs. Source marker and disjoint top/left opaque ROI are RGB0 in
+all 180 measured Web slots/side; visible camera is intentional.
+These existing picture differences are recorded explicitly, not
+new regression, broad privacy guarantee or ideal masked cadence.
+
+Actual direct differential 27 pairs /840 slots each side, ten
+admitted 30fps pairs with new decoded IDs; 17 byte-identical
+excluded controls. Six initial positive routes: screen CFR,
+paired CFR (both old20/30 +1 each applicable track) and exact-
+average VFR pair (old15/30 +1 per track), Draft/manual. Physical
+VFR PTS verified, not metadata alone; the initial irregular phase
+differs at 32/96 projected source ticks but even retained ticks
+happen to coincide with CFR. A complementary adversarial phase
+with actual even ticks affected differs from CFR in 20/30
+retained projected IDs for each track, old10/30 wrong versus the
+independent clock, new every intended ID exact in both routes.
+Inactive-event screen-only two more corrected routes; active
+pointer/click event controls stay byte-identical. Fractional
+60000/1001 input, off-grid trim, 0.5x/2x, zero start, touching split,
+disjoint prior grid, lost-mask, zoom, caption, Warm, camera off,
+60, HEVC and GIF are unchanged controls. GIF silent. Nine direct
+sampled opaque source markers/top/left slots RGB0. Four focused
+regressions cover exact graph guard, physical CFR and both VFR
+phases, inactive events, paired CFR and late VFR camera; retain
+preexisting camera availability/nominal-rate guard.
+
+Physical WAV equals screen MOV stereo PCM; independent raw source
+slices [0,76800) and [9600,57600) encoded separately using existing
+limiter/AAC and decoded signed words including AAC padding. Every
+Web output exact to separate reference: 1,996,800 declared and
+1,998,848 decoded samples/channel/side. Direct all A/B signed PCM
+words exact, including independently reconstructed retained slices
+for all eligible 1x outputs and relevant unchanged controls; other
+excluded rates compare exact A/B current behavior, not a new
+absolute resampling assertion. 1,272,000 declared and 1,276,928
+decoded samples/channel/side across direct MP4. No latency, wall/
+CPU, whole-app memory, native capture, device playback, macOS
+signed packaging or mask tracker improvement claim.
