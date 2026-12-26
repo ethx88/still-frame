@@ -2485,3 +2485,102 @@ declared 144000, decoded 144384 samples/channel including codec
 padding per file; every decoded signed word matches the reference.
 No real capture, playback FPS, latency, whole-app resources or
 native/macOS verification claimed.
+
+
+### 0.5.151 — owned explicit Source-gap entry into confirmed Web Motion60
+
+The existing Source-gap policy picks the next retained source start when
+the user opens a draft. Actual Web .9 could seek a millisecond too early
+at an exact 60 Hz seam after the load: 65/60 normalized to 1.083 s and
+displayed the preceding valid picture105 instead of next picture144.
+98/60 normalized to 1.633 s and displayed the preceding unmasked
+valid scene176 rather than the selected next opaque scene with
+camera210. This is wrong selected-picture behavior, not a claim of
+protected source leakage from the encoded masked scene.
+
+`UI/editor.tsx:mode` records a one-shot presentation target only for a
+deliberate transition from loaded, nonfailed Source in a removed gap
+to an available confirmed Web Motion60 draft, with no pending/failed
+render or disconnected service, a real next retained start, and the
+existing exact inverse-in-range `motion60DisplaySeek` predicate.
+The model/source playhead still uses the untouched retained-start policy.
+For a current instance's load, compare the current app URL, video-instance
+token, model identity, source coordinate, paused state, profile and
+rechecked exact presentation tick. NSH .9 onLoad does not expose a
+resource ID: the guard checks current app state, not event-payload
+resource provenance. The held-response tests establish the observed
+resize, Source, Go and edit/Undo cases only, not immunity to arbitrary
+delayed or duplicate callbacks. Other transport, mode, changed
+project/URL, draft failure/disconnect, retry or media end/error clear the
+hint. No additional seek: the existing callback's single seek uses the
+owned presentation value or its previous path. A resize retaining the
+same owned entry is not a different intent. No rounding tolerance or
+promise of a new picture at logical EOF or an already rounded-away tail.
+
+Only this gap-to-Draft action is changed. Source kept-point entry
+(including exact kept 2.4→old 1.083/105 on the tested host), off-grid
+points, tails, all other time controls, standard Draft30, native host,
+capture, render/mask/audio and persistence are not broadened. The exact
+kept-point negative is intentionally outside this repair, distinct
+from the documented removed-gap policy.
+
+Conceptual upstream MLT Framework v7.32.0
+commit `066da68e735a6a75083d992844cbaa5932d7d74f`,
+[playlist clip start and source in/out](https://github.com/mltframework/mlt/blob/066da68e735a6a75083d992844cbaa5932d7d74f/src/framework/mlt_playlist.c#L627-L645)
+and [producer frame position/EOF](https://github.com/mltframework/mlt/blob/066da68e735a6a75083d992844cbaa5932d7d74f/src/framework/mlt_producer.c#L338-L374),
+[LGPL-2.1](https://github.com/mltframework/mlt/blob/066da68e735a6a75083d992844cbaa5932d7d74f/COPYING)
+or later (source headers). Concept: selected timeline clip start,
+physical source frame and display/EOF handling are distinct. MLT's
+integer clock is not NSH's normalized media time; do not import its
+implementation. No upstream code/assets copied, run or added as a
+dependency.
+
+Run the real optional synthetic regression with the pinned NSH .9,
+FFmpeg, Playwright and sandboxed Chromium on Linux:
+`python3 -B tests/check-gap-draft-entry.py --chrome /path/to/chrome-headless-shell`.
+It creates a disposable numbered recording/camera and signed diagnostic
+PCM, real authenticated bridge and packaged Web. Optional `--work`
+specifies a *fresh* private directory to retain the actual proof, rendered
+files and screenshots. It does not call a recorder. Actual baseline
+red at two down-rounded gap entries, corrected candidate green.
+
+Per viewport (1280×780 and 1024×660), three physical scrub gestures
+(each four observed media setters, gap held without new seek or mode
+switch, release Source); seven explicit Draft entries each one
+metadata-triggered seek; three held-authenticated-response races
+(resize one, newer Source one, newer Go two legitimate setters).
+The corrected three boundary actions per viewport (normal visible
+65/60, masked 98/60, resize-held 65/60) show the intended source/camera
+IDs, all other controls unchanged. Each held response matches the
+actual prior preview bytes/Range on the local service; no fabricated
+media or status. The deliberate Drop shadow edit+Undo control occurs
+after the no-write transport phase and earlier manual MP4. Exactly
+two intentional project writes, only the existing source seek on edit,
+no seek from the old held draft and no seek on Undo, Source2.4/id144
+retained and exact model restored. Three deliberate preview/export
+POSTs plus the two deliberate project POSTs per viewport, all accepted;
+no project writes or automatic playback from transport. Source and
+prior export inode, mtime and bytes pinned; the project pin unchanged
+through the no-write phase and exact model restored after deliberate
+Undo, which has its own new project receipt.
+
+Six complete A/B MP4 pairs across two sizes, 790 slots per side, all
+encoded bytes identical. Physical camera/screen each 300 decoded
+distinct IDs/n/60 PTS. Motion60 and manual60 each 158 output slots,
+exact rational PTS, visible source and camera IDs from independent
+retained source slices; 60 logically masked slots per 60fps file.
+Standard Draft30 79 slots/file keeps the same prior bitstream and
+PTS: versus ideal floor projection, 54 existing exceptions in each
+file (32 visible +1,20 masked camera +1, early next-scene selections
+slot15 source30→72 and slot32 source105→144). All 30 logical masked
+slots per Draft30 file remain opaque, and all 300 masked slots across
+the tested files per side have marker band RGB0 and top/left ROI max0;
+this is not a general privacy assertion and the separate camera is
+intentionally visible. No mask tracking or 30fps render optimization.
+Separately concatenate physical signed source sample slices
+[0,24800), [57600,84800), [115200,141600), [168000,216000), apply the
+existing limiter and an independent AAC encode/decode with priming
+removed. The logical 126400, container-declared 126384 and decoded
+126976 samples/channel including codec padding per file unchanged;
+all signed samples match reference. No measured native capture,
+playback FPS, latency, whole-app CPU/RSS or physical playback claim.
