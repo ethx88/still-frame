@@ -2329,3 +2329,82 @@ cancellation during atlas generation.
 
 Native capture under rapid motion and the tracker remain separate
 macOS verification debt.
+
+### 0.5.149 — exact visible-cursor polygon raster, scoped CPU reduction
+
+`Render/art.py:arrow` used to rebuild seven edge coefficients,
+crossing conditions and row projection terms for every pixel of
+its static P7 RGBA asset. Precompute fixed edge deltas/squared
+length, exact half-pixel abscissae, each row's relative Y/product
+and strictly crossed abscissae. A sorted crossing list and
+`bisect_right` preserve the previous even-odd rule, where x exactly
+at an intersection is excluded from the count to its right.
+The remaining per-pixel clamped projection retains the same
+dot addition/division, endpoint limits, hypot, signed distance,
+fill, gray stroke and alpha rounding. No change to polygon, size,
+layout, motion/visibility/halo/camera clocks, effects, mask,
+audio or encoder. Per-call O(side) abscissae and O(edges) row
+terms only; no retained global cache, external code or dependency.
+The production domain is all 123 even sides from 12 through 256;
+odd and empty direct helper behavior is unchanged.
+
+Conceptual upstream: Skia
+[edge builder](https://github.com/google/skia/blob/ae7832b3cf975e1d6a7bad2935d12c80cab235cc/src/core/SkEdgeBuilder.cpp#L357-L381)
+and [scanline even-odd walk](https://github.com/google/skia/blob/ae7832b3cf975e1d6a7bad2935d12c80cab235cc/src/core/SkScan_Path.cpp#L116-L151),
+commit `ae7832b3cf975e1d6a7bad2935d12c80cab235cc`,
+[BSD-3-Clause](https://github.com/google/skia/blob/ae7832b3cf975e1d6a7bad2935d12c80cab235cc/LICENSE).
+Separating edge setup from scanline traversal is a general raster
+concept; Skia's implementation is not the Stillframe polygon or
+signed-distance specification. No upstream code copied or executed.
+
+Run `python3 -B Render/test_arrow_raster.py`. Exhaustive external
+old/new comparisons covered all 123 product even sides plus 15
+odd/empty controls, entire P7 header, RGB and alpha. The two
+included independent scalar tests cover representative and crossing/
+vertex coordinates. The older implementation was correct visually;
+this optimization is byte preservation, not a visual bug fix.
+
+Two matched same-process runs, static P7 generation into a byte
+sink (not file I/O or encoding), AB/BA and interleaved A/A:
+four then eight pairs per side. Preliminary 20/20 CPU/wall lower;
+repeat 39/40 lower. Repeat paired CPU ratios and absolute medians:
+
+| Side (px) | Median CPU ms old → new | Paired CPU B/A median (range) | A/A CPU median (range) |
+| ---: | ---: | ---: | ---: |
+| 12 | 0.750 → 0.435 | 0.556 (0.240–4.246) | 2.096 (0.262–5.292) |
+| 40 | 11.029 → 5.392 | 0.510 (0.264–0.829) | 1.208 (0.815–2.161) |
+| 78 | 80.581 → 30.119 | 0.353 (0.237–0.745) | 0.723 (0.354–1.111) |
+| 156 | 256.896 → 118.853 | 0.459 (0.234–0.593) | 1.297 (0.764–1.465) |
+| 256 | 559.101 → 279.091 | 0.482 (0.340–0.803) | 1.060 (0.675–1.947) |
+
+The tiny side-12 individual outlier was retained (wall B/A up to
+4.248). With independent fresh assets and exact comparison inside
+each larger timed batch, eight more AB/BA pairs per size (64
+calls at 12, 16 at 40) all CPU/wall lower, paired CPU median
+0.497 (0.445–0.721)/0.447 (0.413–0.687), A/A medians
+0.979/0.933. No asset reuse across calls. Separate tracemalloc
+peaks old/new 2,901→5,013 B (12),14,773→17,725 (40),
+50,439→54,719 (78),199,382→206,174 (156),
+553,488→563,448 (256). Temporary +2,112…9,960 B, not RSS.
+Six balanced fresh-process peak-RSS pairs per 12 and256 all
+measured equal (12,544 and13,056 KiB, respectively), including
+interpreter/module/one generated asset. This resolution cannot
+show small temporary differences. Do not claim full render,
+app RAM, preview latency, FPS, or native capture benefit.
+
+Actual direct encoder gates: seven A/B pairs/432 slots per side,
+min/4K cap, cursor off, both effects, click-only and GIF.
+Actual packaged NSH .9 editor wide1280×780 and compact1024×660,
+physical Cursor size + (2→2.25), Motion Draft60/H.264 MP4 and
+Undo. Twelve encoded pairs/1,080 slots per side include repeated
+viewport; eight deliberate POST per viewport. Exact source and
+older manual outputs pinned. Independent physical source/camera
+ID, rational video and GIF clocks, signed source-slice PCM,
+opaque source marker region and moving arrow/hidden interval
+oracles (576 lost-source marker-band slots RGB0; broader ROI
+maximum1, not fully black composite; 360 visible arrow bbox and
+72 hide slots across Web per side); visible camera/arrow remain intentional outside source
+mask semantics. Direct min/cap controls verify encoded media,
+IDs/PTS/PCM and admitted sizes, not a separate direct spatial
+cursor oracle. Whole encoded outputs compared, not a measured
+render time. Native verification remains separate debt.

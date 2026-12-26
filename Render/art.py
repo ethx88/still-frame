@@ -92,27 +92,43 @@ def pam(path, width, height, data):
 
 def arrow(path, side):
     poly = [(3, 2), (4, 26), (10, 20), (15, 30), (20, 27.5), (15, 18), (24, 18)]
-    edges = list(zip(poly, poly[1:] + poly[:1]))
+    edges = []
+    for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1]):
+        dx, dy = x2-x1, y2-y1
+        edges.append((x1, y1, y2, dx, dy, dx*dx + dy*dy))
     data = bytearray()
     scale = side / 32
+    xs = [(i+.5) / scale for i in range(side)]
     for j in range(side):
         y = (j+.5) / scale
-        for i in range(side):
-            x = (i+.5) / scale
-            inside, d = False, 40.
-            for (x1, y1), (x2, y2) in edges:
-                dx, dy = x2-x1, y2-y1
-                if (y1 > y) != (y2 > y) and x < x1 + (y-y1)*dx/dy:
-                    inside = not inside
-                p = bounded(((x-x1)*dx + (y-y1)*dy) / (dx*dx + dy*dy), 0, 1)
-                d = min(d, hypot(x-x1-dx*p, y-y1-dy*p))
+        # A row's crossing abscissae and projection terms are shared by
+        # every pixel. Preserve the original strict crossing comparison,
+        # half-pixel coordinates and arithmetic order, not a new raster.
+        crossings, row = [], []
+        for x1, y1, y2, dx, dy, denom in edges:
+            ry = y-y1
+            if (y1 > y) != (y2 > y):
+                crossings.append(x1 + ry*dx/dy)
+            row.append((x1, ry, ry*dy, dx, dy, denom))
+        crossings.sort()
+        for x in xs:
+            inside = (len(crossings) - bisect_right(crossings, x)) & 1
+            d = 40.
+            for x1, ry, ydot, dx, dy, denom in row:
+                rx = x-x1
+                p = (rx*dx + ydot) / denom
+                # The polygon has finite nonzero edges. Clamp the same
+                # endpoints as bounded(), including exact zero and one.
+                p = 0 if p <= 0 else 1 if p >= 1 else p
+                distance = hypot(rx-dx*p, ry-dy*p)
+                if distance < d:
+                    d = distance
             d = d if inside else -d
             fill = bounded(.5+(d-.55)*scale, 0, 1)
             alpha = bounded(.5+(d+1.35)*scale, 0, 1)
             gray = round(255 - fill * 239)
             data.extend((gray, gray, gray, round(255 * alpha)))
     pam(path, side, side, data)
-
 
 def rings(path, side, color='#3CC8FF'):
     rgb = bytes.fromhex(color[1:])
