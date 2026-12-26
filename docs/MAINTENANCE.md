@@ -2408,3 +2408,80 @@ mask semantics. Direct min/cap controls verify encoded media,
 IDs/PTS/PCM and admitted sizes, not a separate direct spatial
 cursor oracle. Whole encoded outputs compared, not a measured
 render time. Native verification remains separate debt.
+
+
+### 0.5.150 — exact one-second button on confirmed Web Motion60
+
+The explicit ±1-second toolbar used the old floating seconds path,
+unlike Shift+Arrow on a confirmed Motion Draft60. At an exact 5/60
+anchor the actual .9 Web host normalized +1 s to 1.083 s, so the
+paused picture was source ID109 rather than the retained scene's
+ID110. Reverse normalized to .083 s and showed4 instead of5.
+A further +1 across the cut into an opaque lost-track span showed
+camera199 rather than200 (underlying source remained occluded).
+
+`UI/editor.tsx:nudge` uses the existing exact
+`motion60DisplaySeek(playhead(), position())` predicate as exact
+in-range anchor admission [0, duration), including zero but excluding
+logical EOF, only on Web with confirmed Motion60.
+Call the existing one-second key-step logic with ±60 ticks, clearing
+`arrowRun` before and after each independent button. Exact inverse
+anchors use integer ticks and existing presentation-only whole-ms
+seek; no tolerance is added. Off-grid/EOF anchors take the exact
+previous seconds branch. Clamped target, Source, standard Draft30,
+Go, scrub, native host, media selection/renderer/AV/mask and project
+write rules are not changed. An already rounded-away tiny tail has
+no new picture, and no claim about native display follows.
+
+Conceptual upstream: Shotcut v25.05.11,
+commit `69a88778a5d2cb908566dcaadb106a0fe21ee79d`,
+[Player one-second actions](https://github.com/mltframework/shotcut/blob/69a88778a5d2cb908566dcaadb106a0fe21ee79d/src/player.cpp#L640-L648)
+and [frame-index seek](https://github.com/mltframework/shotcut/blob/69a88778a5d2cb908566dcaadb106a0fe21ee79d/src/player.cpp#L867-L877),
+[GPLv3](https://github.com/mltframework/shotcut/blob/69a88778a5d2cb908566dcaadb106a0fe21ee79d/COPYING).
+Its integer-frame actions illustrate consistent frame-based transport,
+not a seconds-to-frame rule or implementation to import into NSH.
+No upstream code, assets, execution or dependency.
+
+Run `python3 -B tests/check-motion-nudge-seeks.py` with NSH .9.
+The same added test against .149 yields exactly two incorrect
+presentation dispatches out of 26, and .150 gives 26 exact single
+commands, including a grid-near but intentionally off-grid typed
+anchor, clamping and EOF reverse, source/standard Draft30, and
+native host dispatch (not real AVPlayer). Actual packaged Web
+1280×780 and 1024×660, trusted pointer and physical Stage keys:
+exact 5/60→65/60/5/60, round-up ticks1/61, a button→frame→button
+chain, masked 125/60 crossing, off-grid .079↔1.079, both clamps,
+Source .2↔1.2 and Draft30 .1↔1.1. The observed browser setter
+for three corrected actions is 1.083→1.084, .083→.084,
+2.083→2.084; visible screen/camera IDs109→110,4→5 and masked
+camera199→200. Seventeen scoped actions per viewport each dispatch
+one actual media-clock setter; no extra POST or playback. Existing
+keyboard and noneligible action observations unchanged. Three
+explicit render/export POST200 each viewport, no project save.
+Source/project and earlier manual export inode, mtime and hash
+unchanged across the actions. The final screenshots contain only
+synthetic numbered frames.
+
+Six complete paired media files across the two sizes (900 slots
+per side, three unique encoded files), exact encoded bytes. Physical
+source/camera each carry 300 distinct decoded IDs and n/60 PTS.
+Motion60 and manually exported60 each have 180 exact independent
+rational output slots with the intended visible screen and camera
+IDs; all actual output PTS verified. Existing standard Draft30
+bitstream is identical A/B; its separate ideal floor projection
+has 44 camera slots one physical source tick advanced (25 visible
+screen slots also one advanced, 19 masked), and a conservative
+early opaque source slot52 with camera149. This is not a Draft30
+cadence correction; preserve the observation rather than assert
+perfect source sampling. Each standard Draft30 has 37 logically
+masked slots plus that one early opaque slot; the source number
+band and measured broad top/left separate from the camera remain
+RGB0 in all 376 such slots across tested files per side. No mask
+tracking change or general privacy claim. Independently concatenate
+physical signed stereo PCM source sample slices [0,24000),
+[60000,120000), [144000,204000), apply the existing limiter then
+separate AAC encode/decode with actual priming removal. Exact
+declared 144000, decoded 144384 samples/channel including codec
+padding per file; every decoded signed word matches the reference.
+No real capture, playback FPS, latency, whole-app resources or
+native/macOS verification claimed.

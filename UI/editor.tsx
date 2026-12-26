@@ -431,6 +431,18 @@ export function Editor(props: any) {
 
   // Numeric timecodes are in the currently visible player's clock.
   function nudge(delta: number) {
+    const output = rendered() ? position() : null;
+    if (webMedia && output !== null && props.draftProfile?.() === "motion60" &&
+        motion60DisplaySeek(playhead(), output) !== undefined) {
+      // An exact inverse-mapped Motion60 tick in [0, duration) admits an
+      // independent frame-clock step, like Shift+Arrow on this Web draft.
+      // Rebase, never carry a keyboard run across the button. Off-grid and
+      // logical EOF anchors retain their existing seconds path.
+      arrowRun = undefined;
+      stepKeys(delta * 60, 60);
+      arrowRun = undefined;
+      return;
+    }
     seekFromTransportControl(rendered() ? toSource((position() ?? 0) + delta) : playhead() + delta);
   }
 
