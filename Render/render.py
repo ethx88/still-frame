@@ -379,6 +379,7 @@ class Graph:
         self.masks, self.draft = [], False
         self.plain_grid = False
         self.camera_grid = False
+        self.single_grid = False
         self.speed_grid = False
         self.seek_seconds, self.allow_seek = 0, False
         self.grouped_audio = False
@@ -484,9 +485,18 @@ class Graph:
         # input seeking were selected, retain the old policy on both.
         grid_track = ((self.plain_grid and label == "screen") or
                       (self.camera_grid and not self.seek_seconds and label in ("screen", "cam")))
-        restore_grid = (grid_track and not seek and integer_cuts and
-                        all(c.rate == 1 and t == round(t * 30) / 30
-                            for c in self.cuts for t in (c.start, c.end)))
+        # A nonzero single trim also projects to the 60 Hz source and
+        # exact 30 Hz edit lattice. Keep its existing ingress/Out selection;
+        # restore only the timestamps after that selection. Require exact
+        # decimal AVTB and 30 Hz edges, not an approximate nearby trim.
+        single_grid = (self.single_grid and self.fps == 30 and not self.masks and len(self.cuts) == 1 and
+                       cut.start > 0 and cut.rate == 1 and
+                       all((Fraction(str(t)) * hz).denominator == 1
+                           for t in (cut.start, cut.end) for hz in (30, 1_000_000)))
+        restore_grid = (grid_track and not seek and
+                        (single_grid or (integer_cuts and
+                         all(c.rate == 1 and t == round(t * 30) / 30
+                             for c in self.cuts for t in (c.start, c.end)))))
         # At 2×, projected source ticks lie on the 120 Hz edit lattice.
         # Only restore that lattice when every original retained range maps
         # exactly to a whole 60 Hz output interval. Otherwise keep AVTB.
@@ -1003,6 +1013,14 @@ def render(args):
                 source.get("start_pts") == 0 and source.get("start_time") == "0.000000" and
                 projected_camera_clock(assets["screen"], source) and
                 projected_camera_clock(assets["camera"], streams["camera"]["video"]))
+            # Keep the new one-trim restoration narrower than the existing
+            # multi-run route. A nominal 60 Hz H.264 source (not a CFR
+            # assertion) is projected before the existing trim selection.
+            graph.single_grid = (
+                grade == "none" and (graph.plain_grid or graph.camera_grid) and
+                ("events" not in assets or
+                 (style.get("showCursor") is False and style.get("showClicks") is False)) and
+                projected_camera_clock(assets["screen"], source))
             # Mixed 1×/2×/0.5× screen-only 60 fps Natural H.264. The
             # fps filter above projects real input PTS, including irregular
             # source timestamps, before transforming the edited clock.

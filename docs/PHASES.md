@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 27/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.153 preview.**
+**Cập nhật: 27/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.154 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2016,3 +2016,60 @@ native trên Mac.
 luồng thực; không đổi đường phụ đề tự động hay tracker mask chỉ để
 tăng số bản phát hành. Xem MAINTENANCE về mã nguồn tham khảo và
 giới hạn thiết bị.
+
+### 27/12 · 0.5.154 preview: chọn đúng hình 30 fps sau một đoạn Trim
+
+**Đã làm:** Mở đúng điều kiện mới cho **một** đoạn gốc 1× bắt đầu
+sau mốc 0 ở đường Natural H.264 Draft30/MP4 thủ công 30 fps đã
+đủ điều kiện lưới màn hình hoặc màn hình + webcam cũ. Mốc In/Out
+phải đúng bằng phân số thập phân trên lưới 30 Hz và microgiây,
+nguồn có đồng hồ metadata 60 Hz H.264 phù hợp; không xem metadata
+là chứng minh CFR. Nếu có tệp sự kiện thì hai hiệu ứng con trỏ/
+vòng nhấn phải được đặt tắt rõ ràng. Phục hồi timebase 1/60 sau
+khâu chọn hình và đổi đồng hồ hiện có, không sửa chọn In/Out, không
+tua mới, không thay bộ ghi. Mask, zoom, caption, hiệu ứng/codec
+khác, nguồn lệch lưới, tốc độ khác, split, nhiều đoạn, 60 fps,
+GIF và các ca không đủ điều kiện giữ đường trước đây. Không chỉnh
+phần bám mask.
+
+**Học từ mã nguồn mở:** FFmpeg n8.0 commit
+`140fd653aed8cad774f991ba083e2d01e86420c7`,
+[vf_fps.c](https://github.com/FFmpeg/FFmpeg/blob/140fd653aed8cad774f991ba083e2d01e86420c7/libavfilter/vf_fps.c#L245-L294),
+LGPL-2.1+; chỉ tham khảo ý tưởng làm tròn PTS đến lưới đầu ra và
+chọn hình. Không chép/chạy mã upstream hoặc thêm phụ thuộc.
+
+**Kiểm chứng:** Ở Web/Linux NSH .9 thật 1280×780/1024×660, Trim
+từ .2 đến 1.2 giây trên nguồn và webcam tổng hợp 60 Hz. Cả mỗi
+Draft30/MP4 30 trước đây sai 20/30 mã hình màn hình và webcam so
+với lưới đã chiếu lý tưởng: hình đầu #13 thay #12, 29 bước nguồn
+gồm 6 bước 1 tick, 17 bước 2, 6 bước 3. Bản mới đúng #12,#14,…,#70,
+29 bước đều 2 tick; n/30 PTS đúng cả hai. 4 cặp đầu ra mong đợi
+thay đổi, 28 cặp đối chứng Web trùng từng byte gồm Draft/MP4 60,
+toàn nguồn, Undo và các ca mask riêng. Mỗi bốn ca trên mỗi phía
+đúng 10 POST200 gồm 2 edit/Undo và 8 dựng/xuất chủ động; các file
+nguồn, bản xuất trước được giữ nguyên. 1.488 hình mỗi phía, 180
+slot che kín kiểm vùng mã nguồn và trên/trái RGB0, webcam hiện
+riêng. Ca mask Trim60 cũ sai đúng hình đầu #13 thay #12, các hình
+còn lại đúng; 30 fps có sai lệch lấy mẫu cũ, toàn bộ file mask
+giữ byte cũ. Không tuyên bố sửa nhịp mask hay bảo mật toàn hình.
+
+Kiểm dựng trực tiếp 27 cặp/840 slot, 10 cặp đúng phạm vi sửa;
+17 cặp đối chứng ngoài phạm vi giữ từng byte, gồm input tỷ lệ
+phân số, lệch lưới, split chạm/rời, tốc độ khác, zoom, caption,
+Warm, con trỏ/vòng nhấn bật, mask, camera tắt, 60 fps, HEVC và GIF.
+Hai dạng VFR có average đúng 60 nhưng hình đã chiếu không đều;
+dạng kiểm đối nghịch thứ hai có 20/30 hình ở tick chẵn khác CFR,
+đối chiếu chính xác ảnh nguồn và webcam theo PTS vật lý. Dấu âm
+stereo 48 kHz so PCM ký hiệu độc lập cho các ca 1× tương ứng;
+các file MP4 A/B giữ nguyên âm từng mẫu gồm phần đệm AAC; tổng
+Web 1.996.800 mẫu khai báo/1.998.848 giải mã mỗi kênh/mỗi phía;
+trực tiếp 1.272.000/1.276.928. GIF vẫn không âm. 9 slot che trực
+tiếp RGB0. Bốn ca hồi quy mới kiểm cổng phạm vi, CFR/VFR có tick
+chẵn khác, tệp sự kiện không hoạt động và webcam VFR trễ.
+Không đo tốc độ dựng/giật lag, FPS ghi thực, phát native hoặc
+đồng bộ quay thật Mac.
+
+**Tiếp theo:** giữ phạm vi chỉnh lịch hình hẹp, ưu tiên kiểm
+quy trình thực và macOS cloud được phép. Không mở rộng sang mask,
+lệch lưới/tốc độ hoặc con trỏ hoạt động nếu chưa có chứng cứ độc
+lập. Xem MAINTENANCE về kiểm soát và giới hạn.
