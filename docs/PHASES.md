@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 26/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.151 preview.**
+**Cập nhật: 26/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.152 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1928,3 +1928,53 @@ hay thu thật macOS.
 khi cuộn/kéo cửa sổ thực trên máy Mac cloud được phép; nhịp
 Draft30, điểm giữ lại khác và tracking mask là phạm vi riêng,
 không cần thay renderer trong bản sửa này.
+
+
+### 26/12 · 0.5.152 preview: chỉ dựng quỹ đạo vòng nhấn khi tắt con trỏ
+
+**Đã làm:** Nếu bật Click highlights và tắt Show cursor, bộ dựng chỉ
+tính quỹ đạo/vòng nhấn và tuổi hiệu ứng; trước đây tính cả con trỏ nội
+suy/làm mượt không dùng. Đường cũ nguyên vẹn khi bật con trỏ (riêng hoặc
+cùng vòng nhấn), tắt cả hai vẫn bỏ qua như trước. Giữ nguyên kiểm dữ
+liệu, thứ tự sự kiện, đồng hồ nguồn/đầu ra, zoom, webcam tránh điểm nhấn,
+mask, tiếng và đồ họa vòng nhấn.
+
+**Đo riêng Python trên Linux:** fixture 300s đầu vào dày 120 sự kiện/s,
+60 fps có trung vị CPU theo cặp .172 (16/16 giảm), fixture 90s đầu vào
+cắt/đổi tốc độ, 30 fps .215 (15/16 giảm; một ngoại lệ chậm hơn), lô
+64 lần ngắn 10s/15 fps .230 (16/16 giảm). Đã loại thử nghiệm rộng vì
+đường mặc định không đạt ngưỡng; phiên bản hẹp giữ nguyên mã đường cũ,
+lượt đầu đo đối chứng hỗn hợp vẫn nhiễu, lần xác nhận theo kế hoạch cho
+trung vị CPU kết hợp 1.0962 (khoảng .706–3.110, chỉ 4/16 giảm),
+wall 1.101; đối chứng chỉ con trỏ hỗn hợp 1.0718 (4/16 giảm). Cùng
+mã nhưng chưa chứng minh nguyên nhân biến thiên hay rằng độ trễ không
+tăng. Smoothing .8 trong bài đo; các số theo quy trình xen kẽ AB/BA và A/A,
+giữ cả lần thất bại. Đỉnh bộ nhớ cấp phát Python được truy vết giảm
+4.127.328→1.792.256 B và 543.536→211.448 B ở hai fixture dài khi
+chỉ bật vòng nhấn; RSS tách riêng không đo được giảm. Không phải đo
+thời gian dựng MP4, độ mượt phát, RAM cả app hay macOS.
+
+**Học từ mã nguồn mở:** FFmpeg n8.0, commit
+`140fd653aed8cad774f991ba083e2d01e86420c7`,
+[split.c](https://github.com/FFmpeg/FFmpeg/blob/140fd653aed8cad774f991ba083e2d01e86420c7/libavfilter/split.c#L70-L95),
+LGPL-2.1+ theo tiêu đề tệp: chỉ chuyển dữ liệu đến đầu ra còn tiêu thụ.
+Mã Stillframe chỉ bỏ phần quỹ đạo không dùng, không sao chép/chạy mã
+upstream hay thêm phụ thuộc. Xem MAINTENANCE để biết ngưỡng và nhiễu.
+
+**Kiểm chứng:** Luồng thật NSH .9 Web/Linux Chromium sandbox, hai cỡ
+1280×780 và 1024×660: bật/tắt hai hiệu ứng, Undo, dựng Motion60 và
+MP4 60 fps. Mỗi cỡ/mỗi phiên bản 15 POST200, gồm 6 lần chỉnh/Undo có
+chủ đích và 9 lần dựng/xuất; không tự lưu ngoài các thao tác. 18 cặp
+file Web và 12 cặp trực tiếp (cả GIF), 5.175 khung/mỗi phía, đều trùng
+từng byte; filter graph/tệp đồ họa trực tiếp cũng trùng. 1.140 khung
+trùng che đen vùng dấu nguồn và vùng trên/trái đo riêng, không bao
+gồm webcam/vòng nhấn cố ý hiện. Camera tránh điểm nhấn vẫn đổi vị
+trí cả khi hai hiệu ứng tắt; vùng dấu nguồn bị webcam che hoặc zoom
+cắt không được tuyên bố đọc đủ. Hình và mốc 60 fps đúng trên ca
+đọc được; Draft30 và GIF15 còn các lệch lấy mẫu cũ, đầu ra không đổi.
+Âm PCM ký hiệu tổng hợp đối chiếu độc lập từ các mẫu nguồn giữ lại,
+4.176.000 mẫu khai báo/4.187.136 mẫu giải mã mỗi kênh/mỗi phía.
+Không thử ghi hình, phát native hay phần bám vùng mask trên Mac.
+
+**Tiếp theo:** Chỉ mở rộng sang đường dựng khác nếu có bằng chứng
+độc lập; giữ kiểm thử Mac và độ mượt cuộn/kéo cửa sổ là phần riêng.
