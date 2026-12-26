@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 26/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.148 preview.**
+**Cập nhật: 26/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.149 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1759,3 +1759,50 @@ Kiểm thử ca đối xứng/cỡ lẻ và đếm số lần hypot riêng.
 trên môi trường native macOS được phép nếu có; tối ưu phần atlas
 không chứng minh cải tiến tốc độ ghi/cắt/phát hay RAM toàn ứng
 dụng. Nợ capture/mask khi cuộn/kéo cửa sổ giữ nguyên.
+
+### 26/12 · 0.5.149 preview: giảm CPU dựng ảnh con trỏ tĩnh
+
+**Đã làm:** Tách việc tính bảy cạnh cố định của polygon con trỏ
+và thông số giao cắt từng scanline khỏi vòng lặp từng điểm ảnh.
+Dùng đúng phép so sánh ngang nghiêm ngặt (điểm đúng giao điểm
+không được tính ở bên trái), tái sử dụng hiệu và tích từng dòng,
+giữ phép chiếu, hypot, clamp, khoảng cách có dấu, tính viền,
+lõi, alpha và làm tròn cũ. Không làm tròn mới, không xấp xỉ,
+không cache toàn cục hoặc thư viện mới. Không đổi nhịp lấy
+vị trí con trỏ/halo, smoothing, hide, camera, mask, audio
+hay encoder. Cỡ lẻ/rỗng helper giữ kết quả.
+
+**Đã kiểm:** So từng byte P7 RGBA ở 123 cỡ chẵn 12–256 px
+được renderer dùng và 15 ca lẻ/rỗng (138/138), gồm viền/lõi,
+alpha 0, 255 và trung gian; thêm hai kiểm thử scalar độc lập.
+Hai lượt đo cùng tiến trình, thay thứ tự AB/BA với A/A: 20/20
+và 39/40 cặp CPU riêng phần sinh ảnh giảm. Lượt lặp ở cỡ
+12/40/78/156/256, trung vị tỉ số ghép B/A
+0,556/0,510/0,353/0,459/0,482 (khoảng giảm 44–65%); cỡ 256
+trung vị thời gian CPU 559,10→279,09 ms. Ca nhỏ 12 có một
+ngoại lệ 4,246 B/A, đối chứng A/A cỡ này dao động 0,262–5,292;
+giữ đầy đủ số đo. Đo thêm mỗi batch 64 ảnh cỡ12 hoặc16 ảnh
+cỡ40 tạo độc lập, so byte trong phép đo, 8/8 cặp mỗi cỡ thấp
+hơn, trung vị B/A 0,497/0,447. Không suy diễn độ trễ toàn
+pipeline. Đỉnh cấp phát Python đo riêng tăng 2.112–9.960 B
+trong 5 cỡ, không lưu sau lần tạo; đỉnh RSS tiến trình Python
+mới (gồm interpreter và một ảnh) bằng nhau ở sáu cặp mỗi cỡ
+12 (12.544 KiB) và256 (13.056 KiB), không phải RAM toàn ứng dụng.
+
+Bảy cặp dựng trực tiếp 432 khung/phía (min12, cap256/4K,
+không cursor, cursor+halo, chỉ halo, MP4/GIF); Web NSH thật
+1280×780 và1024×660, chỉnh Cursor size 2→2,25, dựng Motion
+Draft60/H.264, Undo; 12 cặp tệp 1.080 khung/phía (gồm viewport
+lặp), đúng 8 POST chủ động/phía cho mỗi viewport. So byte
+tệp mã hóa, ID màn hình ở đoạn thấy được, camera, PTS, PCM
+stereo độc lập, GIF clock. Kiểm vị trí cursor di động trên
+nguồn màn hình đã che (360 slot cursor hiện đúng vùng và 72 slot
+hide không hiện mỗi phía Web), 576 vùng marker màn hình mất
+dấu có RGB0, ROI rộng nhất đo max1 do codec (không hứa cả hình
+đen). Camera vẫn hiện riêng theo chính sách cũ. Không suy ra
+FPS/phát mượt.
+
+**Tiếp theo:** Nếu có máy macOS được phép, đo riêng thời gian
+cả pipeline và capture khi cuộn/kéo cửa sổ thực; tối ưu raster
+offline không chứng minh tăng tốc quay, dựng, phát hay RAM toàn
+ứng dụng. Không thay nợ tracking mask.
