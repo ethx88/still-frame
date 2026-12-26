@@ -116,17 +116,38 @@ def arrow(path, side):
 
 def rings(path, side, color='#3CC8FF'):
     rgb = bytes.fromhex(color[1:])
-    data = bytearray()
-    for y in range(side):
-        for step in range(11):
-            age = step/11
-            radius = side * (.12 + .35 * (1-(1-age)**2))
-            for x in range(side):
-                d = hypot(x+.5-side/2, y+.5-side/2) - radius
-                glow = bounded(.5 + max(1, side*.026) - abs(d), 0, 1)
+    if side <= 0:
+        pam(path, side*11, side, b"")
+        return
+    # Each age tile uses the same radial field. Pixel centers are exactly
+    # symmetric around side/2 (including the odd-size center). Compute one
+    # quadrant and mirror RGBA pixels/rows, not bytes or age tiles. Keep
+    # the original hypot, radius, alpha arithmetic and PAM layout.
+    half, mirror = (side+1)//2, side//2
+    stride = side * 11 * (len(rgb)+1)
+    data = bytearray(stride * side)
+    palette = tuple(rgb + bytes([a]) for a in range(256))
+    thickness = max(1, side*.026)
+    phases = []
+    for step in range(11):
+        age = step/11
+        phases.append((side * (.12 + .35 * (1-(1-age)**2)), 230 * (1-age)))
+    for y in range(half):
+        distances = [hypot(x+.5-side/2, y+.5-side/2) for x in range(half)]
+        row = bytearray()
+        for radius, opacity in phases:
+            pixels = []
+            for distance in distances:
+                d = distance - radius
+                glow = bounded(.5 + thickness - abs(d), 0, 1)
                 fill = max(glow, .25 if d < 0 else 0)
-                data.extend(rgb)
-                data.append(round(230 * (1-age) * fill))
+                pixels.append(palette[round(opacity * fill)])
+            row.extend(b"".join(pixels))
+            row.extend(b"".join(pixels[:mirror][::-1]))
+        data[y*stride:(y+1)*stride] = row
+        yy = side-1-y
+        if yy != y:
+            data[yy*stride:(yy+1)*stride] = row
     pam(path, side*11, side, data)
 
 

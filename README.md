@@ -1,4 +1,6 @@
-# Stillframe 0.5.147 source preview for macOS
+# Stillframe 0.5.148 source preview for macOS
+
+The offline click-highlight renderer now builds its static 11-age radial PAM atlas using a shared distance field and exact pixel symmetry. The age/alpha math, RGBA bytes, halo positions and frame timing remain the same. In two matched synthetic Linux CPU measurements of this asset-generation step alone, all 56 old/new pairs were faster, with paired median CPU reductions of about 81–85% at tested sides 24, 78, 156 and 256 px. This is not a measured whole-render, editor, native capture or RSS improvement. At the minimum side, separately traced Python peak allocations increased by about 10.8 kB; the larger tested sides decreased. Actual paired Draft/MP4/GIF outputs in the gate were byte-identical.
 
 For an unmasked project, an exact touching Split at the same speed no longer cuts short an already-visible click highlight or truncates the cursor interpolation/smoothing window. The original cut list, source-time mapping and zoom/camera-avoidance clocks stay intact. A real removed gap, any rate change and masked projects retain their previous behavior. This is a rendered pointer-continuity correction, not a native playback or capture-speed claim.
 
