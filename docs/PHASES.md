@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 26/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.147 preview.**
+**Cập nhật: 26/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.148 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1718,3 +1718,44 @@ cửa sổ hiệu ứng, không đổi đồng hồ hay phép lượng tử.
 trên máy macOS được phép, gồm đoạn chia ngay giữa cú nhấp và
 mốc đổi tốc độ. Không coi kiểm tra offline là phép đo FPS, tốc
 độ quay/phát native hoặc RAM/tốc độ toàn ứng dụng.
+
+### 26/12 · 0.5.148 preview: giảm CPU dựng atlas vòng click tĩnh
+
+**Đã làm:** Khi dựng vòng click, cùng một khoảng cách tâm của
+điểm ảnh được dùng cho 11 tile tuổi và các điểm đối xứng. Tính
+đúng một góc phần tư bằng công thức hypot và nửa điểm ảnh cũ,
+tính trước bán kính/độ mờ từng tuổi, dùng RGBA nguyên vẹn khi
+đối xứng từng tile rồi từng dòng. Không đổi alpha, màu, kích cỡ,
+PAM header, lifetime, vị trí click, zoom, cửa sổ sự kiện, timeline,
+mask, camera, âm thanh hoặc tham số encoder; không cache toàn cục
+và không thêm thư viện. Cỡ lẻ giữ đúng tâm, cỡ rỗng giữ kết quả cũ.
+
+**Đã kiểm:** So byte toàn bộ PAM 125 cỡ (117 cỡ chẵn 24–256 px
+có thể dùng trong ứng dụng và 8 ca lẻ/rỗng). Hai lượt đo Linux riêng
+với 6 + 8 cặp A/B đổi thứ tự AB/BA ở mỗi cỡ 24/78/156/256,
+cùng màu/dữ liệu, kèm đối chứng A/A, tất cả 56 cặp CPU thấp hơn.
+Lượt lặp: trung vị thời gian CPU riêng phần tạo PAM lần lượt
+4,35→0,84; 51,85→8,43; 170,14→25,53; 468,52→69,66 ms.
+Trung vị tỷ số ghép cặp B/A lần lượt 0,185/0,162/0,150/0,150;
+toàn bộ tỷ số CPU lượt lặp 0,128–0,311, A/A 0,855–1,359;
+wall time B/A 0,129–0,310. Không suy diễn độ trễ toàn pipeline.
+Peak cấp phát Python đo riêng bằng tracemalloc ở cỡ nhỏ tăng
+58.613→69.385 B (+10.772 B), ba cỡ còn lại giảm; không phải RSS.
+
+Nguồn hình/camera đánh số, tín hiệu stereo tổng hợp: 7 cặp dựng
+trực tiếp 456 khung mỗi phía (min/cap, màu, nhiều tốc độ, không
+click/không event, mask mất dấu với camera, GIF). Web NSH thật
+1280×780 và 1024×660: bật click, Draft/MP4, tắt, Undo; thêm control
+mask, 14 cặp tệp 1.260 khung/phía gồm ca viewport lặp và đúng 18
+POST chủ động/phía. Mỗi cặp tệp mã hóa giống từng byte, giải mã
+độc lập ID hình/camera, PTS, stereo PCM và GIF clock; ROI nguồn
+màn hình vẫn đen ở control mất dấu, vòng click/camera có thể
+hiện theo chính sách cũ (không hứa toàn bộ hình đều đen).
+Hủy thật trong lúc encoder chạy tiến độ, exit 130 và bản xuất cũ
+giữ nguyên, dọn staging; không phải đo nút hủy đang tạo atlas.
+Kiểm thử ca đối xứng/cỡ lẻ và đếm số lần hypot riêng.
+
+**Tiếp theo:** Đo toàn bộ thời gian dựng, RSS và độ mượt playback
+trên môi trường native macOS được phép nếu có; tối ưu phần atlas
+không chứng minh cải tiến tốc độ ghi/cắt/phát hay RAM toàn ứng
+dụng. Nợ capture/mask khi cuộn/kéo cửa sổ giữ nguyên.

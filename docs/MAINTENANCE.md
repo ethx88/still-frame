@@ -2258,3 +2258,74 @@ source/camera and diagnostic stereo; retain original media and old
 manual outputs. Compare decoded IDs, frame PTS, PCM and mask
 controls. Continuous camera routing stays separate from the sampled
 pointer window. No native or whole-app performance claim.
+
+### 0.5.148 — exact click-halo atlas symmetry, scoped CPU reduction
+
+The P7 RGBA ring atlas in `Render/art.py:rings` is an offline raster
+asset of 11 age tiles. Its previous scalar generation recomputed
+the identical radial distance for every age and every symmetric
+pixel. Compute each original half-pixel `hypot` once per independent
+quadrant position, precompute the existing age radius/opacity and
+RGB/alpha tuple, then mirror whole pixels **within** each tile and
+whole completed rows. Preserve the exact arithmetic ordering of
+distance minus radius, glow, fill, alpha rounding, tile layout and
+header. No tolerance, global cache, new dependency, temporal
+sampling, event admission, geometry, zoom, camera avoidance, mask,
+audio, decoder or encoder change. The product domain is the 117
+even sides from 24 through 256; the direct helper also retains its
+odd-size center and nonpositive empty output behavior.
+
+Conceptual upstream: Skia
+[radial gradient coordinates](https://github.com/google/skia/blob/ae7832b3cf975e1d6a7bad2935d12c80cab235cc/src/shaders/gradients/SkRadialGradient.cpp#L73-L79)
+and [radial-distance stage](https://github.com/google/skia/blob/ae7832b3cf975e1d6a7bad2935d12c80cab235cc/src/opts/SkRasterPipeline_opts.h#L3956-L3960),
+commit `ae7832b3cf975e1d6a7bad2935d12c80cab235cc`,
+[BSD-3-Clause](https://github.com/google/skia/blob/ae7832b3cf975e1d6a7bad2935d12c80cab235cc/LICENSE).
+Reuse of a radial distance field is a general graphics idea; Skia is
+not the Stillframe renderer specification. No upstream source copied
+or executed and no dependency added.
+
+Run `python3 -B Render/test_ring_raster.py`. Compare the complete PAM
+header and RGBA bytes with an independent scalar oracle over all
+117 admitted sides plus eight odd/empty controls, all eleven ages.
+Keep the exact distance-operation-count test and color/alpha cases.
+For actual stage performance, two synthetic same-process runs used
+alternating AB/BA with identical colors, plus same-code A/A:
+six and then eight paired observations per side.
+All 56 paired CPU and wall measurements were lower. Replicate:
+
+| Side (px) | Median CPU ms old → new | CPU paired B/A median (range) | A/A CPU median (range) |
+| ---: | ---: | ---: | ---: |
+| 24 | 4.347 → 0.837 | 0.185 (0.129–0.213) | 1.015 (0.906–1.359) |
+| 78 | 51.850 → 8.429 | 0.162 (0.134–0.311) | 0.992 (0.855–1.081) |
+| 156 | 170.138 → 25.525 | 0.150 (0.128–0.159) | 0.968 (0.880–1.002) |
+| 256 | 468.517 → 69.664 | 0.150 (0.140–0.182) | 0.999 (0.937–1.082) |
+
+Repeat paired wall ratios ranged 0.129–0.310 with noisy A/A controls.
+Preserve the observed spread and distinguish the paired median ratios
+from ratios of independent medians. Separate tracemalloc Python
+allocation peaks (not RSS) changed 58,613→69,385 B at side 24,
+564,908→557,047 at 78, 2,274,835→2,169,441 at 156 and
+5,964,122→5,803,597 at 256. The smallest case uses ~10.8 kB more.
+Do not extrapolate this measurement to an entire render, preview
+latency, playback FPS, total process memory or native capture.
+
+Actual direct A/B encoder gates: seven pairs, 456 frame slots per
+side, min/cap/custom colors, mixed .5/1×, clicks disabled, no event,
+opaque lost-sensitive screen with active camera/click halo, and GIF.
+Actual packaged NSH .9 Web at 1280×780 and 1024×660: equivalent
+synthetic sources, click toggle, Motion Draft, MP4, Undo; an extra
+masked wide case. Fourteen output pairs/1,260 frame slots per side
+include the repeated compact viewport, with 18 deliberate POST
+requests per side. Every tested pair retained exact encoded bytes,
+and independent decoded picture ID, camera ID, rational PTS/GIF
+clock and signed source-slice audio oracles passed. Opaque source
+ROI remains black; an intentionally visible click halo/camera overlay
+need not make the whole composite black. Source and preexisting
+manual output pins unchanged. A separate long real encode was
+cancelled on each build after actual FFmpeg progress and staging
+bytes were observed; exit 130, old destination inode/mtime/hash
+unchanged, temporary staging removed. This is not a measurement of
+cancellation during atlas generation.
+
+Native capture under rapid motion and the tracker remain separate
+macOS verification debt.
