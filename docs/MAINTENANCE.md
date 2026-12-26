@@ -2584,3 +2584,131 @@ removed. The logical 126400, container-declared 126384 and decoded
 126976 samples/channel including codec padding per file unchanged;
 all signed samples match reference. No measured native capture,
 playback FPS, latency, whole-app CPU/RSS or physical playback claim.
+
+
+### 0.5.152 — demand-limited click-only overlay tracks
+
+The offline graph previously called the complete `cursor_tracks` function
+even when Show cursor was disabled and Click highlights enabled. The ring
+overlay did not consume the generated cursor index, interpolation/smoothing
+work or per-frame cursor list. `click_tracks` builds only the halo position
+and age for this exact state; `Graph.pointer` still validates cursor scale
+and smoothing before admission. Keep original event parsing, order, source
+window, cut-frame clock and zoom projection, hide and age semantics.
+The original `cursor_tracks` body, default API and default/cursor-only
+call remain unchanged; both-off stays the existing bypass. Do not skip raw
+records when camera avoidance independently consumes clicks. No mask,
+retained source, renderer sampling, encoders, camera, audio, native or UI
+behavior changes.
+
+Conceptual upstream: FFmpeg n8.0, commit
+`140fd653aed8cad774f991ba083e2d01e86420c7`,
+[split filter output demand](https://github.com/FFmpeg/FFmpeg/blob/140fd653aed8cad774f991ba083e2d01e86420c7/libavfilter/split.c#L70-L95),
+[LGPL-2.1](https://github.com/FFmpeg/FFmpeg/blob/140fd653aed8cad774f991ba083e2d01e86420c7/COPYING.LGPLv2.1)
+or later (source header). Its active-output forwarding avoids cloning a
+frame for a finished output; here the independent selected effect omits a
+Python track that the current graph never consumes. No upstream code/assets
+copied, run or added as a dependency; not a new FFmpeg option or change to
+the encoder.
+
+Linux scoped benchmark only: immutable synthetic motion/event inputs
+created outside timed calls (dense 300s, 120Hz events/60fps output; mixed
+90s source, 120Hz events/30fps output, gaps, touching splits/rates/zoom;
+sparse 10s/15fps, batched 64 calls with fresh results; smoothing .8
+in the benchmark even though the click track is independent of it). Interleaved
+8 alternating AB/BA pairs and 4 A/A pairs per mode and fixture, exact
+selected array equality on every call outside the timed region. A broad
+prototype attempting both single-effect optimizations was rejected:
+the mixed shared-default control median CPU B/A was 1.140, above the
+predeclared 1.10 cap. Retain that failure; do not ship the broad prototype.
+
+The narrowed implementation preserves the original cursor function
+source and executable Python bytecode/constants/defaults. The first
+narrowed mixed shared-default median remained noisy at 1.169. One
+predeclared identical-protocol confirmation (1.010) was run, retaining all
+initial and repeat rows. Combined click-only and unchanged controls:
+
+| Fixture | Click-only CPU ms median A→B | paired CPU median (range), lower pairs | A/A CPU median (range) | unchanged cursor-only / both paired CPU median |
+|---|---:|---:|---:|---:|
+| dense | 179.349 → 30.447 | .172 (.103–.230),16/16 | 1.044 (.520–1.630) | 1.031 / .972 |
+| mixed | 28.143 → 5.749 | .215 (.113–1.871),15/16 | .972 (.710–1.090) | 1.072 / 1.096 |
+| sparse, 64 calls | 41.559 → 9.229 | .230 (.137–.361),16/16 | 1.143 (.799–1.627) | .983 / .975 |
+
+One mixed click-only CPU pair was slower and the unchanged mixed
+both-enabled control was near the limit (paired CPU median 1.0962,
+range .706–3.110, only 4/16 lower; wall median 1.101, absolute CPU
+medians 28.354→28.468 ms); mixed cursor-only median 1.0718,
+range .779–1.375, also 4/16 lower. Same-code A/A mixed both CPU
+median .986, range .771–1.229. The cause of the observed variations
+is not proven; code identity and numerical gate passage do not prove
+no timing regression or guarantee latency.
+Predeclared combined CPU gate required click-only long-fixture median
+≤.65 and ≥14/16 lower plus unchanged controls ≤1.10. It passed. Click-only
+wall medians .167/.215/.230 are contextual, not a full-render timing.
+
+Three separately traced calls per mode/long fixture had identical
+tracemalloc peaks run-to-run: dense click-only 4,127,328→1,792,256 B,
+mixed 543,536→211,448 B; both-enabled and cursor-only unchanged. Four
+balanced fresh-process peak-RSS pairs per mode/long fixture gave the
+same 38,644 KiB high-water measurement including interpreter and input
+setup (also present before the call), so no RSS reduction is established.
+These are per-call Python track-building measurements; no encoder, UI,
+whole-app memory, wall interaction latency, FPS, native/macOS capture or
+mask tracking benefit is claimed.
+
+`Render/test_click_tracks.py` checks exact halo/phase parity with the
+existing full function at 15/24/30/60 fps, mixed speeds/touching and
+separated cuts, overlapping zoom, equal-time click order, sparse
+holds/hide, empty/no-click logs, continuous split admission, plus graph
+dispatch/required smoothing validation. No new runtime dependency.
+
+Actual synthetic encoder controls compare complete normalized filter
+graphs, input options and generated assets; twelve old/new direct encoded
+pairs (1,935 output slots/side), including unmasked touching splits,
+masked lost-track source, 30/60fps and GIF15, zoom, no active clicks
+(equal to disabled effect), camera-only avoidance despite both overlays
+off, click-only avoidance, fixed camera and the unchanged cursor-only/both
+paths. Camera avoidance selects 27 observed patch positions in both
+moving-camera cases; no changed routing. The zoom control checks camera
+IDs, PTS and file/PCM identity, not every cropped screen ID.
+
+Packaged actual NSH .9 Web on sandboxed Chromium151, wide1280×780 and
+compact1024×660: trusted Show cursor / Click highlights switches and
+Undo to both-enabled initial state, plus actual Motion Draft60 and manual
+60fps MP4. Nine rendered outputs and fifteen accepted POSTs per viewport
+and side (nine render/export, six deliberate project changes/Undo).
+No automatic extra writes; source/event and earlier export hashes,
+inode/mtime stayed pinned; the deliberate Undo creates a new project
+receipt for the original model. Selected click-only state displays
+the actual cyan halo with cursor off; at paused .25s the numbered
+screen and camera both decode15. Both/click-only observed 54/51 cyan
+pixels in the sampled stage canvas, cursor-only and neither 0. Undo's
+Motion60 file equals the original both-enabled draft.
+
+All 18 Web pairs and 12 direct pairs encoded files byte-identical,
+5,175 slots per side. Physical screen and tinted camera independently
+decoded 300 source IDs and exact source PTS at n/60. On the 18 Web60
+pairs, all 3,240 visible/masked source and camera IDs match the
+independent retained clock; 1,080 masked source marker/top/left slots
+RGB0. Direct60 matches camera IDs and visible unobscured screen markers;
+where the deliberate camera move covers the screen band (77 slots per
+moving-camera case), only unobscured marker bits are assessed. The
+independent detector uses the known fixed 54px camera grid after measuring
+the actual tinted patch; compression fringe is not its boundary.
+Direct mask60 contributes 60 more observed opaque source band/top/left
+slots RGB0. Visible click effects and camera are outside the source
+mask guarantee. Existing lower-rate direct standard Draft30 selects
+41 adjacent +1 source/camera ticks from the ideal floor clock; GIF15
+selects +1 for23 and +2 for22 of45 slots. Exact A/B data unchanged;
+rational MP4 PTS and centisecond GIF PTS match. Not a new lower-rate
+cadence fix or broad privacy claim.
+
+The physical signed stereo source was independently sliced into
+[0,48000),[96000,144000),[168000,216000), separately encoded with
+the existing limiter/AAC settings and decoded to signed PCM. Each
+MP4 pair has 144,000 declared and 144,384 decoded samples/channel
+including codec padding; 29 MP4 pairs total 4,176,000 declared and
+4,187,136 decoded samples/channel/side, all signed words exact to
+the separate reference. GIF is silent as before. No actual capture,
+native device playback, native macOS packaging or whole-app performance
+claim.

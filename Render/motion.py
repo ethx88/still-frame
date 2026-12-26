@@ -291,3 +291,36 @@ def cursor_tracks(events, cuts, motion, frames, width, height, smooth, *,
             halo.append(hidden)
             phase.append(0)
     return pointer, halo, phase
+
+
+def click_tracks(events, cuts, motion, frames, width, height, *, continuous_splits=False):
+    """Project only click highlights when the cursor is not displayed.
+
+    Match cursor_tracks' retained-window admission, output/source clock,
+    halo lifetime and age. Do not build the unused cursor index, interpolation
+    or smoothing track. The original cursor path remains unchanged.
+    """
+    windows = _pointer_windows(cuts) if continuous_splits and len(cuts) > 1 else None
+    clicks = [e for e in events if e[3] in ("click", "down", "mousedown")]
+    clicks_at = [e[0] for e in clicks]
+    cut_index = 0
+    cut_frames = _cut_end_frames(cuts, motion.fps)
+    next_cut_frame = next(cut_frames, frames)
+    halo, phase = [], []
+    hidden = (-10000., -10000.)
+    for frame in range(frames):
+        t = frame / motion.fps
+        while frame >= next_cut_frame:
+            cut_index += 1
+            next_cut_frame = next(cut_frames, frames)
+        cut = cuts[cut_index]
+        begin = windows[cut_index][0] if windows is not None else cut.start
+        source = cut.start + ((t - cut.offset) * cut.rate if t >= cut.offset else 0.)
+        i = bisect.bisect_right(clicks_at, source + 1e-8) - 1
+        if i >= 0 and clicks_at[i] >= begin and source - clicks_at[i] < .38:
+            halo.append(motion.project(clicks[i][1:3], t, width, height, frame=frame))
+            phase.append(bounded(int(11 * (source - clicks_at[i]) / .38), 0, 10))
+        else:
+            halo.append(hidden)
+            phase.append(0)
+    return halo, phase

@@ -21,7 +21,7 @@ import visuals
 import tracked
 import av_enhance
 import draft_seek
-from motion import (Cut, Motion, Zoom, cursor_tracks, number as fmt,
+from motion import (Cut, Motion, Zoom, click_tracks, cursor_tracks, number as fmt,
                     path_expression, source_runs, tree)
 
 
@@ -607,9 +607,14 @@ class Graph:
             return "content"
         scale = numeric(style.get("cursorScale", 1), "cursorScale", .1, 5)
         smoothing = numeric(style.get("cursorSmoothing", .45), "cursorSmoothing", 0, 1)
-        pointer, halo, phase = cursor_tracks(records, self.cuts, motion, self.frames,
-                                             w, h, smoothing,
-                                             continuous_splits=not self.masks)
+        if visible:
+            pointer, halo, phase = cursor_tracks(records, self.cuts, motion, self.frames,
+                                                 w, h, smoothing,
+                                                 continuous_splits=not self.masks)
+        else:
+            halo, phase = click_tracks(records, self.cuts, motion, self.frames, w, h,
+                                       continuous_splits=not self.masks)
+            pointer = []
         def move(src, dst, graphic, track, dx, dy):
             x = path_expression([a - dx for a, _ in track])
             y = path_expression([b - dy for _, b in track])
