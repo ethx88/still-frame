@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 26/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.149 preview.**
+**Cập nhật: 26/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.150 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1806,3 +1806,56 @@ FPS/phát mượt.
 cả pipeline và capture khi cuộn/kéo cửa sổ thực; tối ưu raster
 offline không chứng minh tăng tốc quay, dựng, phát hay RAM toàn
 ứng dụng. Không thay nợ tracking mask.
+
+
+### 26/12 · 0.5.150 preview: nút ±1 giây cùng nhịp khung với bàn phím Motion60
+
+**Vấn đề:** Trong Motion Draft60 đã xác nhận trên Web/Linux,
+đang dừng tại tick 5/60, +1 s gửi 1,083 giây cho trình phát,
+dừng ở hình 64 (dấu hình màn hình/camera 109) thay vì tick 65/60
+(dấu 110 ở đoạn giữ lại sau cắt). Shift+Right đã dừng đúng
+hình 65 tại 1,084 giây. Theo chiều ngược, nút −1 s dừng ở hình
+4, bàn phím dừng hình 5. Thêm một +1 s vượt đoạn mất tracking
+hiện camera 199 thay vì 200, màn hình nguồn vẫn bị che kín.
+
+**Đã làm:** Chỉ với nút ±1 s đang ở Motion Draft60 đã xác nhận
+trên Web, điểm nguồn bằng chính xác phép đổi ngược của tick
+60 Hz thuộc [0, thời lượng), gồm đầu nhưng không gồm EOF, dùng bộ bước nguyên tick sẵn có
+của Shift+Arrow, yêu cầu ms đầu tiên trong hình như 0.5.131.
+Không thêm dung sai. Xóa chuỗi phím trước và sau mỗi nút để
+bắt đầu từ playhead logic thực tại, không nối một chuỗi cũ.
+Tọa độ nguồn chính xác theo nhịp này, kể cả ULP ở phép cộng/
+trừ; điểm ngoài lưới và điểm kết thúc không đi vào nhánh mới.
+Tua chạm biên vẫn chặn theo thời lượng; Source, Draft30,
+Go, scrub, native, renderer, capture, lịch sử, mask và tiếng
+không đổi. Không có lời hứa khung mới tại EOF.
+
+**Nghiệm thu:** Trên bộ thử headless NSH .9, 2 trên 26 lệnh
+Seek sai chính xác ở hai nút Web trước sửa, 26/26 đúng sau;
+ca native chỉ là lệnh dispatch fixture. Thực tế Web 1280×780
+và 1024×660, nguồn/camera 300 hình đánh số 60 Hz, 3 đoạn 1×
+cách nhau, tiếng stereo chẩn đoán tổng hợp. Mỗi phía 17 thao tác
+tua có đo setter/viewport (mỗi thao tác đúng một lệnh, không
+tự phát hoặc ghi). Các nút +/− và Shift+Arrow khớp ảnh 110/5,
+camera 200 sau che; thêm dãy nút→phím→nút, điểm làm tròn lên,
+ngoài lưới, clamp, Source, Draft30. Chỉ 3 POST chủ động
+mỗi viewport (Motion60, MP4 60 fps, Draft30); tệp nguồn,
+project và MP4 đã nhận giữ nguyên. Sáu cặp tệp thật giống
+từng byte, 900 khung/phía; Motion60 và MP4 (180 hình/tệp)
+đúng độc lập ID hình thấy được/camera và PTS hữu tỉ.
+Draft30 giữ chính xác bitstream cũ: so với phép chiếu 30 Hz
+lý tưởng của fixture, 44 slot camera tiến một tick nguồn
+(25 slot màn hình thấy được cũng tiến một tick), và slot 52
+che kín sớm theo chính sách cũ khi camera vẫn ở dấu 149.
+Đây là quan sát riêng về đường dựng Draft30 không thay đổi,
+không phải cam kết nhịp lý tưởng hay sửa mask. Tất cả slot
+nguồn mất tracking và slot che sớm có vùng marker RGB0,
+ROI trên/trái max0; camera vẫn hiện riêng. Âm thanh giải mã
+đối chiếu với lát mẫu vật lý độc lập, 144.000 mẫu/ch được
+container trình bày, 144.384 mẫu/ch giải mã gồm padding AAC,
+giữ nguyên từng byte ở các tệp thử.
+
+**Tiếp theo:** Đo tua/phát và ghi khi cuộn/kéo cửa sổ thật
+trên máy Mac cloud được phép, tách riêng nợ nhịp Draft30 và
+mask bám. Không suy ra tốc độ, FPS, độ trễ hoặc thu native
+từ kiểm tra ảnh dừng Web/Linux.
