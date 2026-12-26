@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 26/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.152 preview.**
+**Cập nhật: 27/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.153 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1978,3 +1978,41 @@ Không thử ghi hình, phát native hay phần bám vùng mask trên Mac.
 
 **Tiếp theo:** Chỉ mở rộng sang đường dựng khác nếu có bằng chứng
 độc lập; giữ kiểm thử Mac và độ mượt cuộn/kéo cửa sổ là phần riêng.
+
+### 27/12 · 0.5.153 preview: giữ Draft khi Update cue không đổi
+
+**Đã làm:** Sửa đúng thao tác Update cue phụ đề nhập tay đang chọn.
+Chỉ trở về sớm nếu start/end bằng chính xác, text sau trim bằng
+text lưu, cue có đúng ba trường đã biết và danh sách đã được sắp
+theo start. Chuẩn hóa khoảng trắng nhập cục bộ, không commit, lưu,
+tua, đổi Source/Draft, Play/Pause hoặc tăng lịch sử. Các cue chưa
+chuẩn hóa (gồm text lưu còn khoảng trắng, trường phụ, danh sách
+chưa sắp), Add kể cả trùng, sửa thật và Undo vẫn theo đường cũ.
+Không sửa thuật toán nhận dạng tiếng nói, dựng video hoặc bám mask.
+
+**Đã kiểm chứng trên Web/Linux:** Ca tổng hợp 300 hình nguồn và
+webcam có mã riêng, ba đoạn giữ lại, 3,5 giây/210 hình, phụ đề tay
+và một đoạn Sensitive mất dấu. Ở 1280×780 và 1024×660, .152 nhấn
+Update hai lần không đổi làm mất Draft đã xác nhận: từ .350s đang
+dừng trở về Source .200s, và từ đoạn đang phát về Source 3.700s
+đang dừng. Mỗi lần gửi thêm một POST project; bridge vẫn giữ
+revision, file preview và file project. Không mất dữ liệu trên
+đĩa. .153 giữ video và vị trí/phát, không thêm POST/seek/load;
+bỏ hai lần lưu trùng và hai lần dựng lại do người thử phải chọn
+sau lỗi trên mỗi viewport. Sửa thật text và Out của cue vẫn một
+lần lưu, Undo một lần lưu. 12 cặp Draft60/MP4 theo ý định tương
+ứng, 2.520 hình/mỗi phía, trùng từng byte. Hình đã giải mã theo
+n/60, mã hình nguồn/webcam đúng các đoạn giữ lại, 1.080 khung
+mask có dải mã nguồn/vùng trên-trái RGB0; webcam và chữ phụ đề
+cố ý hiện không nằm trong bảo đảm che nguồn. Chữ trên nền đen
+hiện đúng 60→33→60 khung khi sửa Out rồi Undo. Mỗi phía
+2.016.000 mẫu âm khai báo và 2.027.520 mẫu giải mã/kênh gồm phần
+đệm AAC, khớp đối chiếu PCM ký hiệu độc lập từ mẫu vật lý.
+Tám ca hồi quy headless gồm Source, Draft, sửa text/range riêng,
+Add trùng và dữ liệu legacy. Chưa kiểm chứng ghi hình hoặc phát
+native trên Mac.
+
+**Tiếp theo:** tiếp tục kiểm tra tương tác editor và độ mượt theo
+luồng thực; không đổi đường phụ đề tự động hay tracker mask chỉ để
+tăng số bản phát hành. Xem MAINTENANCE về mã nguồn tham khảo và
+giới hạn thiết bị.

@@ -2712,3 +2712,67 @@ including codec padding; 29 MP4 pairs total 4,176,000 declared and
 the separate reference. GIF is silent as before. No actual capture,
 native device playback, native macOS packaging or whole-app performance
 claim.
+
+### 0.5.153 — canonical selected caption Update no-op
+
+Concept reference only: [Kdenlive v25.04.3, commit
+12a22024760d41ba233cdcb6f5b73aa20d859bed, subtitlemodel.cpp
+lines 1583–1604](https://github.com/KDE/kdenlive/blob/12a22024760d41ba233cdcb6f5b73aa20d859bed/src/bin/model/subtitlemodel.cpp#L1583-L1604)
+returns from editSubtitle on identical text before invalidation,
+refresh and Undo. The file is SPDX GPL-3.0-only OR
+LicenseRef-KDE-Accepted-GPL
+([GPL-3.0-only license](https://github.com/KDE/kdenlive/blob/12a22024760d41ba233cdcb6f5b73aa20d859bed/LICENSES/GPL-3.0-only.txt)).
+Stillframe's own implementation requires the complete selected
+cue's source range and canonical text, three known own persisted
+fields, and existing nondecreasing start order. No upstream code,
+artifacts or dependencies are imported.
+
+Selected Update previously committed even an identical cue, retiring
+the editor's current Draft, pausing and seeking to cue start. The
+autosave then issued an equal-project POST; the actual bridge did
+not replace persisted project or preview. This was a UI transport/
+availability problem, not deletion of the rendered preview. The
+guard runs before commit/focusCaption and trims the local input;
+real changes, including unsorted lists, legacy whitespace in stored
+text or extra persisted fields, continue through the old replace/
+sort path. Equal-start stable order and an intentional identical
+Add are preserved. No change to renderer, Source/Draft dispatch,
+mask fallback, caption timing math, ASR, history or API.
+
+The new eight focused NSH .9 tests mock only the existing network
+contract: the stable implementation fails three no-op preservation
+tests while passing five intentional/legacy controls; the candidate
+passes all eight. Real packaged NSH .9 Web/Linux on sandboxed
+Chromium 151, synthetic numbered screen+camera and signed stereo
+PCM, verifies trusted Update at 1280x780 and 1024x660. The baseline's
+paused .350s Draft fell back to Source .200s; during a trimmed-text-
+equivalent Update, the playing Draft fell back paused to Source
+3.700s. The candidate retained .350s exactly and continued advancing
+in the same ready Draft, without new media/seek/play commands from
+Update. The subsequent deliberate QA pause is separate. Both sizes
+go from 12 to 8 accepted POSTs for the same intended edits: two
+duplicate project saves and two deliberate recovery previews on the
+stable side disappear. Actual changed text+Out and Undo each use one
+save on both versions. Original sources, existing output pins,
+and same-project preview inode/mtime/rev remain intact through
+no-ops. Real edit invalidates Draft as before.
+
+Independent decoded oracle uses the physical source screen and
+camera ids (300 each, 60 Hz PTS) and retained intervals
+[0,1),[2,3),[3.5,5). Twelve matching Draft60/manual MP4 pairs
+(2,520 frames/side, 4 unique encoded variants) are byte-identical,
+with exact n/60 timing and expected source/camera ids. The four
+additional baseline recovery previews match the original Draft.
+All 1,080 lost-track masked marker/top/left slots per side have
+sampled RGB0; the visible camera and caption are intentional
+separate layers. Independently test the masked caption ROI for
+bright text across source ticks [222,282) originally, [222,255)
+after the edit, and the original interval after Undo (60→33→60).
+The separately sliced physical 48 kHz s16le source (source WAV
+equals MOV audio), single-stream limiter/AAC reference and decoded
+signed s32le match every sample, including existing AAC padding:
+2,016,000 declared and 2,027,520 decoded samples/channel/side.
+
+No throughput, playback FPS, whole-app memory, perceptual
+smoothness, actual recording, native packaging or macOS playback
+claim. This scope concerns manual caption Update only.
