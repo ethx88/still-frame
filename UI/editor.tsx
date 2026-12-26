@@ -1017,8 +1017,19 @@ export function Editor(props: any) {
     const text = captionInput().trim();
     if (!text || !hasSelectedMedia() || busy()) return;
     const entry = { ...selection(), text };
+    const current = caption();
+    // A canonical, already ordered cue can be reapplied without retiring
+    // usable media, scheduling a duplicate save or seeking to its start.
+    // Keep the original replacement/sort path for noncanonical legacy cues.
+    if (current && current.start === entry.start && current.end === entry.end &&
+        current.text === text && Object.keys(current).length === 3 &&
+        Object.keys(current).every(key => key === "start" || key === "end" || key === "text") &&
+        captions().every((cue, i, list) => i === 0 || list[i - 1].start <= cue.start)) {
+      captionInput.set(text);
+      return;
+    }
     const list = [...captions()];
-    if (caption()) list[selectedCaption()] = entry;
+    if (current) list[selectedCaption()] = entry;
     else list.push(entry);
     list.sort((a, b) => a.start - b.start);
     commit({ ...project(), captions: list });
