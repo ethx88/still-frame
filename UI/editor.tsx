@@ -133,6 +133,7 @@ export function Editor(props: any) {
   const canReloadVideo = () => webMedia && !!src() && !props.exportUnavailable?.() && !busy();
   function retryVideo() {
     if(!mediaError() || !canReloadVideo()) return;
+    gapEntrySeek = undefined;
     if (readyGrace) { awaitingRender = false; clearTransportAttempt(); }
     forgetGap();
     clearScrub();
@@ -196,6 +197,9 @@ export function Editor(props: any) {
     ...(redoable() ? ["ctrl+shift+z", "meta+shift+z"] : []),
   ]);
   let arrowRun: { origin: number; source: number; ticks: number; hz: number } | undefined;
+  // One explicit Source-gap entry owns a presentation-only seek at the
+  // matching confirmed Motion60 load, never a later transport or model.
+  let gapEntrySeek: { url: string; instance: object; model: Project; source: number; display: number } | undefined;
   let scrubSent: { player: VideoRef; url: string; draft: boolean; time: number } | undefined;
   const scrubInterval = 65;
   const progressInterval = 50;
@@ -254,10 +258,11 @@ export function Editor(props: any) {
   }
   cleanup(clearTransportAttempt);
   effect(()=>{
-    if(props.draftFailure?.()) { awaitingRender=false; clearTransportAttempt(); }
+    if(props.draftFailure?.()) { gapEntrySeek=undefined; awaitingRender=false; clearTransportAttempt(); }
   });
   if(webMedia) effect(()=>{
     if(props.exportUnavailable?.()) {
+      gapEntrySeek = undefined;
       // A reconnect confirms availability, never permission to switch players.
       awaitingRender=false;
       clearTransportAttempt();
@@ -268,6 +273,7 @@ export function Editor(props: any) {
   // to the same undo history as direct edits.
   effect(() => {
     const current = project();
+    if (gapEntrySeek && gapEntrySeek.model !== current) gapEntrySeek = undefined;
     if (reviewedGap && (current.masks !== reviewedGap.masks || current.segments !== reviewedGap.segments))
       forgetGap();
     clearScrub();
@@ -310,6 +316,7 @@ export function Editor(props: any) {
   });
   effect(() => {
     const url = src();
+    if (gapEntrySeek && gapEntrySeek.url !== url) gapEntrySeek = undefined;
     if (playIntent && playIntent.owner.url !== url) playIntent = undefined;
     if (readyGrace && readyGrace.owner.url !== url) clearTransportAttempt();
     reloadVideo.set(undefined);
@@ -320,6 +327,7 @@ export function Editor(props: any) {
   });
 
   function seek(sourceSeconds: number, scrubPhase?: "move" | "release", draftKeySeek?: number) {
+    gapEntrySeek = undefined;
     playIntent = undefined;
     forgetGap();
     arrowRun = undefined;
@@ -380,6 +388,7 @@ export function Editor(props: any) {
   // A skipped move must always get its precise seek at release.
   let lastSeek = -Infinity;
   function scrub(t: number) {
+    gapEntrySeek = undefined;
     forgetGap();
     arrowRun = undefined;
     // A gap has no draft time. Keep the last playable position until the
@@ -539,6 +548,10 @@ export function Editor(props: any) {
   }
 
   function mode(toDraft: boolean) {
+    gapEntrySeek = undefined;
+    const fromSource = toDraft && webMedia && !rendered() && loaded() && !mediaError() &&
+      !!sourceURL() && !!previewURL() && props.draftProfile?.() === "motion60" &&
+      !awaitingRender && !props.previewPending?.() && !props.draftFailure?.() && !props.exportUnavailable?.();
     forgetGap();
     clearScrub();
     arrowRun = undefined;
@@ -551,6 +564,14 @@ export function Editor(props: any) {
       // draft endpoint for a removed tail. Do not rewind unrelated edits.
       const next = segments().find(s => s.start > playhead());
       playhead.set(next ? next.start : toSource(duration()));
+      if (fromSource && next && rendered()) {
+        const output = position();
+        const display = output === null ? undefined : motion60DisplaySeek(next.start, output);
+        // No promise of a new picture at a rounded-away tail. The logical
+        // source playhead stays the exact retained start as before.
+        if (display !== undefined)
+          gapEntrySeek = { url: src(), instance: videoInstance(), model: project(), source: next.start, display };
+      }
     }
     if (readyGrace) finishDraftReadiness();
   }
@@ -560,13 +581,20 @@ export function Editor(props: any) {
       progressUpdateInterval={progressInterval} style={{ flex: 1, objectFit: "contain" }}
       onLoad={(e) => {
         if(!current()) return;
+        const entry = gapEntrySeek;
+        gapEntrySeek = undefined;
         clearScrub();
         const sizeKnown = e.size.width > 0 && e.size.height > 0;
         if (webMedia) sourceSizeUnreported.set(!rendered() && !sizeKnown);
         loaded.set(true);
         mediaError.set(false);
         if (!rendered() && sizeKnown) rawRatio.set(e.size.width / e.size.height);
-        video?.seek(rendered() ? position() ?? 0 : playhead());
+        const owned = entry && webMedia && rendered() && paused() &&
+          props.draftProfile?.() === "motion60" && !props.previewPending?.() && !props.draftFailure?.() &&
+          !props.exportUnavailable?.() && entry.url === src() && entry.instance === videoInstance() &&
+          entry.model === project() && entry.source === playhead() &&
+          motion60DisplaySeek(entry.source, position() ?? NaN) === entry.display;
+        video?.seek(owned ? entry.display : rendered() ? position() ?? 0 : playhead());
       }}
       onProgress={(e) => {
         if (!current() || paused() || !Number.isFinite(e.currentTime)) return;
@@ -583,6 +611,7 @@ export function Editor(props: any) {
       }}
       onEnd={() => {
         if(!current()) return;
+        gapEntrySeek = undefined;
         clearScrub();
         playIntent = undefined;
         paused.set(true);
@@ -590,6 +619,7 @@ export function Editor(props: any) {
       }}
       onError={() => {
         if(!current()) return;
+        gapEntrySeek = undefined;
         clearScrub();
         playIntent = undefined;
         if(webMedia) {
@@ -602,6 +632,7 @@ export function Editor(props: any) {
   );
 
   function renderDraft(motion60=false) {
+    gapEntrySeek = undefined;
     forgetGap();
     if (queued) clearScrub();
     clearTransportAttempt();
@@ -616,6 +647,7 @@ export function Editor(props: any) {
   }
 
   function togglePlay() {
+    gapEntrySeek = undefined;
     clearScrub();
     arrowRun = undefined;
     if (!src() || (webMedia && (mediaError() || restartingVideo()))) return;

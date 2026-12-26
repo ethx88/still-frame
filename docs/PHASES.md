@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 26/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.150 preview.**
+**Cập nhật: 26/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.151 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -1859,3 +1859,72 @@ giữ nguyên từng byte ở các tệp thử.
 trên máy Mac cloud được phép, tách riêng nợ nhịp Draft30 và
 mask bám. Không suy ra tốc độ, FPS, độ trễ hoặc thu native
 từ kiểm tra ảnh dừng Web/Linux.
+
+
+### 26/12 · 0.5.151 preview: đúng hình khi vào lại Draft từ khoảng bị cắt
+
+**Vấn đề:** Kéo Seek trong Motion Draft60 đã dựng: khi giữ ở
+khoảng đã bỏ, hình đang dừng còn ở điểm giữ lại trước; nhả tại
+khoảng đó thì chuyển sang Source đúng như thiết kế. Sau đó
+bấm Draft phải tới đầu đoạn giữ lại kế tiếp. Ở biên 65/60,
+tọa độ logic đúng nhưng lệnh lúc tải video trên Web bị chuẩn
+hóa thành 1,083 s, hiện màn hình/camera 105 của đoạn trước thay
+vì 144. Biên 98/60 tương tự hiện hình/camera 176 của đoạn hợp
+lệ trước, trong khi đầu đoạn mới cần màn hình đã che kín và
+camera 210. Đây là chọn nhầm ảnh dừng, không phải lỗi che
+tracking của tệp dựng hay lời khẳng định rò rỉ dữ liệu tổng quát.
+
+**Đã làm:** Chỉ khi người dùng bấm vào Draft60 Web đang xác
+nhận từ Source đã tải ở đoạn bị bỏ, có đầu đoạn giữ lại kế
+tiếp và phép đổi ngược tick 60 Hz khớp chính xác, lưu một
+đích trình bày dùng một lần. Khi callback tải thuộc instance
+hiện tại, so khớp URL/dự án/tọa độ nguồn/tick của app, còn tạm
+dừng và không có job/lỗi/mất kết nối, dùng lệnh nhảy ms đầu
+tiên trong hình như 0.5.131/0.5.141. NSH .9 onLoad không đưa
+ID tài nguyên; đây là kiểm tra trạng thái app hiện tại và các
+ca giữ phản hồi đã thử, không phải bằng chứng chống mọi
+callback đến trễ hoặc lặp tùy ý. Vẫn chỉ một lệnh seek ở callback,
+tọa độ nguồn/cắt giữ nguyên; nhập lại mode, kéo/tua, Play,
+dựng lại, đổi project/URL, lỗi hoặc reconnect bỏ ý định cũ.
+Không sửa Go, thao tác scrub trước lúc vào lại, Source→Draft
+từ điểm giữ lại (kể cả điểm chính xác 2,4 đã có nhịp làm tròn
+xuống trước đây), điểm ngoài lưới, đuôi bỏ, Draft30, native,
+renderer, camera, audio, mask hoặc nợ tracking. Không suy ra
+khung mới ở đoạn quá ngắn đã làm tròn mất hoặc EOF.
+
+**Nghiệm thu:** Web/Linux NSH .9 thật ở 1280×780 và 1024×660,
+nguồn/camera 300 hình 60 Hz có mã hình độc lập và tín hiệu PCM
+stereo chẩn đoán tổng hợp, bốn cảnh giữ lại cách nhau. Mỗi
+viewport: ba thao tác kéo thật (giữ trong gap không đổi picture
+hoặc thêm seek; thả Source), bảy lần vào Draft có đúng một
+setter sau metadata. Biên làm tròn lên 31/60 vẫn 72; hai biên
+làm tròn xuống lần lượt 1,083→1,084 (105→144) và
+1,633→1,634 (176→camera 210, màn hình 0). Giữ phản hồi HTTP
+media có xác thực và đối chiếu nội dung file thật: resize
+không mất mục tiêu đang sở hữu (144), Source mới giữ Source
+2,4 và Go mới giữ 0,079, không có seek Draft muộn; một thao
+tác sửa Drop shadow thật và Undo khi giữ phản hồi, đúng hai
+POST sửa có chủ đích, Source 2,4 giữ nguyên, model Undo
+khớp. Trước sửa có chủ đích project và nguồn/MP4 cũ giữ nguyên
+pin, sau Undo model khôi phục và nguồn/MP4 cũ vẫn nguyên pin.
+Chỉ ba POST render/export chủ động và hai POST edit/Undo mỗi
+viewport, không tự phát hoặc ghi do đổi mode/tua.
+
+Sáu cặp MP4 thật/790 khung/phía (Motion60, MP4 60, Draft30
+mỗi viewport), giống từng byte. Motion60/MP4 mỗi 158 khung
+đúng PTS hữu tỉ và mã hình thấy được/camera độc lập. Draft30
+giữ bitstream cũ; so với chiếu floor lý tưởng có 54 slot
+khác mỗi file (52 tiến một tick nguồn, hai biên chuyển sang
+cảnh tiếp sớm, 30→72 và 105→144), không sửa nhịp Draft30.
+Tất cả 300 slot thuộc vùng mất tracking mỗi phía có vùng
+marker và ROI trên/trái RGB0, camera vẫn hiện riêng. PCM
+độc lập theo lát nguồn vật lý: 126.400 mẫu/ch logic,
+126.384 mẫu/ch trình bày theo container, 126.976 mẫu/ch
+giải mã gồm padding AAC mỗi file; khớp từng mẫu có dấu.
+Không khẳng định toàn hình đen, FPS, độ trễ, tốc độ toàn app
+hay thu thật macOS.
+
+**Tiếp theo:** Kiểm tra vào lại Draft và AVPlayer/capture
+khi cuộn/kéo cửa sổ thực trên máy Mac cloud được phép; nhịp
+Draft30, điểm giữ lại khác và tracking mask là phạm vi riêng,
+không cần thay renderer trong bản sửa này.
