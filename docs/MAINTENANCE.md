@@ -3289,3 +3289,45 @@ evaluates the frame's clock. Source licensing
 [LGPL-2.1](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/COPYING.LGPLv2.1).
 Stillframe applies its own existing integer-cut logic to this narrowly
 admitted class; no upstream code copied/run for research or dependencies added.
+
+## Exact Auto from clicks no-op Draft ownership (0.5.162)
+
+The explicit Auto action is still a POST and still intentionally pauses and
+clears selectedZoom. The bridge's existing deep equality already avoids an
+unchanged persist, but the UI previously used forced replacement and
+cleared a valid preview URL. Preserve only a currently confirmed **profiled
+Web Draft** on an identical authoritative response and identical current
+saved project after persist: exact editor/model/state references, epoch,
+owner/slot/source/draft URLs, profile/attempt and revision, online/clean/no
+render. Compare full JSON (including unknown fields; order differences fail
+closed), not just zooms. Never retain based on an unmatched response. Other
+paths, including ordinary unprofiled Draft30 and native, use the old
+replacement. The existing operation status clears the prior UI receipt
+message; the earlier manual export file remains untouched. This is not a
+claim of immunity to arbitrary external changes after the returned
+snapshot. No server/render/audio/mask tracker policy change.
+
+```sh
+# Real paired synthetic .161 and current, official NSH .9
+python3 -B tests/check-autozoom-noop-web.py --root /path/to/0.5.161 --expect-old-auto --chrome /path/to/chrome-headless-shell --work /fresh/auto-old
+python3 -B tests/check-autozoom-noop-web.py --chrome /path/to/chrome-headless-shell --work /fresh/auto-new
+```
+
+The actual 1280×780 and 1024×660 fixture uses a click in a removed
+interval; Auto recomputes an unchanged empty zoom list. At .805 s output,
+old switches from Motion60 #96 screen/camera to Source #96 with no camera
+composite; candidate retains Motion60. The proof also tests a masked range,
+playing then intentional Pause, actual missing-event failure, a held
+authenticated unchanged response while explicitly choosing Source,
+profiled Draft30 after Motion60, ordinary legacy Draft30 unchanged old
+behavior, legitimate manual zoom → Auto removes it → Undo restores it.
+Check actual signed PCM, exact rational PTS, source/old saved file pins,
+sampled opaque source ROI, and equal encoded output for the same intended
+render. Do not infer native, arbitrary external-writer freshness, or
+performance from these controls.
+
+Concept only: [NSH v0.9 pinned Video contract](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/website/docs/web-view-and-video.md#L569-L590)
+([Apache-2.0](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/LICENSE-APACHE)).
+Separate the `src` from the paused/seek transport; keep existing SDK
+implementation and application renderer; no copied or run upstream
+research code, new dependency, or upstream contact.

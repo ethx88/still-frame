@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 27/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.161 preview.**
+**Cập nhật: 28/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.162 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2410,3 +2410,40 @@ thêm thư viện hay liên hệ dự án.
 **Tiếp theo:** Kiểm tra các mép lẻ và nguồn VFR dài một cách
 riêng biệt; không nới điều kiện nếu chưa có oracle. Mac cloud
 build/ghi hình/độ mượt thực vẫn chưa có môi trường xác minh.
+
+
+### 28/12 · 0.5.162 preview: giữ Draft đã xác nhận khi Auto from clicks không đổi dự án
+
+**Đã làm:** Web NSH .9 trước đây thay model và xóa URL Draft mỗi lần
+nhận kết quả Auto from clicks, dù bridge xác nhận không thay đổi gì.
+Chỉ giữ Draft đã có profile/attempt khớp owner khi sau khi lưu,
+status và dự án hiện tại khớp chính xác toàn bộ (kể cả trường
+chưa biết; thứ tự JSON khác cũng không nhận nhánh tối ưu), cùng
+editor, epoch, slot, source/Draft URL, rev và không dirty/offline/
+đang render/phiên không xác nhận. Không đổi endpoint, thuật toán
+tạo zoom, dữ liệu ghi, renderer, audio hay tracker. Nút Auto vẫn
+gửi đúng một yêu cầu, chủ động dừng và bỏ chọn zoom như cũ.
+Draft legacy không có attempt, native, status khác hoặc không
+xác nhận tiếp tục dùng đường thay model trước đây.
+
+**Kiểm tra:** Hai viewport thực .161 tại Draft 60 .805 s
+(screen/webcam #96) chuyển sang Source 1.605 s và Draft bị vô hiệu
+dù file/mtime/inode, project và toàn status/slot/rev đều trùng.
+Bản sửa giữ node và ảnh hiện tại, không thêm seek hoặc render.
+Bài test thực cũng kiểm tra lỗi đọc events, đáp ứng thật giữ lại
+trong khi người dùng chủ động chọn Source, thao tác Auto thực sự
+xóa zoom và Undo; đối chiếu file đầu ra, ID/PTS, PCM có dấu và
+vùng che nguồn. Không kết luận cho mọi lần thay đổi qua client
+ngoài ứng dụng sau snapshot, hiệu năng tổng thể, native hay bảo mật.
+
+**Học mã nguồn mở:** NSH v0.9.0 commit
+24aaed6cad66d4456cbaae5145694dd9c1aafae0,
+[Video props và sự kiện](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/website/docs/web-view-and-video.md#L569-L590),
+[Apache-2.0](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/LICENSE-APACHE).
+Tách thay đổi `src`, trạng thái dừng và đồng hồ player; ứng dụng
+chỉ giữ quyền sở hữu đã xác nhận, không viết lại Video SDK hay
+chép/chạy upstream nghiên cứu, thêm phụ thuộc hoặc liên hệ.
+
+**Tiếp theo:** Kiểm tra riêng các ca thật thay đổi project, khả năng
+phục hồi media, tiếp tục đo chuyển động trên Mac cloud được phép
+khi có; không nới guard mask hoặc suy ra thời gian ghi/hiệu năng native.

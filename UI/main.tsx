@@ -648,9 +648,27 @@ function App() {
         } finally { startingPreview.set(false); }
         return;
       }
+      // Auto from clicks is a server-side edit, even when its computed
+      // result is identical. Only an exactly confirmed profiled Web Draft
+      // may survive a verified no-op; other replies use the old replacement.
+      const prior=action==="autozooms" && platform.name==="web" ? state() : null;
+      const model=project(), owner=ownDraft, ticket=epoch;
+      const source=sourceURL(), draft=previewURL();
+      const currentDraft=!!prior && prior.phase==="editing" && prior.projectId===target &&
+        !!prior.project && !!prior.exportSlot && prior.previewProfiles===true &&
+        prior.preview.state==="done" && !!prior.preview.rev && !!prior.preview.attempt &&
+        prior.preview.profile===draftProfile() && matchesDraft(prior) &&
+        !!source && media(prior.sourceUrl)===source && !!draft && media(prior.preview.url)===draft &&
+        !dirty() && !contentDirty() && !offline() && !startingPreview() && !rendering(prior) &&
+        !transcriptionUnconfirmed() && JSON.stringify(model)===JSON.stringify(prior.project);
       const s=await request(action,args);
       if(action==="captions/export") { savedPath(s.path); return; }
-      adopt(s, action==="autozooms");
+      const unchangedDraft=currentDraft && mounted && page()==="edit" && id()===target &&
+        epoch===ticket && project()===model && state()===prior && ownDraft===owner &&
+        sourceURL()===source && previewURL()===draft && !dirty() && !contentDirty() &&
+        !offline() && !startingPreview() && !transcriptionUnconfirmed() &&
+        JSON.stringify(s)===JSON.stringify(prior);
+      adopt(s, action==="autozooms" && !unchangedDraft);
       if(action==="autozooms") report("Rebuilt zooms from recorded clicks.");
     });
   }
