@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 27/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.160 preview.**
+**Cập nhật: 27/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.161 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2355,3 +2355,58 @@ upstream nghiên cứu, thêm phụ thuộc hay liên hệ upstream.
 
 **Tiếp theo:** Khi có Mac cloud được phép, đo thật focus/input,
 capture và playback trên macOS; giữ nguyên nợ tracker mask.
+
+
+### 27/12 · 0.5.161 preview: chọn đúng ảnh tại mép cắt 60 fps đủ điều kiện
+
+**Đã làm:** Khi dự án có mask, nhiều đoạn giữ lại 1×, xuất 60 fps
+và tất cả mép cắt vừa nằm chính xác trên lưới nguồn đã chiếu
+60 Hz vừa biểu diễn được bằng microgiây nguyên, không tua đầu
+vào: thay so sánh giây dạng số thực bằng so sánh PTS nguyên.
+Đường cũ tại Out .8 s thực nhận t=.79999999999999993,
+nên vẫn cho ảnh loại bỏ #48 qua và bỏ ảnh In 1.6 s (#96).
+Bản sửa giữ nguyên bộ chiếu, các nhánh xử lý mask trên đồng hồ
+nguồn (kể cả blackout khi mất dấu), chuẩn hóa lại AVTB sau
+nhánh tracked trước khi chọn đồng hồ đoạn; không đổi tracker,
+audio, đồng hồ đầu ra, thông số mã hóa hoặc dữ liệu project.
+Không áp dụng cho Draft30, tốc độ khác 1×, mép lẻ/sub-frame,
+đoạn đơn, tua đầu vào, hay thay thế đường unmasked hiện có.
+Ảnh che nguồn vẫn được kiểm tra; Cut không phải bảo đảm
+che dữ liệu riêng tư. Ảnh đã chiếu ở nguồn VFR có thể giữ
+ảnh qua mốc, không chứng nhận từng ảnh capture thực.
+
+**Kiểm tra:** Hai viewport thực NSH .9 dùng cùng nguồn tổng hợp
+360 ảnh đã đánh số + webcam riêng + PCM stereo có dấu,
+ba đoạn [0,.8),[1.6,2.4),[3,5.5). Tại tick 48 (PTS 4/5 s)
+Motion Draft60 và MP4 thủ công cũ cho screen/camera #48,
+bản sửa #96; cạnh #47/#97 giữ nguyên. Cả hai trạng thái mute
+cho cùng file ở từng phiên bản; PTS n/60, thời lượng,
+PCM độc lập và vùng che nguồn giữ nguyên. Đối chiếu thêm 18
+cặp dựng trực tiếp: 9 ca đủ điều kiện (CFR, cạnh tick lẻ,
+đoạn ngắn, chạm mép, VFR, nguồn 60000/1001, camera đến muộn,
+mask đứng, chuyển động/mất dấu, blur/highlight) sửa 13 sai
+lệch lưới oracle thành 0; 9 ca ngoài phạm vi byte trùng.
+Ở 1.797 slot trước mã hóa lossless kiểm tra riêng,
+chỉ đúng 13 slot cần sửa khác từng byte; các slot khác trùng.
+Đầu ra H.264 có thể thay điểm ảnh lân cận vì dự đoán liên khung.
+Bốn cặp trực tiếp bổ sung đặt mask toàn màn hình hoặc Sensitive
+mất dấu bắt đầu đúng In 1.6 s: cả 48 slot được che mỗi file
+(tổng 192 mỗi bản), marker nguồn RGB0, ảnh webcam đổi #48→#96
+tại seam. Composed graph lossless RGB0 ngoài vùng webcam có
+biên an toàn; H.264 cũ còn dư mức 2 ở hai bản nháp (candidate
+0 trong cùng vùng). Đây là kiểm tra fixture, không chứng nhận
+toàn bộ mask.
+Không tuyên bố sửa toàn bộ mép cắt, bảo mật mask, FPS hoặc
+hiệu năng native.
+
+**Học từ mã nguồn mở:** FFmpeg tag n7.1.6,
+[select dùng t từ PTS nhân timebase](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/f_select.c),
+[đồng hồ setpts](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/setpts.c),
+[LGPL-2.1](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/COPYING.LGPLv2.1).
+Chỉ đối chiếu ý nghĩa timestamp; dùng đồ thị và bộ mã hóa hiện
+có của Stillframe, không chép/chạy mã nghiên cứu upstream,
+thêm thư viện hay liên hệ dự án.
+
+**Tiếp theo:** Kiểm tra các mép lẻ và nguồn VFR dài một cách
+riêng biệt; không nới điều kiện nếu chưa có oracle. Mac cloud
+build/ghi hình/độ mượt thực vẫn chưa có môi trường xác minh.

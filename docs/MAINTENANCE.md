@@ -3221,3 +3221,71 @@ It distinguishes pointer location from positionless activation;
 Stillframe changes only its coordinate surface semantics, not the
 upstream host. No upstream code copied/executed for research, no new
 dependency or contact.
+
+
+### 0.5.161 — masked multiple exact 1× projected 60 Hz cut edges
+
+The existing source selector first samples picture PTS on a 60 Hz grid
+then uses AVTB. In a masked edit the old comparison used `t` and
+`T`: e.g. AVTB PTS 800000 is represented as
+0.79999999999999993 s, not the user's 0.8, and PTS 1600000 as
+1.5999999999999999. For [0,.8),[1.6,2.4),[3,5.5), actual
+FFmpeg selection admitted excluded PTS800000 and omitted retained
+PTS1600000; source-only integer reference selected exactly 246 ticks.
+
+Admission requires masks, 60 fps output, >1 original retained cut,
+all rates exactly 1, no input-side seek, and every original start/end
+as Fraction(str(edge)) ×60 **and** ×1,000,000 integral. Aligned
+edges use their actual start, then the existing integer AVTB
+selection and matching clip-clock comparisons. Keep original mask
+source clock and its source/output opaque fallback; after composing
+a tracked source normalize the branch's timebase explicitly to AVTB
+before comparing PTS. No mask placement, tracking, loss inference,
+audio/spans or encoder changes. Existing unmasked, singleton,
+other-fps, fractional/non-microsecond cuts and rate-change paths
+retain their old graphs, including fractional In covering-picture policy.
+The projection is after the existing fps=60 step, not a claim of physical
+CFR or that VFR/late holds begin at every retained tick. No new universal
+privacy guarantee; Cut is not redaction and original video is unchanged.
+
+Run:
+```sh
+python3 -B Render/test_masked_cut_grid.py
+python3 -B Render/test_draft_grid.py
+python3 -B tests/check-masked-cut-web.py --chrome /path/to/chrome-headless-shell
+# For the exact old 0.5.160 only, diagnostic:
+python3 -B tests/check-masked-cut-web.py --root /path/to/0.5.160 --expect-old-cut --chrome /path/to/chrome-headless-shell
+```
+The previous structural first-static-mask test deliberately uses an off-grid
+Out 1.250001 to verify the preserved old path; the existing physical
+exact-cuts case is unchanged, and new tests assert integer branch
+admission/negative guards and actual retained screen & camera IDs on
+CFR, odd/short source ranges, moving/lost masks and irregular/late camera.
+Real packaged Web/Linux: same numbered six-second sources with masks;
+both widths, muted/unmuted Draft60 and manual60 show 47→96→97
+instead of 47→48→97. Draft30 byte-identical (55 inherited ideal-grid
+differences on this fixture, retained camera IDs); do not interpret that
+as universal 30 Hz cadence correctness. All rational output PTS and signed
+physical-source PCM oracle, source/project and prior manual receipts match.
+Actual encoded H.264 may change neighboring pixels through inter-frame
+prediction; a separate lossless diagnostic at 320×180 using the same
+composed filters verifies exactly 13 changed slots of 1,797 admitted-case
+slots in 9 direct paired cases, with all unaffected YUV frames identical.
+All 9 excluded direct pairs have exactly equal encoded bytes. Four additional
+paired 320×180 direct Motion60/manual60 controls place a full-screen solid
+or lost-Sensitive mask exactly at the newly admitted In 1.6 s. All 192
+protected slots per side have top/left marker strip RGB max0; the webcam
+ID at the seam is corrected 48→96. Lossless composed screen outside the
+webcam with a guard is exactly opaque (RGB0). Old H.264 Draft broader
+region max2, new measured max0 in these four cases; do not confuse codec
+residue, sampled coverage and a general privacy guarantee. No native
+capture, tracker, broad cut confidentiality, FPS or latency claim.
+
+Concept only: installed FFmpeg 7.1.6; the official
+[n7.1.6 select source](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/f_select.c)
+distinguishes PTS and seconds, and
+[setpts](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/setpts.c)
+evaluates the frame's clock. Source licensing
+[LGPL-2.1](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/COPYING.LGPLv2.1).
+Stillframe applies its own existing integer-cut logic to this narrowly
+admitted class; no upstream code copied/run for research or dependencies added.
