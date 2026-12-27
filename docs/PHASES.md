@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 27/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.159 preview.**
+**Cập nhật: 27/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.160 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2311,3 +2311,47 @@ thêm phụ thuộc.
 Mac cloud được phép. Không suy ra độ mượt, FPS, RAM ứng dụng
 hoặc tốc độ xuất từ số liệu tài nguyên ảnh tĩnh nhỏ. Giữ nguyên
 nợ tracker mask.
+
+
+### 27/12 · 0.5.160 preview: không coi kích hoạt lane bằng bàn phím là vị trí đầu timeline
+
+**Đã làm:** Chỉ Web NSH .9, bốn nền lane Video/Zoom/Text/Mask
+cần một tọa độ để chọn mốc nguồn. Trước đây host tạo một nút
+focusable từ onPress; Enter/Space tại lane sinh kích hoạt không
+tọa độ, ứng dụng vẫn đọc x=0. Bản thử thực trên hai viewport
+đang dừng Motion Draft .700 s (ảnh màn hình và webcam #83),
+mỗi lane đều tua về #0; Video đổi Range toàn nguồn thành clip
+đầu 0–.51 s, Zoom/Mask chuyển Source. Không có thay đổi file
+hay POST do các lần kích hoạt này.
+
+Đổi vai trò Web thành nhóm track có tên, bỏ khỏi các điểm Tab
+và bỏ qua press clickCount=0. Các clip con chỉ là hình/văn bản,
+không phải điều khiển keyboard độc lập. Giữ Go/Seek, In/Out,
+Prev/Next cut và First/Next/Previous trong các inspector;
+không thêm hành vi chọn clip suy diễn từ bàn phím. Mọi hit
+chuột/chạm có tọa độ giữ nguyên logic cũ. Không đổi hành vi
+native, đồng hồ, dữ liệu project, renderer, mask/track hay
+audio. Source vẫn là hình nguyên với guide, không phải kiểm
+chứng an toàn riêng tư của hình gốc.
+
+**Kiểm tra thực:** Bộ kiểm tra mới duyệt Tab/Shift+Tab/AX thực,
+giữ mốc vật lý khi thử kích hoạt không tọa độ, dùng các nút
+keyboard có tên và hit chuột/chạm thật qua lane/cut/zoom/cue/mask,
+Split/Undo và file Draft60/MP4. Kích hoạt DOM không tọa độ ở
+nhóm Web mới là đối chứng không trusted, tách khỏi Enter/Space
+trusted của bản cũ; không phải bài thử VoiceOver. Biên nhận
+nghiệm thu đối chiếu PTS, ID, PCM có dấu, vùng che riêng của
+nguồn và pin file. Giữ các ca native headless, không suy ra
+hành vi AppKit hoặc thay đổi FPS/tốc độ dựng.
+
+**Học từ mã nguồn mở:** NSH v0.9.0 commit
+24aaed6cad66d4456cbaae5145694dd9c1aafae0,
+[quy ước PressEvent](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/docs/dev/api-naming.md#L356),
+[Apache-2.0](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/LICENSE-APACHE):
+phân biệt activate từ keyboard/AT (clickCount=0) và hit có
+tọa độ. Stillframe không viết lại nhận diện press của SDK hay
+diễn giải vị trí giả, chỉ giới hạn nền tọa độ. Không chép/chạy
+upstream nghiên cứu, thêm phụ thuộc hay liên hệ upstream.
+
+**Tiếp theo:** Khi có Mac cloud được phép, đo thật focus/input,
+capture và playback trên macOS; giữ nguyên nợ tracker mask.

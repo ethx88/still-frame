@@ -20,9 +20,12 @@ async function editor(platform:"web" | "macos"="web") {
   }});
   await app.waitFor("editor"); await app.press("tab-Mix");
   if(platform==="web") {
-    // Anchor the test's tab sequence at a known, still-enabled text input.
+    // Anchor at a known text input. The three present Web coordinate-only
+    // lane backgrounds (Video, Zoom, Text) are no longer Tab stops.
+    // The focused thumb must still be System audio; the saving label and
+    // exact two-channel request assertions below enforce that target.
     await app.type("timecode","0.2"); await app.clear("timecode");
-    for(let i=0;i<26;i++) await app.keyboard.press("tab"); // System audio thumb
+    for(let i=0;i<23;i++) await app.keyboard.press("tab"); // System audio thumb
   }
   return {app,attempts,reject:(v:boolean)=>{reject=v;}};
 }
@@ -31,7 +34,9 @@ test("Web Mix keeps keyboard focus for its own save, but never writes while savi
   await app.keyboard.press("right");
   await app.waitFor("Saving…");
   expect(app.accessibility("label:System audio · Saving")?.disabled).toBe(false);
+  expect(app.accessibility("label:System audio · Saving")?.value).toBe("1.05");
   expect(app.accessibility("label:Microphone")?.disabled).toBe(true);
+  expect(app.accessibility("label:Microphone")?.value).toBe("1");
   await app.keyboard.press("right");
   await app.waitFor("Project saved.");
   await app.keyboard.press("right");
