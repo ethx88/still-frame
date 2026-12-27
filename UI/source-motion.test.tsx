@@ -1,5 +1,6 @@
 import {expect,open,test} from "nsh/test";
 import {bridgePort} from "./connection";
+import {sourceMotionDisplaySeek} from "./source-motion";
 const api="http://127.0.0.1:"+bridgePort+"/api/";
 const media="http://127.0.0.1:"+bridgePort+"/media/";
 const fixtureProject={title:"Original motion",screen:"screen.mov",duration:4,
@@ -71,4 +72,16 @@ test("Changing target or leaving Motion cancels the old check and hides its late
   await app.press("tab-Motion");
   expect(app.shows("motion-result")).toBe(false);
   expect(app.shows("motion-error")).toBe(false);
+});
+
+
+test("Only bounded fractional-millisecond packet reports have a Source presentation hint",()=>{
+  expect(sourceMotionDisplaySeek(1.983333,66.666667,6)).toBe(1.984);
+  expect(sourceMotionDisplaySeek(2.016667,2,6)).toBe(2.017);
+  expect(sourceMotionDisplaySeek(1.999999,2,3)).toBe(2);
+  for(const [at,ms,end] of [
+    [2,50,6],[0,50,6],[.003333,1.666667,1],[1.983333,1.999999,6],
+    [1.983333,70,1.984],[1.9833333,50,6],[-.001001,20,6],
+    [NaN,20,6],[.1,Infinity,6],[.1,null,6],[1.983333,50,Infinity]
+  ] as Array<[number,number|null,number]>) expect(sourceMotionDisplaySeek(at,ms,end)).toBe(undefined);
 });

@@ -22,6 +22,20 @@ function MotionTarget(props:{fps:Target; pressed:boolean; choose:()=>void}) {
   );
 }
 
+// The packet report rounds its physical start to a microsecond. For a
+// fractional-millisecond report, the following whole millisecond is
+// strictly after that packet even allowing the half-microsecond rounding
+// uncertainty. A measured interval of at least 2 ms contains that point.
+// This is a presentation hint, not a new source or edit timestamp.
+export function sourceMotionDisplaySeek(at:number, worstMs:number|null, length:number):number|undefined {
+  if (!Number.isFinite(at) || at<0 || !Number.isFinite(length) || at>=length ||
+      typeof worstMs!=="number" || !Number.isFinite(worstMs) || worstMs<2) return;
+  const us=Math.round(at*1000000);
+  if (!Number.isSafeInteger(us) || us/1000000!==at || us%1000===0) return;
+  const display=Math.ceil(us/1000)/1000;
+  return display>at && display<length ? display : undefined;
+}
+
 function sourceTime(seconds:number) {
   const ms=Math.round(seconds*1000);
   return clock(Math.floor(ms/1000),false)+"."+String(ms%1000).padStart(3,"0");
@@ -30,7 +44,7 @@ function sourceTime(seconds:number) {
 export function SourceMotion(props:{
   source:()=>boolean; available:()=>boolean; identity:()=>string;
   range:()=>[number,number]; run:(fps:Target,startUs:number,endUs:number)=>MotionHandle;
-  jump:(at:number)=>void;
+  jump:(at:number,worstMs:number|null)=>void;
 }) {
   const target=signal<Target|null>(null);
   const pending=signal(false), summary=signal<MotionReport|null>(null), message=signal("");
@@ -112,7 +126,8 @@ export function SourceMotion(props:{
                 {(summary()?.longIntervals??0)+" long of "+(summary()?.intervals??0)+" intervals"}
               </Text>
               <Action small id="motion-worst-jump" label={"Go to "+sourceTime(summary()?.worstAt??0)}
-                run={()=>{const at=summary()?.worstAt;if(at!==null&&at!==undefined&&props.source())props.jump(at);}} />
+                run={()=>{const report=summary();if(report && report.worstAt!==null && report.worstAt!==undefined && props.source())
+                  props.jump(report.worstAt,selectedKey===key()?report.worstMs:null);}} />
             </If>
           </View>
         </If>

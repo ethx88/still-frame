@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 27/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.157 preview.**
+**Cập nhật: 27/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.158 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2208,3 +2208,50 @@ Không lấy mã, chạy upstream nghiên cứu hoặc thêm phụ thuộc.
 **Tiếp theo:** Kiểm tra native trên Mac cloud được phép khi có;
 không suy ra độ mượt quay, FPS, độ trễ hoặc sửa lỗi toggle cũ chưa
 xác định từ lỗi Space cụ thể này. Giữ nguyên nợ tracker mask.
+
+### 27/12 · 0.5.158 preview: xem đúng ảnh đầu khoảng cách lớn nhất trong Source
+
+**Đã làm:** Chỉ nút “Go to” của báo cáo Motion check trên Source Web
+đã tải, chưa lỗi, còn đúng lựa chọn và dự án hiện tại không có
+bất kỳ mask nào. Kể cả Highlight hay mask ở rất xa đều bị loại
+để không khác đồng hồ đánh giá guide Source. Guide trên Source
+không phải che dữ liệu riêng tư. Báo cáo làm tròn mốc vật lý
+đến microsecond; nếu mốc không nằm đúng ms, khoảng đo được ≥2 ms
+và ms kế tiếp nằm trong thời lượng nguồn, dùng ms đó cho seek trình
+bày. Sai số báo cáo tối đa nửa microsecond vẫn nhỏ hơn khoảng
+1–999 microsecond của bước làm tròn lên; điểm này nằm trong khoảng
+đo đủ dài. Không đổi thời gian logic, phạm vi đo, thuật toán chẩn
+đoán, số đếm hay media. Mốc đúng ms, khoảng <2 ms, dữ liệu/mốc
+không hợp lệ, Source chưa tải, lỗi, các seek thường và
+native giữ cách cũ.
+
+**Kiểm tra tổng hợp thực:** Dùng NSH .9 Web/Linux, hai kích thước,
+nguồn 60 Hz đã bỏ ba ảnh: báo cáo 357 mẫu, 356 khoảng, một khoảng
+dài 66,666667 ms bắt đầu 1,983333 s. 0.5.157 click vào Go to
+00:01.983 khi đang dừng/đang phát và sau khi quay lại Source đều
+hiện ảnh vật lý 118 ở 1,983 s; ca hồi quy đòi ảnh 119 ở 1,984 s,
+một seek mỗi click, nhãn và mốc báo cáo không đổi. Go thường và
+nudge tiếp tục đường cũ; Split phải lưu chính xác 1,983333 s rồi
+Undo khôi phục mô hình. Đối chứng khoảng bắt đầu đúng 2 s,
+mốc 2,016667 s vốn làm tròn lên và nguồn mẫu 1200 Hz có khoảng
+1,666667 ms giữ cách seek cũ. Ca mask ở xa, đúng onset ảnh vật lý,
+onset muộn 0,3 ms, chuyển mất dấu tại ảnh đó, đang mất dấu và
+Highlight đều phải giữ seek/ảnh/guide cũ ở cả hai kích thước. So
+sánh cùng dữ liệu Draft30/Motion60
+và MP4, PTS/PCM/mã ảnh độc lập, vùng nguồn che dự phòng được lấy
+mẫu, pin nguồn và bản xuất cũ. Biên nhận kiểm thử ghi kết quả thực;
+không suy rộng ra mọi nguồn/rate.
+
+**Học từ mã nguồn mở:** GStreamer 1.26.0 commit
+d31ce8e5e1aacf8f5e5beabb5c81ce2e4da5c202,
+[seek chính xác và keyframe](https://github.com/GStreamer/gstreamer/blob/d31ce8e5e1aacf8f5e5beabb5c81ce2e4da5c202/subprojects/gstreamer/gst/gstsegment.h#L54-L69),
+[LGPL](https://github.com/GStreamer/gstreamer/blob/d31ce8e5e1aacf8f5e5beabb5c81ce2e4da5c202/subprojects/gstreamer/COPYING):
+chỉ học phân biệt điểm timeline và chính sách tìm ảnh; Stillframe
+không thêm backend seek, chỉ chuyển điểm trình bày trong khoảng
+đã đo để tránh làm tròn lùi. Không sao chép, chạy upstream nghiên
+cứu, thêm phụ thuộc hoặc liên hệ upstream.
+
+**Tiếp theo:** Kiểm tra Mac cloud được phép khi có, gồm dispatch
+seek native và quay chuyển động thực. Không suy FPS, độ mượt,
+độ trễ hoặc số khung rớt từ ca kiểm tra interval này. Giữ nguyên
+nợ tracker mask.

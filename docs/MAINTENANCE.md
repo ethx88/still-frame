@@ -3036,3 +3036,59 @@ transport, trusted Tab, key and pointer input, nonfocusable Zoom editor,
 explicit zoom/pointer edits and Undo, Draft/MP4. It does not claim a broader
 shortcut redesign, changing native activation, measured FPS, physical Mac
 playback or any mask tracker improvement.
+
+## 0.5.158 — Source motion-report picture inspection on Web
+
+The existing source diagnostic reports packet times rounded to six decimal
+places in seconds and interval lengths rounded to six decimal places in ms.
+Only the current project with absent/empty mask list, including no Highlight,
+is eligible on the loaded, current, healthy Web Source. An explicit fresh longest-interval
+Go to passes the reported interval length alongside the original logical
+coordinate. Only a finite, exact fractional-millisecond report start and
+a finite measured interval of at least 2 ms admit a separate display hint.
+Choose the following whole millisecond (1–999 microseconds after the
+rounded start, more than the half-microsecond start-rounding error) only
+strictly inside source duration. It also precedes the other end of that
+measured interval allowing both reporting roundings. The existing seek
+still owns the original logical value, pause and mode; only its Source
+display dispatch can take that hint. Stale summary/key, invalid/short/aligned
+reports, not-ready/errored/unavailable/native routes and ordinary transport
+keep their previous dispatch. All project masks are excluded conservatively,
+not merely overlapping masks: Source guides use logical time and must not
+be moved onto a different physical packet by this hint. Raw Source guides
+are not privacy redactions. No diagnostic arithmetic, generic seek-clock,
+render, audio or mask policy change.
+
+Conceptual upstream: GStreamer 1.26.0 commit
+d31ce8e5e1aacf8f5e5beabb5c81ce2e4da5c202
+[seek flags separating accurate and key-unit seeking](https://github.com/GStreamer/gstreamer/blob/d31ce8e5e1aacf8f5e5beabb5c81ce2e4da5c202/subprojects/gstreamer/gst/gstsegment.h#L54-L69),
+[LGPL](https://github.com/GStreamer/gstreamer/blob/d31ce8e5e1aacf8f5e5beabb5c81ce2e4da5c202/subprojects/gstreamer/COPYING)
+(Library GPL license text). This motivates distinguishing timeline and
+picture-selection policy, not importing that backend, code, assets or deps.
+
+Run the real paired regression with official NSH .9, Chromium sandbox,
+FFmpeg/ffprobe and Playwright, new synthetic data only:
+
+    python3 -B tests/check-motion-source-jump.py --chrome /path/to/chrome-headless-shell --work /fresh/synthetic/motion-jump
+
+Use the same harness with --root /path/to/exact/0.5.157
+--expect-old-predecessor for the old reference. Separate physical decoding
+of numbered input pictures and exact rational timestamps should establish
+the hold and longest interval. On the synthetic 60 Hz VFR fixture, the real
+old result is 357 samples, 356 intervals, one long interval of 66.666667 ms
+at 1.983333 s. The old paused/playing/fresh-Source clicks show ID118 at
+1.983 s; the regression requires ID119 at 1.984 s, no additional seek, an
+unchanged report and logical Split at 1.983333 s, followed by Undo. Ordinary
+typed Go 1.983333 vs 1.984 and +1 s remain old controls. Four independently
+source-clock fixtures at each viewport include an aligned start, existing
+round-up and short (<2 ms) interval controls. Separately exclude the compound
+masked project (lost mask far away), exact physical packet onset, onset +0.3 ms,
+transition into lost tracking at packet start, already lost and Highlight;
+compare actual seek, physical picture and Source guide/lost state. The
+boundary/clock control projects are not edited. For both compound projects,
+compare all real Motion60, Draft30 and
+manual MP4 receipts byte-for-byte and verify the independently decoded
+pictures/clock/signed PCM, sampled opaque fallback region and source/old
+export pins. The actual assertions/logs and acceptance receipt specify the
+observed scope and any existing media projection differences; do not infer
+actual displayed FPS, native capture, universal seeking or masking privacy.

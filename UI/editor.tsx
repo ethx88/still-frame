@@ -4,7 +4,7 @@ import { buildCaptionPreview } from "./caption-preview.mjs";
 import { buildRangeSelection, canSplitAt, keepsMediaOutside } from "./range-selection.mjs";
 import { decodeSelectedSrt, SRT_PICK_OPTIONS, SrtFileError } from "./srt-picker";
 import { FRAME_GUIDE_ANGLE, webFrameGuideAngle } from "./frame-guide";
-import { SourceMotion } from "./source-motion";
+import { SourceMotion, sourceMotionDisplaySeek } from "./source-motion";
 import {
   buildPlaybackIndex, createHistory, cut, DEFAULT_STYLE, outputDuration, outputToSource,
   PLAYBACK_INDEX_MIN_SEGMENTS, setSpeed, sourceToOutput,
@@ -326,7 +326,7 @@ export function Editor(props: any) {
     sourceSizeUnreported.set(false);
   });
 
-  function seek(sourceSeconds: number, scrubPhase?: "move" | "release", draftKeySeek?: number) {
+  function seek(sourceSeconds: number, scrubPhase?: "move" | "release", draftKeySeek?: number, sourceDisplaySeek?: number) {
     gapEntrySeek = undefined;
     playIntent = undefined;
     forgetGap();
@@ -347,7 +347,8 @@ export function Editor(props: any) {
     if (target === null) previewMode.set(false);
     playhead.set(t);
     if (video) {
-      video.seek(draft && target !== null && draftKeySeek !== undefined ? draftKeySeek : target ?? t);
+      video.seek(draft && target !== null && draftKeySeek !== undefined ? draftKeySeek :
+        !draft && sourceDisplaySeek !== undefined ? sourceDisplaySeek : target ?? t);
       if (remember && target !== null) scrubSent = { player:video, url:src(), draft, time:target };
     }
   }
@@ -436,6 +437,20 @@ export function Editor(props: any) {
     if (Number.isFinite(target) && target !== playhead() && pendingSourceIntent())
       choseSourceTransport();
     seek(target, undefined, draftKeySeek);
+  }
+
+  function jumpMotionSource(at:number,worstMs:number|null) {
+    // Only the explicit reported Source packet inspection uses this hint.
+    // Retain the logical source playhead and normal seek/mode behavior.
+    // Mask guides use the logical source time, so do not move the
+    // displayed picture across even a sub-millisecond mask boundary.
+    const current: Project | undefined = props.project();
+    const maskFree = current && (current.masks===undefined ||
+      (Array.isArray(current.masks) && current.masks.length===0));
+    const display = maskFree && webMedia && !rendered() && loaded() && !mediaError() &&
+      !!sourceURL() && !props.exportUnavailable?.()
+      ? sourceMotionDisplaySeek(at,worstMs,length) : undefined;
+    seek(at,undefined,undefined,display);
   }
 
   // Numeric timecodes are in the currently visible player's clock.
@@ -1322,7 +1337,7 @@ export function Editor(props: any) {
         <Scroll testID="inspector-scroll" style={{ flex: 1 }} contentStyle={{ padding: 16, gap: 18 }}>
           <If when={tab() === "Motion" && !!props.motionIdentity?.()}>
             <SourceMotion source={()=>!rendered()} available={()=>!busy() && !!sourceURL() && !props.exportUnavailable?.()}
-              identity={props.motionIdentity} range={()=>[start(),end()]} run={props.checkMotion} jump={t=>seek(t)} />
+              identity={props.motionIdentity} range={()=>[start(),end()]} run={props.checkMotion} jump={jumpMotionSource} />
             <If when={!!props.motionDraftSupported?.()}>
               <Section title="Edited motion" note="Draft only">
                 <Hint text="Render the edit at 60 fps and standard Draft size. Slower than the regular draft; does not change recording or export." />
