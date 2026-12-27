@@ -178,8 +178,9 @@ class DraftGrid(unittest.TestCase):
                     self.assertEqual(camera_ids, [i-delay for i in want])
 
     def test_first_multi_cut_static_solid_uses_integer_ingress_only(self):
+        # An off-grid Out still uses the original masked ingress policy.
         cuts = edits(dict(segments=[dict(start=.2, end=.7, rate=1),
-                                    dict(start=1.0, end=1.25, rate=1)]), 1.6)[0]
+                                    dict(start=1.0, end=1.250001, rate=1)]), 1.6)[0]
         solid = Mask(.2, .26, "solid", "#000000", 1, .18, .05, .5, .2)
         blur = Mask(.2, .26, "blur", "#000000", 1, .18, .05, .5, .2)
         lines = {}
@@ -191,7 +192,7 @@ class DraftGrid(unittest.TestCase):
             graph.video("0", label, {"width": W, "height": H})
             lines[name] = graph.lines[-1]
         self.assertIn("if(lt(pts,200000),0,", lines["solid"])
-        for edge in ("0.7", "1", "1.25"):
+        for edge in ("0.7", "1", "1.250001"):
             self.assertIn("lt(t," + edge + ")", lines["solid"])
         self.assertIn("drawbox", lines["solid"])
         self.assertEqual(lines["solid"].rsplit("setpts=", 2)[1],

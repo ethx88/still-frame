@@ -434,14 +434,22 @@ class Graph:
         # AVTB has integer microsecond PTS. Compare the same tick edges when
         # selecting source frames and when choosing their output clock. The
         # seconds variables can round a frame just below its own cut boundary.
-        # Keep the original path for masks and sub-microsecond edit boundaries.
-        integer_cuts = not self.masks and len(cuts)>1 and all(
+        # For masked 60 Hz edits admit only exact projected source ticks
+        # that are also integer AVTB timestamps, with no speed changes or
+        # input seek. Fractional In still needs its legacy covering picture.
+        # Do not infer CFR from metadata: fps=60 already projected source PTS.
+        masked_exact60 = (bool(self.masks) and self.fps == 60 and not self.seek_seconds and
+                          len(cuts) > 1 and all(c.rate == 1 for c in cuts) and
+                          all((Fraction(str(t)) * hz).denominator == 1
+                              for c in cuts for t in (c.start, c.end)
+                              for hz in (60, 1_000_000)))
+        integer_cuts = masked_exact60 or (not self.masks and len(cuts)>1 and all(
             abs(t*1_000_000-round(t*1_000_000))<1e-7
-            for cut in cuts for t in (cut.start,cut.end))
+            for cut in cuts for t in (cut.start,cut.end)))
         for c in cuts:
             # The sample covering the exact in-point may have started a
             # fraction of a frame earlier. Keep that sample for short edits.
-            start = math.floor(c.start * 60 + 1e-7) / 60
+            start = c.start if masked_exact60 else math.floor(c.start * 60 + 1e-7) / 60
             if selections:
                 start = max(start, selections[-1][0])
             start = round(start, 6)
@@ -457,7 +465,7 @@ class Graph:
                                   mask.kind == "solid" for mask in self.masks))
         single_unmasked = (label in ("screen", "cam") and
                            not self.masks and len(cuts) == 1)
-        if selections[0][1] == "0" and (multi_static_solid or single_unmasked):
+        if not integer_cuts and selections[0][1] == "0" and (multi_static_solid or single_unmasked):
             # The first admitted 60 Hz source tick is represented exactly in
             # AVTB. Seconds can round that tick just below its own threshold,
             # dropping the first retained screen or camera picture. Keep
@@ -472,7 +480,10 @@ class Graph:
         if tracking:
             self.add(chain + "[source60]")
             src = tracked.compose(self, "source60", style, stream["width"], stream["height"])
-            chain = f"[{src}]"
+            # Keep all source-clock masking before retiming. A framesync
+            # filter may negotiate a different TB; the integer branch
+            # below must compare AVTB again, not that filter's tick units.
+            chain = f"[{src}]" + ("settb=AVTB," if masked_exact60 else "")
         else:
             chain += ","
         clock = f"({tree(clocks,'PTS' if integer_cuts else 'T')})/TB"
