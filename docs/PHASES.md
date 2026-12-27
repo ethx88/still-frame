@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 27/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.156 preview.**
+**Cập nhật: 27/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.157 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2175,3 +2175,36 @@ Chi tiết theo biên nhận bản đóng gói.
 **Tiếp theo:** Đo cả pipeline và playback/capture thật nếu có
 máy Mac cloud được phép; không suy ra FPS, độ trễ hoặc tốc độ
 xuất/macOS từ ảnh PPM thu nhỏ. Giữ nguyên nợ tracker mask.
+
+### 27/12 · 0.5.157 preview: một lần Space trên canvas phát/dừng một lần
+
+**Đã làm:** Chỉ canvas phát/dừng đang có focus trên Web, không ở
+chế độ chọn tâm Zoom, dùng `captureKeys=["space"]` của NSH. Stage
+vẫn xử lý Space tại keydown như trước; nền tảng không đồng thời
+kích hoạt `onPress` khi nhả chính phím Space không kèm modifier.
+Không thêm đồng hồ, trạng thái focus, listener DOM hoặc thao tác
+điều khiển video. Phím Enter, click, Stage, nút Play, các phím
+modifier, input nhập thời gian, canvas Zoom và native giữ đường cũ.
+
+**Bằng chứng:** 0.5.156 thực tế Chrome/NSH Web ở Source 0,2 s và
+Motion Draft 60 ở 0,15 s phát rồi dừng bởi một thao tác Tab đến canvas
+và Space; ảnh không tiến. Bản thử scoped chỉ có một sự kiện play và
+ảnh tiến. Kiểm tra thực dùng dữ liệu tổng hợp, cả hai viewport,
+đang dừng/đang phát, giữ phím/lặp/đổi focus, Source/Draft30/Motion60,
+Enter/click/Stage/nút Play, Zoom không focusable và Undo; đối chiếu
+đầu ra thực, mã hình/mốc PTS/PCM và vùng nguồn che nội thất được lấy
+mẫu, giữ pin nguồn và bản xuất trước. Chi tiết theo biên nhận.
+
+**Học từ mã nguồn mở:** mpv v0.40.0 commit
+`e48ac7ce08462f5e33af6ef9deeac6fa87eef01e`,
+[phím phát/dừng](https://github.com/mpv-player/mpv/blob/e48ac7ce08462f5e33af6ef9deeac6fa87eef01e/etc/input.conf#L91-L94),
+[GPL-2.0-or-later mặc định](https://github.com/mpv-player/mpv/blob/e48ac7ce08462f5e33af6ef9deeac6fa87eef01e/Copyright);
+chỉ học ý tưởng một shortcut điều khiển một thao tác phát/dừng.
+API đang dùng [NSH v0.9.0 KeyCapture](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/crates/nsh-core/src/keyboard.rs#L125-L143)
+với scope focus/modifier chính xác,
+[Apache-2.0](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/LICENSE-APACHE).
+Không lấy mã, chạy upstream nghiên cứu hoặc thêm phụ thuộc.
+
+**Tiếp theo:** Kiểm tra native trên Mac cloud được phép khi có;
+không suy ra độ mượt quay, FPS, độ trễ hoặc sửa lỗi toggle cũ chưa
+xác định từ lỗi Space cụ thể này. Giữ nguyên nợ tracker mask.

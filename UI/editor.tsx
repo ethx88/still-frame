@@ -1146,7 +1146,11 @@ export function Editor(props: any) {
                     return player(()=>videoInstance()===instance);
                   }}</Each>
                 </If>
-                <View testID="focus-canvas" focusable={!webMedia || !zoomEdit()} onPress={(e) => {
+                {/* The Stage handles Space on keydown. On this focused Web pressable,
+                    consume that same unmodified key before the host also activates
+                    onPress at release. Keep Enter, pointer and Zoom/native behavior. */}
+                <View testID="focus-canvas" focusable={!webMedia || !zoomEdit()}
+                  captureKeys={webMedia && !zoomEdit() ? ["space"] : undefined} onPress={(e) => {
                   if (zoomEdit()) {
                     // Keyboard activation has no pointer position. Do not
                     // save a fabricated top-left point on the Web canvas.
