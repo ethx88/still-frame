@@ -2915,3 +2915,86 @@ others. Stillframe has a single player with URL/profile transitions and
 pending-render ownership, so the guard belongs only to its two UI
 selectors with the conditions above. Concept only, no upstream code
 copied or executed, no dependency added.
+
+## 0.5.156 — valid RGB two-color backdrop preparation
+
+The optimized path shares only the x/y fractions and three signed RGB
+deltas in a valid three-channel gradient. It keeps the precise
+`0.5 * (xFraction + yFraction)` interpolation, channel multiply/round
+order, rounded-rectangle shadow factor, and full P6 bytes, with no
+persistent cache. Positive canvas dimensions and RGB inputs admit the
+new branch; the old generic helper (including non-gradient and malformed
+legacy direct-helper behavior) remains intact.
+
+Conceptual source: Skia commit
+`ae7832b3cf975e1d6a7bad2935d12c80cab235cc`,
+[gradient coordinate and colorizer stages](https://github.com/google/skia/blob/ae7832b3cf975e1d6a7bad2935d12c80cab235cc/src/gpu/ganesh/gradients/README.md#L5-L17),
+[linear gradient setup](https://github.com/google/skia/blob/ae7832b3cf975e1d6a7bad2935d12c80cab235cc/src/shaders/gradients/SkLinearGradient.cpp#L30-L46),
+[BSD-3-Clause](https://github.com/google/skia/blob/ae7832b3cf975e1d6a7bad2935d12c80cab235cc/LICENSE).
+Concept only: separating fixed interpolation terms from pixel evaluation.
+No upstream code/resources copied, executed or dependencies changed;
+Skia is not the Stillframe pixel/rounding specification.
+
+Predeclared isolated Python CPU/time protocol: one warmed old/new PPM
+generation and local write each call, six canvas geometry/gradient
+cases (1920×1080,1080×1920,1440×1440, each no-shadow/shadow; content
+round(width*.78)×round(height*.72), radius32, colors #19253D/#6357A9),
+16 alternating AB/BA pairs and 8 interleaved AA same-old-code pairs
+per case, compare entire PPM per pair outside timed intervals.
+Controls: no-gradient 1920×1080, 1664×936 content, radius16, shadow
+and 64-call flat batch. All selected cases required paired median CPU
+ratio ≤.75, ≥14/16 lower, ≥15 ms median paired absolute CPU saving;
+control ratio ≤1.10, AA CPU median in [.85,1.15]. The raw measurements
+and outliers were retained. Report CPU per static asset, not full render:
+
+| Canvas / shadow | paired CPU B/A | lower | paired saving ms | wall B/A | AA CPU B/A |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1920×1080 / off | .544 | 16/16 | 39.9 | .553 | .974 |
+| 1920×1080 / on | .636 | 15/16 | 44.8 | .634 | .877 |
+| 1080×1920 / off | .521 | 16/16 | 49.6 | .523 | .990 |
+| 1080×1920 / on | .656 | 15/16 | 52.7 | .658 | 1.026 |
+| 1440×1440 / off | .525 | 16/16 | 90.1 | .536 | 1.012 |
+| 1440×1440 / on | .624 | 15/16 | 93.5 | .623 | 1.007 |
+| solid-shadow control | 1.009 | 7/16 | −0.43 | 1.008 | .950 |
+| flat64 control | 1.058 | 7/16 | −0.59 | .983 | 1.084 |
+
+All six selected cases and controls meet the predeclared numeric gate;
+three shadow pairs were slower, worst ratios 1.082/1.281/1.743. AA CPU
+ratio range across selected fixtures .649–1.912; controls .782–1.028
+and .566–1.480. The control CPU ranges were .833–1.580 and .513–1.420;
+the cause of variation is not established. Control median absolute
+savings are negative by the paired measure; no default-path speed or
+no-regression guarantee. A PPM's longest side is capped at 384 pixels,
+so this is not high-resolution per-frame rendering time. Separate
+`tracemalloc` peaks increased 280397→291194 B (landscape no shadow)
+and 512004→523809 B (square shadow), with 6 fresh Python process
+RSS pairs each, 14464 KiB equal and 14592→14720 KiB, respectively.
+Peak RSS includes interpreter, not system or app RAM.
+
+Rerun `python3 -B Render/test_gradient_backdrop.py` for independent
+scalar P6 header and exact RGB bytes. Existing
+`python3 -B tests/check-backdrop-parity.py /path/to/0.5.155` compares
+byte parity (its timing is not the above CPU/AA protocol). The real
+synthetic editor tests gradient, shadow, custom color, aspect and undo:
+
+```sh
+python3 -B tests/check-gradient-backdrop-web.py --chrome /path/to/chrome-headless-shell --work /fresh/synthetic/gradient-qa
+```
+
+Run the same script on the exact old source with `--root`, using
+a different fresh work directory, and compare complete coded and
+decoded frame/PTS/sample evidence and source/old exports. The fixture
+uses synthetic numbered 60Hz screen/camera frames, audio signs, lost
+Sensitive tracking, frame padding and six states per viewport, with
+12 explicit edit/undo and 12 explicit render/export POSTs, no extra
+implicit saves. Motion60 and H.264 60 fps exact media parity checked
+in landscape, portrait and square canvas with gradient/shadow controls.
+GIF direct controls are silent and retain the original 15fps centisecond
+clock, 28 slots and 187cs per GIF. Sampled obscured interior source
+ROIs have preexisting palette residual max RGB 2/5 (portrait/square),
+zero screen marker IDs and one early covered GIF slot, exact old/new.
+This does not imply exact RGB0 after GIF palette quantization.
+Mask coverage is checked in two interior source regions; backdrop and
+camera remain intentionally visible outside them. No native macOS,
+capture, perceptual smoothness, whole-encode speed or whole-app memory
+claim; keep tracker/capture debt separate.
