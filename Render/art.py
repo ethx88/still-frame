@@ -71,6 +71,31 @@ def _rgb_gradient(w, h, width, height, sw, sh, r, blur, color, other, shadow):
     return pixels
 
 
+def _solid_shadow_span(w, h, height, sh, r, blur, color, shaded, xs, start, stop):
+    # The admitted central dx<=0 span is constant on each row. If dy<=0,
+    # max(dx,dy)-r<=0, so the original factor is fully shaded; otherwise
+    # max(dx,dy) is exactly dy. Only those columns can share RGB bytes.
+    left, right = xs[:start], xs[stop:]
+    span = stop - start
+    def pixel(dx, dy):
+        edge = (hypot(dx, dy) if dx > 0 and dy > 0 else max(dx, dy)) - r
+        factor = 1 - .36 * bounded(1 - edge / (blur * 2), 0, 1)**2
+        if factor == 1:
+            return color
+        if factor == 1 - .36:
+            return shaded
+        return bytes(round(c * factor) for c in color)
+    pixels = bytearray()
+    for y in range(h):
+        dy = abs(((y+.5)/h-.5)*height - blur*.44) - sh/2 + r
+        for dx in left:
+            pixels.extend(pixel(dx, dy))
+        pixels.extend((shaded if dy <= 0 else pixel(0., dy)) * span)
+        for dx in right:
+            pixels.extend(pixel(dx, dy))
+    return pixels
+
+
 def backdrop(path, bg, width, height, sw, sh, radius, gradient=None, shadow=True):
     """A small constant image with a soft shadow under the screen."""
     color = bytes.fromhex(bg[1:])
@@ -91,6 +116,19 @@ def backdrop(path, bg, width, height, sw, sh, radius, gradient=None, shadow=True
             return
         xs = [abs(((x+.5)/w-.5)*width) - sw/2 + r for x in range(w)] if shadow else []
         shaded = bytes(round(c * (1 - .36)) for c in color)
+        # Bound the admitted geometry to ordinary validated canvas inputs,
+        # leaving legacy/outlier direct-helper behavior on its old path.
+        if (gradient is None and shadow is True and len(color) == 3 and
+            all(type(v) in (int, float) for v in (width, height, sw, sh, radius)) and
+            0 < sw <= width <= 4096 and 0 < sh <= height <= 4096 and
+            0 <= radius <= 4096 and blur > 0):
+            inside = [i for i, dx in enumerate(xs) if dx <= 0]
+            if len(inside) >= max(8, (w+1)//2):
+                start, stop = inside[0], inside[-1]+1
+                if len(inside) == stop-start:
+                    f.write(_solid_shadow_span(w, h, height, sh, r, blur,
+                                               color, shaded, xs, start, stop))
+                    return
         for y in range(h):
             dy = abs(((y+.5)/h-.5)*height - blur*.44) - sh/2 + r
             for x in range(w):
