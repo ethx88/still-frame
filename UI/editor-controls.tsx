@@ -282,10 +282,19 @@ export function Lane(props: {
     (clip.end - clip.start) / props.length * width() < 3;
   const selected = (clip: LaneBlock, i: number) => compact()
     ? !clip.cluster && clip.index === props.selected : i === props.selected;
+  // A lane background needs a real source-time coordinate; NSH Web
+  // positionless activation reports the view origin. The keyboard already
+  // has named Go/Seek, range and inspector navigation controls.
+  const web = platform.name === "web";
+  const laneNames: Record<string, string> = {
+    clips: "Video track", zooms: "Zoom track", captions: "Text track", masks: "Mask track",
+  };
   return (
     <View testID={props.id} onLayout={(e) => width.set(Math.max(1, e.bounds.size.width))}
+      focusable={web ? false : undefined} role={web ? "group" : undefined}
+      accessibilityLabel={web ? laneNames[props.id] : undefined}
       style={{ height: 24, backgroundColor: C.field, borderRadius: 4, cursor: "crosshair", overflow: "hidden" }}
-      onPress={(e) => seek(e.position.x)}>
+      onPress={(e) => { if (!web || e.clickCount !== 0) seek(e.position.x); }}>
       <Each of={blocks()} key="index">{(clip, i) => {
         // Most cues and zooms stay unselected on Next / Previous. Only send a new
         // block style when its own selection changes, even across gaps.

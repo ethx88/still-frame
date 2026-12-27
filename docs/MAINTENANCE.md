@@ -3176,3 +3176,48 @@ media, source/project/previous manual receipts and sampled interior opaque
 fallback. The actual acceptance record states observations, not native
 Mac behavior, whole-render/preview latency, FPS, total application memory
 or visual smoothness. No mask tracking change.
+
+
+### Coordinate-only timeline lanes (0.5.160)
+
+The generic Lane is a source-coordinate hit surface, not a keyboard
+button. Stock NSH .9 Web inferred a focusable button from onPress;
+the old real keyboard activation of each background used x=0 and
+therefore sought the first frame, selecting the first retained range
+for Video or leaving Draft for Source for Zoom/Mask. The four Web
+track backgrounds are now named groups, not Tab stops, and ignore
+zero-click-count presses. Their children are passive paints/text;
+Go, Source playhead, In/Out, Prev/Next cut and the named inspector
+First/Next/Previous actions remain the keyboard routes. Real mouse
+and touchscreen hit-testing, overlap ordering, cut inclusion, raw
+Source guide semantics and native props/routes are preserved.
+
+```sh
+python3 -B tests/check-lane-keyboard.py --chrome /path/to/chrome-headless-shell --work /fresh/synthetic/lane
+# Diagnostic baseline only:
+python3 -B tests/check-lane-keyboard.py --root /path/to/0.5.159 --expect-old --chrome /path/to/chrome-headless-shell --work /fresh/synthetic/lane-old
+```
+
+The actual fixture includes mouse, trusted keyboard and touchscreen
+controls at 1280×780 and 1024×660, two zoom and caption entries entirely in
+discarded gaps, and an opaque lost-source interval with a webcam. It
+observes the actual DOM/AX roles, complete forward/reverse Tab traversal,
+retained and empty lane hit positions, named keyboard navigation, and
+a deliberate keyboard Split/Undo. The old trusted Enter/Space
+actions and the new group's untrusted DOM click() negative diagnostic
+are reported separately; the latter is not an assertion that assistive
+technology activated the guard. The genuine keyboard test of the fix is
+Tab/Shift+Tab skipping the coordinate backgrounds and preserving the
+named controls. Physical paused frame IDs and independent output PCM,
+PTS, source/receipt pins and mask coverage are checked separately.
+The native test is a headless fixture only. No playback smoothness,
+native/VoiceOver, renderer performance or actual capture claim.
+
+Concept: NSH .9 v0.9.0 commit
+24aaed6cad66d4456cbaae5145694dd9c1aafae0,
+[PressEvent naming contract](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/docs/dev/api-naming.md#L356)
+and [Apache-2.0 license](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/LICENSE-APACHE).
+It distinguishes pointer location from positionless activation;
+Stillframe changes only its coordinate surface semantics, not the
+upstream host. No upstream code copied/executed for research, no new
+dependency or contact.
