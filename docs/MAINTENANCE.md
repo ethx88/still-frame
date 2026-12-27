@@ -3092,3 +3092,87 @@ pictures/clock/signed PCM, sampled opaque fallback region and source/old
 export pins. The actual assertions/logs and acceptance receipt specify the
 observed scope and any existing media projection differences; do not infer
 actual displayed FPS, native capture, universal seeking or masking privacy.
+
+## 0.5.159 — one-color shadow backdrop row span
+
+Only a true shadow, absent (None) gradient, exact three-channel RGB and
+ordinary builtin positive geometry (content within canvas <=4096, finite
+nonnegative radius <=4096, strictly positive computed blur) can admit a single contiguous dx<=0 run covering
+at least half the raster columns and at least eight. The capped small raster
+is unchanged. The existing horizontal dx expression and row dy expression
+are unchanged. For any column dx<=0 in that run, if dy<=0 and r>=0,
+max(dx,dy)-r<=0, so bounded shadow factor is exactly 1-.36. Otherwise
+dy>0 and max(dx,dy)=dy, with no hypot branch. Evaluate that original factor
+and RGB rounding once for the center, write the corresponding byte run;
+the side pixels still evaluate the original hypot/max and color branches.
+There is no persistent cache. Reject a computed zero blur, including positive
+subnormal geometry whose multiplication underflows; the exact original
+ZeroDivisionError and its partially written P6 header must be preserved.
+Non-admitted geometry, legacy direct helpers,
+gradient and no-shadow paths retain the old raster. The PGM/mask track,
+FFmpeg graph, frame/audio/camera clocks and all other behavior remain intact.
+
+Conceptual source: Skia commit
+ae7832b3cf975e1d6a7bad2935d12c80cab235cc
+[horizontal runs and constant-alpha spans](https://github.com/google/skia/blob/ae7832b3cf975e1d6a7bad2935d12c80cab235cc/src/core/SkBlitter.h#L50-L55),
+[BSD-3-Clause](https://github.com/google/skia/blob/ae7832b3cf975e1d6a7bad2935d12c80cab235cc/LICENSE).
+Horizontal equality is a concept only; use Stillframe's own RGB shadow
+function rather than importing Skia code, alpha model, execution or deps.
+
+Reproducible predeclared protocol tests/solid-shadow-protocol.json
+(SHA256 0b43da365b800a871a5fd959a669d9b4ee2b14fa8709124e4f69dfb7f388930b):
+
+    python3 -B tests/benchmark-solid-shadow.py --baseline /exact/0.5.158 --output /fresh/solid-shadow-bench.json
+
+Six matched selected cases, one capped PPM generation including local write,
+in the same warmed process; 16 alternating A/B and B/A and eight A/A
+pairs per case. Exact complete asset hashes on every measured pair.
+Predeclared CPU ratio <=.75, >=14/16 lower, paired median saving >=5 ms;
+unchanged controls <=1.10; A/A median .8–1.25 and >=6/8 within .67–1.5.
+All passed on the final corrected art source (not the superseded pilot).
+CPU pair ratios and per-case paired median saving (ms):
+
+| Selected | Median ratio | Lower | Paired CPU saving | A/A median |
+|---|---:|---:|---:|---:|
+| 1920x1080 default | .2487 | 16/16 | 25.718 | 1.0011 |
+| 3840x2160 | .2529 | 16/16 | 26.118 | 1.0137 |
+| portrait, landscape content | .2639 | 16/16 | 22.358 | 1.0258 |
+| portrait, portrait content | .3341 | 16/16 | 22.024 | .9882 |
+| square | .2579 | 16/16 | 44.625 | .9626 |
+| 960x540 draft | .2307 | 16/16 | 26.484 | 1.0089 |
+
+Selected paired CPU range overall .205–.370; wall medians of this
+same small asset .2494/.2529/.2638/.3341/.2571/.2307. Control medians
+1.0343/1.0072/.9634/1.0246/.9723 (no-shadow batched, gradient shadow,
+gradient flat, narrow content, large radius); lower counts 7/7/9/6/11
+of 16. Raw variations retained: no-shadow batch A/B .893–1.225,
+A/A .675–2.004 (7/8 within predeclared AA band), narrow fallback
+.912–1.145, large-radius fallback .729–1.130; no unchanged-route speed
+or causal noise claim. The separate memory trace on landscape/portrait/square was
+292976→282144, 287267→277393, 512794→490806 temporary bytes; fresh-Python
+peak RSS 17448 KiB old/new in all 18 observed pairs (six each).
+This is scoped interpreter-inclusive RSS and temporary allocation only.
+
+The corrected direct A/B fixture set compared 210 cases, 199 full
+byte-equal results and eleven same exception type/message and partial-file
+bytes, including zero and positive subnormal blur. The initial pilot
+was rejected: width=sw=20, height=sh=5e-324 and radius=0 underflows
+blur to zero; old code raises ZeroDivisionError with a 12-byte P6 header
+and the rejected prototype returned 132 bytes. The final positive-blur
+guard preserves the old exception/header. Exact final benchmark retimed
+with the same preregistration; prior pilot measurements remain superseded. The separate
+scalar reference checks exact original math, admitted and fallback paths
+including odd/fractional boundaries. Actual synthetic editor test:
+
+    python3 -B tests/check-solid-shadow-web.py --chrome /path/to/chrome-headless-shell --work /fresh/synthetic/solid-qa
+
+Run the same test with --root pointing to exact .158 in a separate
+directory. Compare the actual packaged sandbox Web sessions at both
+viewport sizes, selected solid-shadow default/color/geometry and explicit
+legacy narrow/gradient/no-shadow controls, Undo, real Motion60 and MP4.
+Decode screen/camera numbered input/output pictures, rational timestamps
+and signed audio against the physical source, compare complete encoded
+media, source/project/previous manual receipts and sampled interior opaque
+fallback. The actual acceptance record states observations, not native
+Mac behavior, whole-render/preview latency, FPS, total application memory
+or visual smoothness. No mask tracking change.

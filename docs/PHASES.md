@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 27/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.158 preview.**
+**Cập nhật: 27/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.159 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2254,4 +2254,60 @@ cứu, thêm phụ thuộc hoặc liên hệ upstream.
 **Tiếp theo:** Kiểm tra Mac cloud được phép khi có, gồm dispatch
 seek native và quay chuyển động thực. Không suy FPS, độ mượt,
 độ trễ hoặc số khung rớt từ ca kiểm tra interval này. Giữ nguyên
+nợ tracker mask.
+
+### 27/12 · 0.5.159 preview: giảm CPU tạo nền một màu có bóng đổ
+
+**Đã làm:** Tách đường tạo PPM tĩnh nền một màu RGB có shadow,
+chỉ với hình học dương đủ điều kiện, blur thực sự >0 và đoạn liên tục dx≤0 có ít
+nhất nửa số cột (tối thiểu tám). Với dy≤0, khoảng cách cũ không
+dương sau bán kính, hệ số bóng cũ đầy đủ; với dy>0, max(dx,dy)
+bằng đúng dy trên đoạn này. Ghi liền một màu theo hàng; cột
+ngoài đoạn vẫn tính đúng hypot/max, hệ số bóng và thứ tự làm
+tròn cũ. Không đổi P6/độ phân giải tệp, không cache, không đổi
+nền gradient, shadow off, hình học hẹp/ngoại lệ, mask/tracker,
+đồng hồ, audio, webcam hay FFmpeg.
+
+**Bằng chứng đo riêng:** Sáu ca đã định trước (ngang mặc định,
+ngang 4K, dọc với nguồn ngang và dọc, vuông, Draft ngang), PPM
+tối đa 384 px cạnh dài, 16 cặp AB/BA và tám cặp AA mỗi ca.
+Trung vị tỷ lệ CPU B/A .249/.253/.264/.334/.258/.231, cả 96/96
+cặp thấp hơn, trung vị số ms CPU tiết kiệm theo cặp
+25,718/26,118/22,358/22,024/44,625/26,484. Đối chứng lần lượt
+no-shadow batch 1,034, gradient-shadow 1,007, gradient-flat
+.963, nguồn hẹp 1,025, bán kính lớn .972; không khẳng định
+cải thiện ở các đường không sửa. Ngoại lệ và AA được lưu, kể
+cả tỷ lệ AA no-shadow batch .675–2.004 (7/8 trong dải định
+trước). AA của sáu ca chính có trung vị .963–1.026; tất cả
+ngưỡng đã định trước đạt. Truy vết cấp phát Python riêng giảm
+10.832/9.874/21.988 byte ở ba ca, trung vị RSS tiến trình Python
+mới đều 17.448 KiB ở cả 18 cặp đã quan sát. Chỉ đo bước tạo ảnh
+PPM và ghi local, không phải thời gian dựng frame 4K hay xuất.
+210 ca trực tiếp cũ/mới: 199 ảnh đầy đủ trùng byte và 11 ngoại
+lệ cùng kiểu/thông báo và dữ liệu ghi dở. Bản thử đầu bị loại
+vì blur subnormal làm tròn về 0: bản cũ ném ZeroDivisionError
+sau header P6 12 byte, bản thử đầu trả raster. Bổ sung guard
+blur>0 giữ đúng lỗi cũ; đã kiểm tra lại toàn bộ cùng protocol
+với đúng mã sửa cuối, không tải số đo từ bản thử bị loại. Test tham chiếu scalar
+độc lập và ca biên phân số/odd/nhỏ/ngoại lệ giữ nguyên.
+
+**Kiểm tra thực:** NSH .9 Web/Linux hai viewport dùng nguồn màn
+hình/webcam đánh số và PCM dấu tổng hợp. Nền mặc định, màu tùy
+chỉnh, góc, dọc/vuông, padding hẹp, gradient/không bóng đối chứng
+và Undo, so đầy đủ Draft60 và MP4 theo từng trạng thái, khung,
+PTS và PCM độc lập, vùng nội thất nguồn mất dấu, pin nguồn và
+bản xuất cũ. Biên nhận nghiệm thu ghi kết quả thực và giới hạn.
+
+**Học từ mã nguồn mở:** Skia commit
+ae7832b3cf975e1d6a7bad2935d12c80cab235cc,
+[blit đoạn ngang/alpha không đổi](https://github.com/google/skia/blob/ae7832b3cf975e1d6a7bad2935d12c80cab235cc/src/core/SkBlitter.h#L50-L55),
+[BSD-3-Clause](https://github.com/google/skia/blob/ae7832b3cf975e1d6a7bad2935d12c80cab235cc/LICENSE);
+chỉ học ý tưởng gộp đoạn ngang đồng nhất, Stillframe áp dụng
+màu RGB được chứng minh từ chính công thức bóng cũ, không lấy
+raster/alpha/code upstream, không chạy upstream nghiên cứu hay
+thêm phụ thuộc.
+
+**Tiếp theo:** Đo cả pipeline và capture/playback thực khi có
+Mac cloud được phép. Không suy ra độ mượt, FPS, RAM ứng dụng
+hoặc tốc độ xuất từ số liệu tài nguyên ảnh tĩnh nhỏ. Giữ nguyên
 nợ tracker mask.

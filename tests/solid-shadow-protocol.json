@@ -1,0 +1,25 @@
+{
+ "scope": "static local RGB one-color shadow PPM asset generation and file write only; no full render, capture, playback, macOS or FPS timing claim",
+ "selected": [
+  ["landscape-default",1920,1080,1612,906,16,"#19253D",null,true,1],
+  ["landscape-4k",3840,2160,3224,1814,32,"#3D2741",null,true,1],
+  ["portrait-landscape-content",1080,1920,906,510,16,"#19253D",null,true,1],
+  ["portrait-portrait-content",1080,1920,906,1612,24,"#734E36",null,true,1],
+  ["square",1440,1440,1208,678,16,"#43586E",null,true,1],
+  ["draft-landscape",960,540,806,452,0,"#19253D",null,true,1]
+ ],
+ "controls": [
+  ["no-shadow-batch",1920,1080,1612,906,16,"#19253D",null,false,64],
+  ["gradient-shadow",1920,1080,1612,906,16,"#19253D","#6357A9",true,1],
+  ["gradient-flat",1080,1920,906,510,16,"#19253D","#6357A9",false,1],
+  ["narrow-content-legacy",1920,1080,280,906,16,"#19253D",null,true,1],
+  ["radius-beyond-central-legacy",1440,1440,1208,678,338,"#19253D",null,true,1]
+ ],
+ "protocol": "same process, per-case one warm old/new, 16 AB/BA alternating pairs, 8 AA pairs alternating path order, timed CPU and wall only exact asset generation+write, compare complete asset bytes after each call/batch, no timing external other workload intentional; preserve all raw observations",
+ "selectedGate": {"medianPairedCpuRatioMax":0.75,"minPairsLower":14,"medianPairedCpuSavingsMsMin":5},
+ "controlsGate": {"medianPairedCpuRatioMax":1.10,"noSpeedClaim":true},
+ "aaGate": {"medianMin":0.8,"medianMax":1.25,"minPairsInRange":6,"rangeLow":0.67,"rangeHigh":1.5},
+ "memory": "separate traced transient Python temporary bytes and fresh-process peak RSS scopes; report all variation, no whole app memory claim",
+ "parity": "complete PPM bytes independent original scalar with exact original arithmetic across selected/controls, valid random and odd/outlier geometry plus legacy direct malformed/invalid behavior; actual identical UI media on same synthetic data",
+ "reject": "any selected/control/AA gate failure, unexplained material control regression or byte difference; retain raw logs, no blind repeat/waiver"
+}
