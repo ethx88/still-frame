@@ -46,6 +46,31 @@ def outline(path, width, height, radius, stroke):
                 f.write(rim + bytes(width-2*len(rim)) + rim[::-1])
 
 
+def _rgb_gradient(w, h, width, height, sw, sh, r, blur, color, other, shadow):
+    # Only fixed coordinate fractions and integer channel deltas are
+    # shared. Keep the original sum/multiply/round order and shadow math.
+    red, green, blue = color
+    dr, dg, db = (other[i] - color[i] for i in range(3))
+    weights_x = [x / (w-1) for x in range(w)]
+    xs = [abs(((x+.5)/w-.5)*width) - sw/2 + r for x in range(w)] if shadow else []
+    pixels = bytearray()
+    for y in range(h):
+        weight_y = y / (h-1)
+        dy = abs(((y+.5)/h-.5)*height - blur*.44) - sh/2 + r
+        for x, weight_x in enumerate(weights_x):
+            if shadow:
+                dx = xs[x]
+                edge = (hypot(dx, dy) if dx > 0 and dy > 0 else max(dx, dy)) - r
+                factor = 1 - .36 * bounded(1 - edge / (blur * 2), 0, 1)**2
+            else:
+                factor = 1
+            weight = .5 * (weight_x + weight_y)
+            pixels.extend((round((red+dr*weight) * factor),
+                           round((green+dg*weight) * factor),
+                           round((blue+db*weight) * factor)))
+    return pixels
+
+
 def backdrop(path, bg, width, height, sw, sh, radius, gradient=None, shadow=True):
     """A small constant image with a soft shadow under the screen."""
     color = bytes.fromhex(bg[1:])
@@ -59,6 +84,10 @@ def backdrop(path, bg, width, height, sw, sh, radius, gradient=None, shadow=True
         f.write(f"P6\n{w} {h}\n255\n".encode())
         if not shadow and other is None:
             f.write(color * (w * h))
+            return
+        if other and len(color) == len(other) == 3 and width > 0 and height > 0:
+            f.write(_rgb_gradient(w, h, width, height, sw, sh, r, blur,
+                                  color, other, shadow))
             return
         xs = [abs(((x+.5)/w-.5)*width) - sw/2 + r for x in range(w)] if shadow else []
         shaded = bytes(round(c * (1 - .36)) for c in color)

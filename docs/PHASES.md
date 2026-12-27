@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 27/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.155 preview.**
+**Cập nhật: 27/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.156 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2120,3 +2120,58 @@ bài đo độ trễ, FPS phát, RAM/CPU toàn app hay kiểm tra macOS thật.
 **Tiếp theo:** Khi có macOS cloud được phép, kiểm riêng chọn mode và
 phát/ghi khi cuộn/kéo cửa sổ thật; không suy ra native hoặc sửa tracker
 từ bài sửa UI này. Giữ các thử nghiệm mất dấu trước đây.
+
+### 27/12 · 0.5.156 preview: giảm tính lặp khi chuẩn bị nền chuyển màu
+
+**Đã làm:** Chỉ đường tạo PPM nền hai màu RGB hợp lệ, ảnh tĩnh tối đa
+384 px theo cạnh dài. Tách phân số theo trục x và y và ba hiệu số
+kênh RGB bất biến; giữ đúng thứ tự cộng, nhân và round cũ, tọa độ
+bóng đổ, hàm hypot và mọi giá trị pixel. Không thêm cache tồn tại
+giữa các lần dựng; đường nền đơn màu và direct helper legacy vẫn
+dùng mã cũ. Không sửa UI, graph FFmpeg, clock, audio, webcam hay mask.
+
+**Đo riêng Python/Linux:** Sáu ca canvas 1920×1080, 1080×1920,
+1440×1440, mỗi cỡ có/không bóng. Đây là **thời gian CPU tạo một
+ảnh PPM thu nhỏ và ghi file cục bộ**, không phải tạo một hình đầy
+độ phân giải. Với 16 cặp AB/BA xen kẽ và tám cặp AA mỗi ca, trung vị
+tỷ lệ CPU B/A .544/.636, .521/.656, .525/.624 (không/có bóng),
+tiết kiệm CPU trung vị theo cặp 39,9/44,8, 49,6/52,7,
+90,1/93,5 ms. Ba ca không bóng 16/16 cặp giảm, mỗi ca có bóng
+15/16; giữ ba ngoại lệ chậm và khoảng biến thiên AA. Trung vị AA
+các ca gradient .877–1.026; đối chứng nền đơn bóng 1.009 và lô
+64 ảnh phẳng 1.058, mỗi ca chỉ 7/16 giảm (AA .950/1.084).
+Không khẳng định tốc độ đường mặc định hoặc cả pipeline không đổi.
+Ngưỡng đã định trước đạt cho mọi ca; toàn bộ 192 cặp AA/AB và
+58 ca PPM đối chiếu trực tiếp cũ/mới trùng byte. Trong đo cấp phát
+Python tách riêng, ca ngang không bóng 280.397→291.194 B và ca
+vuông bóng 512.004→523.809 B; max RSS của tiến trình Python mới
+tương ứng 14.464 KiB bằng nhau và 14.592→14.720 KiB (6 cặp mỗi
+ca). Đây không phải RAM toàn ứng dụng.
+
+**Học từ mã nguồn mở:** Skia commit
+`ae7832b3cf975e1d6a7bad2935d12c80cab235cc`,
+[Gradient layout/colorizer](https://github.com/google/skia/blob/ae7832b3cf975e1d6a7bad2935d12c80cab235cc/src/gpu/ganesh/gradients/README.md#L5-L17)
+và [linear gradient setup](https://github.com/google/skia/blob/ae7832b3cf975e1d6a7bad2935d12c80cab235cc/src/shaders/gradients/SkLinearGradient.cpp#L30-L46),
+[BSD-3-Clause](https://github.com/google/skia/blob/ae7832b3cf975e1d6a7bad2935d12c80cab235cc/LICENSE).
+Chỉ ý tưởng tách hình học và nội suy màu; Stillframe vẫn dùng
+PPM Python riêng, không chép/chạy upstream hay thêm phụ thuộc.
+
+**Kiểm chứng:** Hồi quy scalar độc lập kiểm cả header/RGB tại
+nửa đơn vị làm tròn, delta âm/dương, hai màu bằng nhau, cỡ rất nhỏ,
+lẻ, giới hạn kích thước, bóng và fallback. Luồng thật NSH .9
+Web/Linux với dữ liệu tổng hợp qua bật/tắt gradient và bóng, màu
+thứ hai tùy chỉnh, khung ngang/dọc/vuông, sáu Undo khôi phục model;
+dựng Motion60 và xuất MP4 60 fps cho sáu trạng thái, so byte đầu
+ra cũ/mới, mã hình màn hình/webcam và PTS hữu tỉ vật lý, PCM ký
+hiệu có dấu theo lát nguồn và vùng nội thất nguồn mất dấu không lộ
+dấu. Mỗi viewport kiểm 12 sửa/Undo và 12 render/export có chủ
+đích, pin tệp nguồn và bản xuất cũ; ảnh thật từ ứng dụng. GIF
+đối chứng trực tiếp giữ bytes và clock, không tiếng; vùng nội thất
+nguồn che có RGB tối đa 2/5 sau lượng tử palette cũ/mới và
+bao phủ sớm thêm một slot trước mốc yêu cầu. Chỉ kiểm
+vùng nguồn đã che được lấy mẫu, không hứa nền/camera/toàn hình đen.
+Chi tiết theo biên nhận bản đóng gói.
+
+**Tiếp theo:** Đo cả pipeline và playback/capture thật nếu có
+máy Mac cloud được phép; không suy ra FPS, độ trễ hoặc tốc độ
+xuất/macOS từ ảnh PPM thu nhỏ. Giữ nguyên nợ tracker mask.
