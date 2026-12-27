@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 27/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.154 preview.**
+**Cập nhật: 27/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.155 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2073,3 +2073,50 @@ Không đo tốc độ dựng/giật lag, FPS ghi thực, phát native hoặc
 quy trình thực và macOS cloud được phép. Không mở rộng sang mask,
 lệch lưới/tốc độ hoặc con trỏ hoạt động nếu chưa có chứng cứ độc
 lập. Xem MAINTENANCE về kiểm soát và giới hạn.
+
+### 27/12 · 0.5.155 preview: chọn lại Source/Draft đang phát không gây Pause
+
+**Vấn đề:** Trong NSH .9 Web/Linux, nhấn lại nút Source hoặc Draft
+đang được chọn trong khi video thật đang phát gọi chung hàm đổi mode,
+làm dừng cùng video dù không đổi URL, không seek hoặc sửa/lưu dự án.
+Hai cỡ 1280×780 và 1024×660 tái hiện cả chuột và phím Enter trên nút
+đang focus, Draft30 và Motion60, kể cả Source khi đã có Draft.
+
+**Đã làm:** Chỉ hai nút chọn loại player, khi Web đang có instance/URL,
+đã tải, app đang ở trạng thái phát, không lỗi/mất kết nối/job/đợi Draft
+và mode logic lẫn mode hiển thị đều đúng với lựa chọn, trở về sớm.
+Không thay hàm mode dùng khi sửa dự án và không tự Play, seek, render,
+lưu hay đổi focus. Chọn mode khác, đang dừng, chưa tải, bận/đợi/lỗi,
+native và các chế độ khác vẫn qua đường cũ. Điều kiện bảo thủ là bộ đếm
+lỗi Draft của shell phải bằng 0: khi từng có lỗi Draft làm bộ đếm
+khác 0 trong instance app này, kể cả phục hồi thành công sau đó,
+chọn lại vẫn theo cách cũ. Trạng thái app “đang phát”
+không chứng minh từng khung phần cứng đang được trình bày.
+
+**Học từ mã nguồn mở:** Kdenlive v25.08.3 commit
+`0b26c25d690af2c2b1a4f520a8d8884b8754962d`,
+[monitormanager.cpp](https://github.com/KDE/kdenlive/blob/0b26c25d690af2c2b1a4f520a8d8884b8754962d/src/monitor/monitormanager.cpp#L177-L181)
+(GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL, theo SPDX tệp):
+monitor đang hoạt động không bị stop khi chọn lại. Stillframe dùng một
+player đổi URL và có job dựng riêng, nên chỉ tham khảo ý tưởng,
+không chép/chạy mã hoặc thêm phụ thuộc.
+
+**Kiểm chứng:** Bài phát Web dùng video, webcam và PCM chẩn đoán
+tổng hợp, kiểm sự kiện thật và video đang tiến đồng hồ. Sáu lần chọn
+lại mỗi viewport, gồm hai cách kích hoạt ở Motion60, một đoạn Sensitive
+mất dấu và Draft30/Source, không thêm POST, setter seek, reload hoặc pause
+trong bản sửa; trước đó cùng nút làm Pause. Chọn khác mode vẫn pause,
+chọn lại đang dừng không đổi media. Phản hồi media HTTP thật bị giữ xác
+minh trường hợp chưa load và một POST preview Draft30 thật bị giữ kiểm
+trạng thái bận, Source vẫn pause và được giữ khi hoàn tất. Các thao tác
+chủ động dựng/xuất trong bài mới có đúng năm POST/viewport, không ghi
+project. Fixture cuối kéo dài đoạn che để không dùng EOF tự nhiên làm
+bằng chứng Pause; không nhận sự kiện ended ở ca kích hoạt đang phát.
+Kiểm ID hình nguồn/camera vật lý, PTS hữu tỉ, PCM có dấu, vùng mã
+nguồn/trên-trái che kín và byte MP4 A/B; đường dựng/mask không sửa.
+Số liệu chi tiết theo biên nhận kiểm thử bản đóng gói; đây không phải
+bài đo độ trễ, FPS phát, RAM/CPU toàn app hay kiểm tra macOS thật.
+
+**Tiếp theo:** Khi có macOS cloud được phép, kiểm riêng chọn mode và
+phát/ghi khi cuộn/kéo cửa sổ thật; không suy ra native hoặc sửa tracker
+từ bài sửa UI này. Giữ các thử nghiệm mất dấu trước đây.

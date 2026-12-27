@@ -547,6 +547,16 @@ export function Editor(props: any) {
     timeInput.set("");
   }
 
+  function selectPlayerMode(toDraft: boolean) {
+    // This guard belongs to the explicit selector, not mode() itself:
+    // edits and intentional player changes still pause and clear transport.
+    if (webMedia && video && src() && loaded() && !paused() &&
+        !mediaError() && !busy() && !awaitingRender && !props.previewPending?.() &&
+        !props.draftFailure?.() && !props.exportUnavailable?.() &&
+        toDraft === previewMode() && toDraft === rendered()) return;
+    mode(toDraft);
+  }
+
   function mode(toDraft: boolean) {
     gapEntrySeek = undefined;
     const fromSource = toDraft && webMedia && !rendered() && loaded() && !mediaError() &&
@@ -1098,8 +1108,8 @@ export function Editor(props: any) {
     <View testID="editor" style={{ ...row, alignItems: "stretch", flex: 1, minHeight: 0, gap: 0, backgroundColor: C.page }}>
       <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
         <View style={{ ...row, paddingHorizontal: 15, height: 47 }}>
-          <Action label="Source" id="source" selected={!rendered()} small run={() => mode(false)} />
-          <Action label={props.draftProfile?.()==="motion60" ? "Draft 60" : "Draft"} id="draft" disabled={!previewURL() || !!props.previewPending?.()} selected={rendered()} small run={() => mode(true)} />
+          <Action label="Source" id="source" selected={!rendered()} small run={() => selectPlayerMode(false)} />
+          <Action label={props.draftProfile?.()==="motion60" ? "Draft 60" : "Draft"} id="draft" disabled={!previewURL() || !!props.previewPending?.()} selected={rendered()} small run={() => selectPlayerMode(true)} />
           <View style={{ flex: 1 }} />
           <Input testID="timecode" accessibilityLabel="Go to time" autoCorrect={false} autoCapitalize="none"
             placeholder="mm:ss.sss" selectTextOnFocus maxLength={15}
