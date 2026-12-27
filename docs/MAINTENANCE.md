@@ -2998,3 +2998,41 @@ Mask coverage is checked in two interior source regions; backdrop and
 camera remain intentionally visible outside them. No native macOS,
 capture, perceptual smoothness, whole-encode speed or whole-app memory
 claim; keep tracker/capture debt separate.
+
+## 0.5.157 — one Space action on the focused Web canvas
+
+The generic focusable canvas has a press activation callback and is nested
+under Stage, whose hardware keydown shortcut already toggles playback.
+On pinned NSH .9 Web the same unmodified Space triggered both transitions
+(physical Tab to canvas, Space down/up, play then pause in the exact old
+Source and Motion60). Mount the framework's exact Space capture policy only
+on that Web canvas when it is not a Zoom focus editor. Stage still handles
+its existing keydown (including the existing no-repeat guard). This consumes
+the redundant native-default activation rather than inferring keyboard
+identity from a synthetic click, changing global keymap, or caching focus.
+See NSH .9 commit `24aaed6cad66d4456cbaae5145694dd9c1aafae0`
+[KeyCapture focus and modifiers](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/crates/nsh-core/src/keyboard.rs#L125-L143)
+and [exact capture tests](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/crates/nsh-core/src/keyboard.rs#L225-L249),
+[Apache-2.0](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/LICENSE-APACHE).
+Conceptually mpv v0.40.0 commit
+`e48ac7ce08462f5e33af6ef9deeac6fa87eef01e`
+[one Play/Pause shortcut](https://github.com/mpv-player/mpv/blob/e48ac7ce08462f5e33af6ef9deeac6fa87eef01e/etc/input.conf#L91-L94),
+[GPLv2+ by default](https://github.com/mpv-player/mpv/blob/e48ac7ce08462f5e33af6ef9deeac6fa87eef01e/Copyright),
+illustrates a single transport action; no upstream code/assets/deps imported.
+
+Run the actual packaged Web regression against the exact same synthetic
+source old/new (not a simulator of the DOM's default activation):
+
+```sh
+python3 -B tests/check-canvas-keyboard.py --chrome /path/to/chrome-headless-shell --work /fresh/synthetic/canvas-qa
+```
+
+Use `--root /path/to/exact/0.5.156 --expect-old-duplicate` for the old
+reference in a fresh working directory. Compare complete media/clock/audio
+and pinned source/old receipts, and the unchanged modified-key controls plus plain Space
+held across focus transfer (no second activation), not exact wall-clock times or number of rendered
+browser display frames. The real test covers both widths, active and paused
+transport, trusted Tab, key and pointer input, nonfocusable Zoom editor,
+explicit zoom/pointer edits and Undo, Draft/MP4. It does not claim a broader
+shortcut redesign, changing native activation, measured FPS, physical Mac
+playback or any mask tracker improvement.
