@@ -2864,3 +2864,54 @@ absolute resampling assertion. 1,272,000 declared and 1,276,928
 decoded samples/channel/side across direct MP4. No latency, wall/
 CPU, whole-app memory, native capture, device playback, macOS
 signed packaging or mask tracker improvement claim.
+
+## 0.5.155 — already-selected player mode while active
+
+The explicit Source/Draft actions avoid calling the shared `mode()`
+operation only in Web when the selected logical and effective modes
+agree, the current video and URL exist, its load was confirmed, the app
+is unpaused and no load error, busy/awaiting/pending preview, draft
+failure or unavailable state applies. In particular the shell's draft-failure
+epoch counter must be zero; after any nonzero epoch in the same shell app
+instance, even after a successful retry, the old selector behavior remains.
+Other selectors and internal
+mode changes retain the old behavior. No renderer, source clock, capture
+or mask changes. This does not promise that the browser is presenting a
+frame at every instant of unpaused state.
+
+Run the real synthetic mode-selection regression with the pinned NSH
+0.9 Web renderer, Chromium sandbox, FFmpeg and Playwright:
+
+```sh
+python3 -B tests/check-mode-reselection.py --chrome /path/to/chrome-headless-shell --work /fresh/synthetic/mode-qa
+# Diagnostic comparison against an exact 0.5.154 checkout only:
+python3 -B tests/check-mode-reselection.py --root /path/to/0.5.154 --expect-old-pause --chrome /path/to/chrome-headless-shell
+```
+
+The final fixture is 360 independently numbered 60Hz screen/camera
+source frames, four retained runs with a deliberately long final opaque
+lost-track span (238 edited 60Hz slots). Both 1280×780 and 1024×660 use
+real trusted pointer/Enter actions; Enter's target is focused before the
+trusted key. Six active reactivations per viewport assert clock advances
+without pause, seek, reload, source/receipt/project mutation or extra
+POST; no natural end is admitted. Real different-mode switches still
+pause, paused selection is inert, a held actual media response tests
+the unloaded case, and a held real preview POST tests Source selection
+while returning from Motion60 to Draft30. Five deliberate preview/export
+posts only per project; no implicit save. Keep source/old manual receipt
+pins. The standalone retained-media gate compares actual decoded IDs,
+rational PTS, signed independently sliced AAC/PCM, marker/top/left
+opacity and exact encoded bytes. Draft30 retains its pre-existing
+sampling phase rather than being changed by this UI correction. Do
+not interpret these checks as native capture, perceptual smoothness,
+steady FPS, or performance benchmarks.
+
+Conceptual source: Kdenlive v25.08.3, commit
+`0b26c25d690af2c2b1a4f520a8d8884b8754962d`,
+[MonitorManager::activateMonitor](https://github.com/KDE/kdenlive/blob/0b26c25d690af2c2b1a4f520a8d8884b8754962d/src/monitor/monitormanager.cpp#L177-L181)
+(file SPDX GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL). Its separate
+monitor manager returns on a repeated active monitor before stopping
+others. Stillframe has a single player with URL/profile transitions and
+pending-render ownership, so the guard belongs only to its two UI
+selectors with the conditions above. Concept only, no upstream code
+copied or executed, no dependency added.
