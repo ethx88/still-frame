@@ -13,10 +13,15 @@ SR = 48000
 
 
 class ShortSlowAudio(unittest.TestCase):
-    def context_count(self, segments):
+    def context_count(self, segments, expected_mid=0):
         graph = Graph(Path("."), 60, edits({"segments": segments}, 4)[0])
         graph.audio("0", "system", 1, {"start_time": "0.000000"})
-        return "\n".join(graph.lines).count("apad=pad_len=3200")
+        chain = "\n".join(graph.lines)
+        slow = chain.count("apad=pad_len=3200,atempo=0.5")
+        mid = chain.count("apad=pad_len=3200,atempo=1.5")
+        self.assertEqual(mid, expected_mid)
+        self.assertEqual(chain.count("apad=pad_len=3200"), slow + expected_mid)
+        return slow
 
     def test_boundaries_and_exact_effective_runs(self):
         for rate, samples, expected in ((.5, 768, 1), (.5, 800, 1), (.5, 801, 0),
@@ -24,7 +29,8 @@ class ShortSlowAudio(unittest.TestCase):
                                          (1, 800, 0), (1.5, 800, 0), (2, 800, 0),
                                          (4, 800, 0), (.25, 800, 0)):
             with self.subTest(rate=rate, samples=samples):
-                self.assertEqual(self.context_count([dict(start=0, end=samples/SR, rate=rate)]),
+                self.assertEqual(self.context_count([dict(start=0, end=samples/SR, rate=rate)],
+                                                    expected_mid=1 if rate==1.5 and samples==800 else 0),
                                  expected)
         for count, expected in ((8, 8), (9, 0)):
             clips = [dict(start=i*.1, end=i*.1+800/SR, rate=.5) for i in range(count)]
