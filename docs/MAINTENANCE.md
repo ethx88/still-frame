@@ -3379,3 +3379,42 @@ Conceptual source: FFmpeg n7.1.6
 No source snippets, assets, upstream execution, or new dependencies
 were imported. No general CFR, physical VFR alignment, native
 capture, render latency or app-performance claim.
+
+
+### 0.5.164: Bounded short retained 1.5× audio context
+
+A real 20 ms retained diagnostic event (960 input samples at
+48 kHz) edited to 1.5× returned zero samples from atempo on
+the tested FFmpeg 7.1.6 host; the existing output pad then
+made all 640 edited samples silent. Preserve the selected
+source samples and never read discarded neighbors. Admit only
+rate 1.5, positive rounded retained count ≤960 and positive
+rounded edited count ≤640, up to eight genuinely short
+effective runs after existing touching equal-rate coalescing.
+Append 3,200 zero samples after the original atrim and clock
+reset, before the existing atempo; keep the final apad,
+sample-count trim and timestamp reset. The old 4× and .5×
+contexts/eligibility remain unchanged. The 961–1000 sample
+boundary, longer runs, other rates and >8 short runs retain the
+old path; no claim to correct every short fragment. All existing
+downstream mic cleanup, mixing, normalize and limiter behavior,
+source paths, video PTS, mask policy and encoder stay unchanged.
+
+Run Render/test_short_mid_audio.py with the existing short
+fast/slow controls. Independent signed PCM source-slice
+references verify a retained event and true silence,
+both channels/track labels, discarded-neighbor exclusion,
+exact pre/post source samples and the 960/640 bounds, touching
+cuts and cap8. Actual Web test selects 1.20–1.22 s, applies
+1.5×, renders Motion Draft60 and manual60, Undo; compare signed
+PCM and unchanged decoded video IDs/PTS against the baseline.
+Keep longer and true-silent/excluded-neighbor controls. This is
+not a waveform quality, perceptual sync, native, capture or
+performance guarantee.
+
+Conceptual upstream: FFmpeg n7.1.6 [af_atempo.c fragment window](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/af_atempo.c#L267-L277)
+and [output flush](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/af_atempo.c#L898-L971),
+[LGPL-2.1 or later](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/COPYING.LGPLv2.1).
+Only the application-owned post-trim zero context changes.
+No upstream code/resources copied or run separately, no new
+product dependency and no upstream contact.

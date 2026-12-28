@@ -623,6 +623,16 @@ class Graph:
                       and 0 < round(stop*48000)-round(offset*48000) <= 1600}
         if len(short_slow) > 8:
             short_slow.clear()
+        # A short 1.5x retained diagnostic can exhaust the atempo flush,
+        # leaving the existing output pad entirely silent. Admit only the
+        # measured <=20 ms source class and <=640 output samples. The
+        # context is zero-only, after the retained source trim; longer
+        # fragments and more than eight effective runs keep the old path.
+        short_mid = {i for i, (begin, finish, rate, offset, stop) in enumerate(runs)
+                     if rate == 1.5 and 0 < round(finish*48000)-round(begin*48000) <= 960
+                     and 0 < round(stop*48000)-round(offset*48000) <= 640}
+        if len(short_mid) > 8:
+            short_mid.clear()
         final = []
         for i, (begin, finish, rate, offset, stop) in enumerate(runs):
             samples = round(stop*48000) - round(offset*48000)
@@ -630,7 +640,7 @@ class Graph:
                 self.add(f"[{label}in{i}]anullsink")
                 continue
             context = (["apad=pad_len=9600"] if i in short_fast else
-                       ["apad=pad_len=3200"] if i in short_slow else [])
+                       ["apad=pad_len=3200"] if i in short_slow or i in short_mid else [])
             parts = [f"atrim=start={fmt(begin)}:end={fmt(finish)}", "asetpts=PTS-STARTPTS",
                      *context, *tempo(rate), f"apad=whole_len={samples}", f"atrim=end_sample={samples}",
                      "asetpts=N/SR/TB"]

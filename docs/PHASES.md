@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 28/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.163 preview.**
+**Cập nhật: 28/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.164 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2482,3 +2482,27 @@ chép/chạy upstream nghiên cứu, thêm phụ thuộc hay liên hệ.
 
 **Tiếp theo:** Đo capture/native khi có Mac cloud được phép; không
 nới điều kiện sang VFR camera, mask hay các tốc độ lẻ chưa chứng minh.
+
+
+### 28/12 · 0.5.164 preview: giữ tín hiệu âm thanh đoạn 1,5×
+
+**Đã làm:** Một đoạn nguồn 20 ms (960 mẫu ở 48 kHz) chỉnh
+1,5× có thể bị atempo trả 0 mẫu; 640 mẫu đầu ra trở thành
+im lặng. Chỉ với tối đa 8 đoạn hiệu dụng 1,5×, số mẫu
+nguồn làm tròn dương ≤960 và số mẫu đầu ra làm tròn dương
+≤640, thêm đuôi
+3.200 mẫu số 0 sau bước cắt nguồn, trước atempo. Giữ nguyên
+số mẫu đầu ra, không trộn mẫu đã cắt hoặc đổi đồng hồ hình/
+mask. Đường .5×/4×, 961 mẫu trở lên, các tốc độ khác và
+quá 8 đoạn giữ cách cũ. Không khẳng định phục hồi chất lượng/
+cao độ nguyên bản hoặc mọi đoạn ngắn.
+
+**Kiểm tra cần giữ:** Ca Web/Linux hai viewport chọn thật
+1,20–1,22 s → 1,5× → Motion60/MP4 → Undo, đối chiếu
+PCM có dấu từ vùng nguồn thật (không nhạc), mẫu cắt bỏ hai
+bên, vùng im lặng thật, đoạn dài/ngoài ngưỡng, hình/mốc PTS
+giải mã và các file đã lưu. Học khái niệm FFmpeg n7.1.6
+[fragment/flush](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/af_atempo.c#L898-L971)
+([LGPL-2.1+](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/COPYING.LGPLv2.1)),
+không chép/chạy upstream nghiên cứu, thêm phụ thuộc hoặc liên hệ.
+Chưa xác minh native/macOS, cảm nhận nghe, hiệu năng hay độ mượt capture.
