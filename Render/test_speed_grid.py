@@ -43,6 +43,66 @@ class SpeedGrid(unittest.TestCase):
                         dict(seek=1), dict(masked=True)):
             self.assertFalse(clock(**options), options)
 
+    def test_mixed_four_exact_scope(self):
+        exact = getattr(render, "exact_mixed_four_cuts", lambda _cuts: False)
+        cuts = [Cut(0, .4, 1, 0), Cut(.6, 1.4, 4, .4)]
+        self.assertTrue(exact(cuts))
+        for bad in (
+            cuts[:1],
+            [Cut(0, .4, 4, 0), Cut(.6, 1.4, 4, .1)],
+            [Cut(0, .4, 1, 0), Cut(.6, 1.4, 2, .4)],
+            [Cut(0, .4, 1, 0), Cut(.6, 1.4, 1.5, .4)],
+            [Cut(0, .4, 1, 0), Cut(.600001, 1.4, 4, .4)],
+            [Cut(0, .4, 1, 0), Cut(.6, 1.45, 4, .4)],
+            [Cut(0, .4, 1, 0), Cut(.6, 1.4, 4, .4000000000000001)],
+            [Cut(0, .4, 1, 0), Cut(86400, 86400.4, 4, .4)],
+        ):
+            self.assertFalse(exact(bad), bad)
+        def clock(fps=60, label="screen", enabled=True, seek=0, masked=False):
+            g = render.Graph(Path("."), fps, cuts)
+            g.speed_grid = True
+            g.four_grid = enabled
+            g.seek_seconds = seek
+            if masked:
+                g.masks = [Mask(0, .4, "solid", "#000000", 1, .1, .1, .2, .2)]
+            g.video("0", label, {"width": W, "height": H})
+            return "settb=1/240,fps=60" in g.lines[-1]
+        self.assertTrue(clock())
+        for options in (dict(fps=30), dict(label="cam"), dict(enabled=False),
+                        dict(seek=1), dict(masked=True)):
+            self.assertFalse(clock(**options), options)
+
+    def test_mixed_four_actual_projected_ids(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            cuts = [dict(start=0,end=.4,rate=1),dict(start=.6,end=1.4,rate=4)]
+            for irregular in (False, True):
+                source = root/("vfr-four.mov" if irregular else "cfr-four.mov")
+                fixture(source, irregular=irregular)
+                pts, ids, avg = decode(source)
+                self.assertEqual(avg, 60)
+                self.assertEqual(ids, list(range(96)))
+                ticks = [int(t*60+F(1,2)) for t in pts]
+                projected = [ids[bisect_right(ticks, t)-1] for t in range(96)]
+                if irregular:
+                    self.assertNotEqual(projected, ids)
+                # After rescaling each 4x projected source tick with the
+                # exact output time, the last sample before the half-tick
+                # boundary is the +1 source tick, not +2.
+                wanted = projected[0:24] + projected[37:84:4]
+                for preview in (True, False):
+                    with self.subTest(irregular=irregular, preview=preview):
+                        project, out = root/"four.json", root/"four.mp4"
+                        project.write_text(json.dumps(dict(screen=source.name, duration=1.6,
+                                                           segments=cuts, style=STYLE)))
+                        run(sys.executable,"-B",CLI,"--project",project,"--output",out,
+                            "--width",W,"--height",H,"--fps",60,
+                            *(["--preview-job","--quality","draft"] if preview else []))
+                        got_pts, got_ids, got_rate = decode(out)
+                        self.assertEqual(got_rate,60)
+                        self.assertEqual(got_pts,[F(i,60) for i in range(len(wanted))])
+                        self.assertEqual(got_ids,wanted)
+
     def test_actual_cfr_and_exact_average_vfr_projected_ids(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
