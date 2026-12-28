@@ -206,6 +206,29 @@ def exact_speed_cuts(cuts):
     return True
 
 
+def exact_mixed_four_cuts(cuts):
+    """Restrict the projected 1x/4x edit clock to exact 240 Hz ticks."""
+    # The source is already projected to 60 Hz, not assumed to be CFR.
+    # Bound timestamp magnitude as well as exact decimal alignment. Over
+    # 24 hours the AVTB microsecond quantization and floating arithmetic
+    # are far below half of a 240 Hz tick.
+    if {cut.rate for cut in cuts} != {1, 4} or cuts[-1].end > 24 * 3600:
+        return False
+    elapsed = Fraction(0)
+    for cut in cuts:
+        a, b, rate, offset = (Fraction(str(v)) for v in
+                              (cut.start, cut.end, cut.rate, cut.offset))
+        if (any((t * 60).denominator != 1 or
+                (t * 1_000_000).denominator != 1 for t in (a, b)) or
+                offset != elapsed):
+            return False
+        length = (b - a) / rate
+        if (length * 60).denominator != 1:
+            return False
+        elapsed += length
+    return True
+
+
 def first_camera_frame(path, stream, cuts, fps, frames):
     """Hide the first-frame clones from fps without discarding real black frames."""
     # A late camera may begin with an empty edit. Only use
@@ -381,6 +404,7 @@ class Graph:
         self.camera_grid = False
         self.single_grid = False
         self.speed_grid = False
+        self.four_grid = False
         self.seek_seconds, self.allow_seek = 0, False
         self.grouped_audio = False
 
@@ -513,7 +537,13 @@ class Graph:
         # exactly to a whole 60 Hz output interval. Otherwise keep AVTB.
         restore_speed = (self.speed_grid and label == "screen" and self.fps == 60 and
                          not seek and integer_cuts and exact_speed_cuts(self.cuts))
-        grid = ("settb=1/120," if restore_speed else
+        # A mixed 1x/4x edit has quarter-tick ties instead. Keep the
+        # existing source admission, edit clocks and 1/120 path intact;
+        # only restore the mathematically exact projected 240 Hz lattice.
+        restore_four = (self.four_grid and label == "screen" and self.fps == 60 and
+                        not seek and integer_cuts and exact_mixed_four_cuts(self.cuts))
+        grid = ("settb=1/240," if restore_four else
+                "settb=1/120," if restore_speed else
                 "settb=1/60," if restore_grid else "")
         self.add(chain + f"setpts='{clock}',{grid}"
                  f"fps={self.fps}:start_time=0:eof_action=pass,tpad=stop_mode=clone:stop={self.frames},"
@@ -1047,6 +1077,9 @@ def render(args):
                 omitted_camera is None and omitted_mic is None and speed_assets and
                 source.get("start_pts") == 0 and source.get("start_time") == "0.000000" and
                 projected_camera_clock(assets["screen"], source))
+            # The new 4x lattice is strictly screen-only, including no
+            # inactive pointer event asset. The existing 2x gate is intact.
+            graph.four_grid = graph.speed_grid and set(assets) == {"screen"}
             audio = graph.compose(assets, streams, style, zooms, subtitles, w, h, gif)
             dest = Path(tmp)/("output" + suffix)
             try:

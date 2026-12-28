@@ -3331,3 +3331,51 @@ Concept only: [NSH v0.9 pinned Video contract](https://github.com/longbridge/nsh
 Separate the `src` from the paused/seek transport; keep existing SDK
 implementation and application renderer; no copied or run upstream
 research code, new dependency, or upstream contact.
+
+
+## Exact mixed 1×/4× projected 60 fps clock (0.5.163)
+
+When a 60 Hz projected screen sample is mapped through a 4× run,
+its exact edit timestamp is on a 240 Hz lattice. Microsecond
+rounding can turn a sample at the half-output-tick threshold into
+the preceding side of that threshold, changing which source
+picture is picked by the final FPS filter. Restore a 1/240 s
+time base **after** the existing source projection, integer
+selection and edit clock, before final fps=60. Do not alter those
+selection/clock expressions, final rational PTS, duration, audio
+graph, source files or render settings. The previous 1/120
+restoration and its eligibility stay unchanged.
+
+The new guard uses the existing sequential Natural H.264 60 fps
+screen guard and a strictly screen-only asset set (no event
+metadata even when inactive). Exact rates are the set {1,4}
+with both present. Every original source boundary must be
+integer both on the 60 Hz projected grid and on the integer
+microsecond clock; exact Fraction reconstruction must match
+each accumulated offset and every output run must contain whole
+60 Hz output ticks. The 24-hour retained source-end limit bounds
+microsecond and floating arithmetic far below half of a 240 Hz
+tick. Do not approximate fractional boundaries. Do not admit
+single/all-4×, mixed fractional rates, other codecs/fps, active
+or inactive events, camera, masks, zoom, captions, other assets,
+or input seeks. Existing metadata admission is nominal 60 Hz
+upright H.264 zero-origin MOV/MP4, not evidence of CFR. The 60 Hz
+projection occurs on actual input PTS as before, including VFR
+holds/skips; this restores projected sample timing only.
+
+Run `python3 -B Render/test_speed_grid.py` for exact guard and
+actual CFR/irregular-source projected ID checks. Use the synthetic
+actual Web/Linux comparison with real Range In/Out 1.2–2.4 then
+4×, Motion60, manual MP4 and Undo, independent source-PTS and
+signed retained PCM+tempo/AAC oracles; no audio DSP change.
+Compare exact same-setting renders/Undo, actual disjoint runs,
+VFR with real average60 and irregular intervals, every exclusion
+and source/output pins. Preserve opacity controls on excluded
+mask paths; this feature is not a mask or tracker repair.
+
+Conceptual source: FFmpeg n7.1.6
+[fps PTS rescale and output selection](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/vf_fps.c#L225-L291)
+([LGPL-2.1 or later](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/COPYING.LGPLv2.1)).
+No source snippets, assets, upstream execution, or new dependencies
+were imported. No general CFR, physical VFR alignment, native
+capture, render latency or app-performance claim.

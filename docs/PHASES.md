@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 28/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.162 preview.**
+**Cập nhật: 28/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.163 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2447,3 +2447,38 @@ chép/chạy upstream nghiên cứu, thêm phụ thuộc hoặc liên hệ.
 **Tiếp theo:** Kiểm tra riêng các ca thật thay đổi project, khả năng
 phục hồi media, tiếp tục đo chuyển động trên Mac cloud được phép
 khi có; không nới guard mask hoặc suy ra thời gian ghi/hiệu năng native.
+
+
+### 28/12 · 0.5.163 preview: lưới ảnh đã chiếu cho đoạn 1×/4×
+
+**Đã làm:** Với dựng Natural H.264 60 fps chỉ có nguồn màn hình,
+các đoạn 1× và 4× có mép nguồn đúng tick 60 Hz và microgiây,
+thời lượng/offset đầu ra nguyên tick 60 Hz, mốc nguồn ≤ 24 giờ,
+không tua đầu vào: khôi phục lưới 1/240 s sau chọn ảnh và
+đổi đồng hồ, trước lọc FPS cuối. Trước đó lượng tử hóa AVTB
+có thể chọn ảnh chiếu kế tiếp ở điểm nửa tick. Không đổi
+đồng hồ chọn đoạn, âm thanh, duration, PTS đầu ra, 1/120
+cho các tốc độ cũ, hay các đường có camera, mask, zoom,
+caption, event kể cả không bật con trỏ, tốc độ khác/đoạn
+4× đơn, codec khác và mép lẻ. Meta 60 fps không phải CFR;
+vẫn dùng chiếu PTS nguồn thật (kể cả VFR giữ/bỏ ảnh).
+
+**Kiểm tra:** Hai viewport NSH .9 thực cùng thao tác In/Out
+1.2–2.4 s → 4× → Motion Draft60 / xuất MP4 → Undo. Trước sửa
+12/18 tick trong đoạn tăng tốc chọn ảnh chiếu muộn một tick
+ở từng đầu ra 60fps; ảnh theo lưới ngoài đoạn giữ nguyên. Đối
+chiếu riêng nguồn CFR và VFR avg60 không đều, cả đoạn giữ liền
+và có khoảng bỏ; so với oracle PTS độc lập của lưới đã chiếu,
+không phải khẳng định mọi ảnh capture nguồn đều có timestamp
+đúng lưới. Giữ nguyên kiểm tra PCM có dấu, PTS/duration,
+đầu ra Undo và các đường loại trừ. Không tuyên bố sửa đồng bộ
+camera, tracker, capture native hay hiệu năng toàn ứng dụng.
+
+**Học mã nguồn mở:** FFmpeg n7.1.6
+[fps chuyển PTS sang time base đầu ra và chọn frame theo tick](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/vf_fps.c#L225-L291),
+[LGPL-2.1 hoặc mới hơn](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/COPYING.LGPLv2.1).
+Chỉ đối chiếu ý nghĩa đồng hồ và lựa ảnh khi làm tròn; không
+chép/chạy upstream nghiên cứu, thêm phụ thuộc hay liên hệ.
+
+**Tiếp theo:** Đo capture/native khi có Mac cloud được phép; không
+nới điều kiện sang VFR camera, mask hay các tốc độ lẻ chưa chứng minh.
