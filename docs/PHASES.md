@@ -2506,3 +2506,29 @@ giải mã và các file đã lưu. Học khái niệm FFmpeg n7.1.6
 ([LGPL-2.1+](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/COPYING.LGPLv2.1)),
 không chép/chạy upstream nghiên cứu, thêm phụ thuộc hoặc liên hệ.
 Chưa xác minh native/macOS, cảm nhận nghe, hiệu năng hay độ mượt capture.
+
+### 29/12 · kiểm thử split ở mốc ổn định 0.5.164 (chỉ mã test)
+
+**Đã chứng minh:** cùng đồ thị/đầu vào/đồng hồ xuất, chính bản .164 từng
+tạo lại đúng hash MP4 lỗi lịch sử của ứng viên .165. Sai khác 11 hình /
+69 giá trị YUV tối đa 1; PCM và PTS giữ nguyên. Kiểm tra riêng x264 trên
+đầu vào raw cố định cũng có biến thiên ở 4 luồng; chưa chứng minh nguyên
+nhân nội bộ hay đảm bảo ở 1 luồng. Giữ .165 HOLD; không sửa mã chạy ứng
+dụng, thread/DSP/mask/camera, không tăng phiên bản.
+
+**Kiểm thử:** tách ảnh YUV/PTS/PCM float trước mã hóa kiểm tra chính xác
+khỏi ảnh H.264/AAC thực, giữ toàn bộ trường hợp cũ và thêm đánh dấu ID
+vật lý trên toàn bộ ca. So đồng hồ packet, số mẫu/ảnh/độ dài, PCM AAC
+giải mã, ID dự kiến theo cách chiếu 30 Hz cũ và ngưỡng sai số ảnh tổng hợp
+cố định từ thử nghiệm trước; giữ ca âm lỗi hình/âm thanh/PTS. Không xóa
+kết quả đỏ của so hash mất dữ liệu cũ; in từng kết quả và giữ chế độ
+`--legacy-exact-lossy`, `--baseline`, `--diagnose`. Không khẳng định
+sửa cadence 2x, chất lượng cảm nhận, tính riêng tư tổng quát hay native.
+
+**Ca âm tính sai đoạn:** tái lập điều kiện cũ thất bại với 67 gói hình
+khác thứ tự mã hóa nhưng đủ 112 mốc trình chiếu và thời lượng giống hệt;
+ID vật lý sai (mốc 30: 60→63), raw khác. Chỉ ca cố ý sai nội dung này
+so mốc PTS/thời lượng đã sắp xếp, đầu/cuối và số hình; các đối chiếu
+tích cực, actual/instrumented, âm thanh và timestamp-only vẫn so toàn bộ
+đồng hồ packet nghiêm ngặt. Giữ dữ liệu tổng hợp khi test thất bại để
+điều tra, dọn khi thành công. Không sửa mã chạy hay tăng phiên bản.

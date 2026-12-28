@@ -3418,3 +3418,58 @@ and [output flush](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/af_a
 Only the application-owned post-trim zero context changes.
 No upstream code/resources copied or run separately, no new
 product dependency and no upstream contact.
+
+### Split continuity: separate exact graph output from lossy delivery (29/12)
+
+The original `tests/check-split-audio-continuity.py` compared decoded H.264
+picture checksums bit-for-bit. The exact historical failing .165 output
+(`6ee6d2af084582e350f787092c334718fb07e564036c785530ea94fd056947c9`)
+was subsequently reproduced on unchanged .164 with the same synthetic input,
+graph, and normalized encoder arguments: 11 decoded frames, 69 YUV values
+differing by 1, with unchanged packet timing and signed decoded PCM. Separate
+fixed raw-input encodes also varied at four threads. This does not establish
+an internal x264 race or a guarantee for one thread. Production encoding is
+unchanged. The original strict check remains available using
+`--legacy-exact-lossy` (and the original `--diagnose` behavior remains);
+the new gate prints every legacy hash match/difference instead of hiding
+the historical red. `--baseline PATH` still selects the comparison source.
+
+The default test runs both the original unmarked fixture and a redundant
+physical picture-ID fixture through all inherited split, rate, gap, small-gap
+and normalized cases. It keeps actual uninstrumented H.264/AAC output; a
+separate observed graph replay catches exact raw YUV/PTS/float PCM equality.
+It checks actual/instrumented and cross-pair packet clocks and durations,
+exact decoded AAC PCM/count and priming/end metadata, source-file pins before
+and after every actual/replay, independent source marker IDs and fixture frame/sample
+counts, and separate signed-source constant-rate reconstruction. The bounded
+synthetic lossy output criteria are minimum full and luma PSNR 36 dB, frame
+MAE <= 2.5, code delta <= 64 and each plane's 16x16 block MAE <= 10, compared
+with the corresponding raw picture. They were fixed before validation from
+prior same-input diagnostic evidence. Eight negative controls exercise
+wrong cut, mic gain, one picture ID, a single raw word, localized picture
+corruption (extreme local contrast injection only; thresholds unchanged), a
+single raw PCM word, and video/audio timestamp-only remuxes. The one raw
+pixel mutation must still pass lossy quality and marker checks but fail exact raw equality.
+These are not a universal quality or privacy contract, nor mathematically
+stricter than final decoded exactness for every possible post-encoder bit.
+The fixture's legacy 2x projected cadence and AAC duration rounding are
+explicitly preserved, not fixed. No production or Mac capture change.
+
+Conceptual source: FFmpeg n7.1.6
+[framehash and framemd5 formats](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/doc/muxers.texi),
+[license notes](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/LICENSE.md)
+(LGPL-2.1+ default, optional GPL-2+ build). No upstream code copied/run,
+dependencies added or upstream contact.
+
+On the deliberately wrong-cut negative alone, compare sorted rational
+presentation (PTS, duration), stream start/end and picture count, and
+require the wrong physical IDs and raw picture bytes to fail. The old
+negative precondition was reproduced with 67 differently ordered coded
+packet clock triples yet all 112 presentation slots/durations exactly
+equal. The full ordered packet clock and side-data equality remain
+mandatory for all positive pairs, actual/instrumented comparisons, audio,
+and the timestamp-only remux negatives. Default synthetic QA retains its
+temporary evidence and probe metadata on failure/cancellation, removing it
+only on success. Conceptual distinction: FFmpeg n7.1.6
+[AVPacket PTS/DTS fields](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavcodec/packet.h)
+(LGPL-2.1+); no upstream code import or execution.
