@@ -3473,3 +3473,68 @@ temporary evidence and probe metadata on failure/cancellation, removing it
 only on success. Conceptual distinction: FFmpeg n7.1.6
 [AVPacket PTS/DTS fields](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavcodec/packet.h)
 (LGPL-2.1+); no upstream code import or execution.
+
+
+### 0.5.165: Exact emitted-offset exception for mixed 1×/2×
+
+The existing strict 1/120 s guard rejects any accumulated offset whose
+raw decimal representation differs from the rational elapsed edit.
+For real cuts [0,1.2) 1×, [1.8,3) 2×, [3.6,4.8) 1×, the third
+Cut.offset is 1.7999999999999998 but the unchanged fmt emits 1.8.
+On the exact stable renderer a private replay of its original graph and
+encoder is byte-identical. Inserting only the existing 1/120 time base
+after its original selection and setpts, before final fps=60, corrects
+26/180 projected CFR pictures and 14/180 projected pictures on the
+tested irregular exact-average-60 VFR source. PTS and signed stereo
+PCM are identical. The VFR oracle rounds decoded physical PTS to the
+existing 60 Hz projection, not a source-CFR claim.
+
+Keep exact_speed_cuts and the existing 1/240 s guard unchanged. A
+separate screen-only flag uses the existing Natural H.264 nominal-60,
+zero-origin, sequential Draft/manual admission and strictly excludes
+even inactive event assets. Apply the exception only to the rate set
+{1,2} within 24 hours of source time, with exact 60 Hz/integer-AVTB
+source edges and whole 60 Hz edited lengths. Require the original
+Cut.stop recurrence and exact rational equality of every unchanged
+formatted start, end, accumulated offset and stop. No epsilon,
+rounding correction to a project value, new timestamp expression or
+source scan. The prior strict guard continues to apply as before.
+Caption, mask, camera, separate mic, zoom, foreign codec/rate/seek and
+other excluded paths keep the exact prior behavior. In particular the
+observed captioned decimal edit remains outside this fix.
+
+Run Render/test_emitted_speed_grid.py and the previous test_speed_grid.
+Keep forged offsets (including ones which stringify to the same value
+but differ from the actual recurrence), fractional edges, short
+non-whole output slices, and other-rate controls. Compare baseline and
+candidate actual independent rational source ID/PTS/PCM and byte-exact
+unaffected controls, including a binary-friendly already admitted edit,
+nonaligned edges and caption/event/camera/mask controls. Real Web
+Editor selection [1.8,3) → 2×, Motion60 and manual60 output, seam Go
+1.205, and Undo preserve source/old durable outputs. No native,
+perceptual FPS/quality, capture, privacy or performance claim.
+
+Conceptual upstream: FFmpeg n7.1.6
+[fps timestamp rescaling and selection](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/vf_fps.c#L249-L291)
+([LGPL-2.1 or later](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/COPYING.LGPLv2.1)).
+Retain installed nearest-rounding semantics, restore only an exactly
+demonstrated emitted clock. No upstream code/resources copied or
+executed separately, no new product dependency or upstream contact.
+
+The original candidate was held when the unchanged historical exact-lossy
+split gate differed on an excluded route. The later separate .164 test-only
+change (PR #138) preserved the legacy diagnostic and added strict raw,
+clock, physical marker and audio comparisons with independent negative
+controls. This .165 rebase retains that test architecture and all three
+split test/helper files byte-for-byte; neither production encoder settings
+nor the accepted test predicates change. The historical failure remains
+recorded above. Fresh matched .164/#138 and original held-source actual
+controls on synthetic media reproduced 26→0 projected CFR and 14→0
+projected VFR mismatches per 180-picture preview/manual output, with exact
+signed stereo PCM and presentation timestamps. Fifteen excluded or previously
+admitted direct controls retained exact graphs, media bytes and audio.
+Actual Web/Linux at both viewport sizes reproduced 104→0 mismatches across
+four edited Draft60/manual60 files, 4,896 decoded pictures across 24 files;
+the eight initial/Undo matched pairs retained complete encoded bytes.
+These observations do not fix the excluded captioned cadence case or
+establish native capture, perceptual smoothness, privacy or performance.

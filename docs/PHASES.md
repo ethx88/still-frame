@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 28/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.164 preview.**
+**Cập nhật: 29/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.165 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2532,3 +2532,50 @@ so mốc PTS/thời lượng đã sắp xếp, đầu/cuối và số hình; cá
 tích cực, actual/instrumented, âm thanh và timestamp-only vẫn so toàn bộ
 đồng hồ packet nghiêm ngặt. Giữ dữ liệu tổng hợp khi test thất bại để
 điều tra, dọn khi thành công. Không sửa mã chạy hay tăng phiên bản.
+
+
+
+### 28/12 · 0.5.165 preview: khôi phục lưới hình 2× khi đồng hồ xuất vốn đã chính xác
+
+**Đã làm:** Ca 1×/2×/1× [0,1.2), [1.8,3), [3.6,4.8)
+có offset cuối 1.7999999999999998 nhưng biểu thức FFmpeg hiện
+có xuất đúng 1.8. Mốc raw float khác khiến guard cũ không bật
+time base 1/120. Giữ nguyên guard cũ, thêm nhánh hẹp cho đúng
+tập tốc độ {1,2}, riêng màn hình H.264 Natural 60 fps theo
+điều kiện tuần tự đang có, tối đa 24h, không asset event kể
+cả tắt, mask/camera/mic rời/zoom/caption. Mọi biên nguồn là
+tick 60 Hz và microsecond nguyên, độ dài đầu ra là tick 60 Hz
+nguyên; offset phải đúng chuỗi cộng float hiện có từ Cut.stop,
+và các chuỗi định dạng start/end/offset/stop phải bằng chính
+xác phân số. Không tolerance hoặc đổi biểu thức/mốc chọn ảnh.
+Không mở rộng guard 1/240 hoặc các đường khác.
+
+**Đã chứng minh nguyên nhân:** Replay riêng graph ổn định
+không đổi có byte giống hệt file cũ; thêm chỉ time base 1/120
+tại vị trí cũ sau select/setpts làm 26/180 ID hình CFR và
+14/180 ID hình đã chiếu của nguồn VFR avg60 không đều trở
+về oracle. PTS và PCM có dấu giữ nguyên. Không suy ra cadence
+VFR vật lý từ metadata. Ca caption cùng mốc vẫn bị loại trừ,
+không khẳng định đã sửa nó. Bài thật Web chọn giữa 1.8–3 s,
+2× → Motion60/manual60, Go 1.205 và Undo; giữ source/prior
+export. Kiểm test_emitted_speed_grid và test_speed_grid,
+các ca biên lệch, offset giả, hai lưới cũ và mask/caption/
+event/camera không đổi. Chưa xác minh capture native, FPS
+cảm nhận, tốc độ hay bảo đảm riêng tư.
+
+**Học mã nguồn mở:** FFmpeg n7.1.6
+[vf_fps.c chọn hình theo timestamp](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/vf_fps.c#L249-L291),
+[LGPL-2.1+](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/COPYING.LGPLv2.1).
+Không chép/chạy upstream nghiên cứu, thêm phụ thuộc hay liên hệ.
+
+**Tích hợp lại trên mốc .164/#138 (29/12):** HOLD trước đây được giữ trong
+lịch sử kiểm thử; bộ kiểm tra split riêng đã được chấp nhận trên .164,
+giữ nguyên ba file test/helper/CLI khi tích hợp lại. Không đổi thread,
+encoder, tiêu chuẩn test hay bộ xử lý mask. Lặp lại đối chiếu nguồn tổng
+hợp thật cho thấy CFR 26→0 và VFR chiếu 60 Hz 14→0 sai ID mỗi 180 hình
+trên hai đường xuất; 15 ca đối chứng không thuộc đường mới giữ nguyên
+đồ thị, byte file, ID, PTS và PCM. Hai viewport Web/Linux điều chỉnh tốc
+độ thật, Motion60/MP4 và Undo: 24 MP4/4.896 hình, 104→0 sai ID trong
+bốn file đã đổi tốc độ; tám cặp đầu/Undo giữ nguyên byte file, PCM có
+dấu và PTS khớp ở mọi cặp. Không coi đây là sửa cadence có caption,
+độ mượt thu thật, tốc độ xử lý, tính riêng tư tổng quát hoặc native.
