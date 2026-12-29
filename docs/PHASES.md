@@ -2579,3 +2579,8 @@ trên hai đường xuất; 15 ca đối chứng không thuộc đường mới 
 bốn file đã đổi tốc độ; tám cặp đầu/Undo giữ nguyên byte file, PCM có
 dấu và PTS khớp ở mọi cặp. Không coi đây là sửa cadence có caption,
 độ mượt thu thật, tốc độ xử lý, tính riêng tư tổng quát hoặc native.
+
+
+### 29/12 · Bổ sung lại kiểm tra ASS-index (chỉ test, vẫn 0.5.165)
+
+Khôi phục kiểm tra sáu cỡ cue/đoạn cắt sinh từ seed cũ, tối đa 1.500 đoạn/5.000 cue yêu cầu, trên API đồng hồ khung hình 7 tham số hiện tại ở 15/30/60 fps. Lỗi TypeError lịch sử do API 5 tham số đã cũ xảy ra trước phép so sánh, không phải một kết quả đạt. So sánh byte ASS đầy đủ với baseline cùng API và kiểm tra độc lập từng tick chính xác, khoảng nguồn nửa mở, thứ tự cue/giao đoạn cắt, mốc centisecond, Unicode và xuống dòng. Sáu đối chứng âm sửa bản ASS phải bị từ chối, gồm cả gộp hai giao đoạn kề nhau mà không đổi tập cue đang xuất hiện ở các tick. Giữ các kiểm tra render thực, không ngưỡng tốc độ, không sửa renderer/audio/mask, không tăng phiên bản ứng dụng và chưa xác nhận native/macOS.
