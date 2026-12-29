@@ -435,6 +435,7 @@ class Graph:
         self.single_grid = False
         self.speed_grid = False
         self.emitted_speed_grid = False
+        self.captioned_emitted_speed_grid = False
         self.four_grid = False
         self.seek_seconds, self.allow_seek = 0, False
         self.grouped_audio = False
@@ -575,8 +576,14 @@ class Graph:
         # only restore the mathematically exact projected 240 Hz lattice.
         restore_four = (self.four_grid and label == "screen" and self.fps == 60 and
                         not seek and integer_cuts and exact_mixed_four_cuts(self.cuts))
+        # Burned captions consume the final zero-origin CFR grid. Only
+        # the separately admitted plain caption canvas may reuse the exact
+        # emitted 1x/2x lattice; never enable the older speed/4x branches.
+        restore_caption_speed = (self.captioned_emitted_speed_grid and label == "screen" and
+                                 self.fps == 60 and not seek and integer_cuts and
+                                 exact_emitted_speed_cuts(self.cuts))
         grid = ("settb=1/240," if restore_four else
-                "settb=1/120," if restore_speed else
+                "settb=1/120," if restore_speed or restore_caption_speed else
                 "settb=1/60," if restore_grid else "")
         self.add(chain + f"setpts='{clock}',{grid}"
                  f"fps={self.fps}:start_time=0:eof_action=pass,tpad=stop_mode=clone:stop={self.frames},"
@@ -741,6 +748,12 @@ class Graph:
         sx, sy = source["width"], source["height"]
         ratio = min(w / sx, h / sy) * (1 - 2*pad)
         sw, sh = even(sx*ratio), even(sy*ratio)
+        # Keep caption admission narrower than the previous screen grids:
+        # no border/rounded/backdrop composition and exact aspect agreement.
+        # Use the already validated geometry, not an approximate aspect test.
+        self.captioned_emitted_speed_grid = (
+            self.captioned_emitted_speed_grid and not border and not pad and not radius and
+            sx*h == sy*w and sw == w and sh == h)
         # Drafts only: require a verified decoder entry or read sequentially.
         # The audio decoder always stays on the sequential timeline.
         have_audio = "mic" in assets or "audio" in streams["screen"]
@@ -1123,6 +1136,16 @@ def render(args):
             # The emitted-offset 2x exception is strictly screen-only;
             # preserve the legacy gate even with inactive pointer events.
             graph.emitted_speed_grid = graph.speed_grid and set(assets) == {"screen"}
+            # A distinct caption-only admission; compose additionally checks
+            # the actual plain canvas geometry, and video checks exact cuts
+            # and no input seek. Do not broaden any previous guard.
+            graph.captioned_emitted_speed_grid = (
+                (plain_manual or (getattr(args, "preview_job", False) and graph.draft)) and
+                grade == "none" and fps == 60 and args.codec == "h264" and
+                not graph.masks and not zooms and bool(subtitles) and
+                omitted_camera is None and omitted_mic is None and set(assets) == {"screen"} and
+                source.get("start_pts") == 0 and source.get("start_time") == "0.000000" and
+                projected_camera_clock(assets["screen"], source))
             # The 4x lattice is strictly screen-only, including no
             # inactive pointer event asset. Its exact offset gate is intact.
             graph.four_grid = graph.speed_grid and set(assets) == {"screen"}
