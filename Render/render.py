@@ -206,6 +206,36 @@ def exact_speed_cuts(cuts):
     return True
 
 
+def exact_emitted_speed_cuts(cuts):
+    """Admit only the original accumulated float clock emitted exactly."""
+    # The legacy exact-offset gate stays intact. This narrower repair
+    # admits real 1x/2x project cuts when binary accumulation changes
+    # the representation but the existing emitted clock is still exact.
+    if {cut.rate for cut in cuts} != {1, 2} or cuts[-1].end > 24 * 3600:
+        return False
+    elapsed = Fraction(0)
+    accumulated = 0
+    for cut in cuts:
+        a, b, rate = (Fraction(str(v)) for v in
+                      (cut.start, cut.end, cut.rate))
+        if (cut.offset != accumulated or
+                any((t * 60).denominator != 1 or
+                    (t * 1_000_000).denominator != 1
+                    for t in (a, b)) or
+                Fraction(fmt(cut.start)) != a or
+                Fraction(fmt(cut.end)) != b or
+                Fraction(fmt(cut.offset)) != elapsed):
+            return False
+        length = (b - a) / rate
+        if (length * 60).denominator != 1:
+            return False
+        elapsed += length
+        accumulated = cut.stop
+        if Fraction(fmt(accumulated)) != elapsed:
+            return False
+    return True
+
+
 def exact_mixed_four_cuts(cuts):
     """Restrict the projected 1x/4x edit clock to exact 240 Hz ticks."""
     # The source is already projected to 60 Hz, not assumed to be CFR.
@@ -404,6 +434,7 @@ class Graph:
         self.camera_grid = False
         self.single_grid = False
         self.speed_grid = False
+        self.emitted_speed_grid = False
         self.four_grid = False
         self.seek_seconds, self.allow_seek = 0, False
         self.grouped_audio = False
@@ -536,7 +567,9 @@ class Graph:
         # Only restore that lattice when every original retained range maps
         # exactly to a whole 60 Hz output interval. Otherwise keep AVTB.
         restore_speed = (self.speed_grid and label == "screen" and self.fps == 60 and
-                         not seek and integer_cuts and exact_speed_cuts(self.cuts))
+                         not seek and integer_cuts and
+                         (exact_speed_cuts(self.cuts) or
+                          (self.emitted_speed_grid and exact_emitted_speed_cuts(self.cuts))))
         # A mixed 1x/4x edit has quarter-tick ties instead. Keep the
         # existing source admission, edit clocks and 1/120 path intact;
         # only restore the mathematically exact projected 240 Hz lattice.
@@ -1087,8 +1120,11 @@ def render(args):
                 omitted_camera is None and omitted_mic is None and speed_assets and
                 source.get("start_pts") == 0 and source.get("start_time") == "0.000000" and
                 projected_camera_clock(assets["screen"], source))
-            # The new 4x lattice is strictly screen-only, including no
-            # inactive pointer event asset. The existing 2x gate is intact.
+            # The emitted-offset 2x exception is strictly screen-only;
+            # preserve the legacy gate even with inactive pointer events.
+            graph.emitted_speed_grid = graph.speed_grid and set(assets) == {"screen"}
+            # The 4x lattice is strictly screen-only, including no
+            # inactive pointer event asset. Its exact offset gate is intact.
             graph.four_grid = graph.speed_grid and set(assets) == {"screen"}
             audio = graph.compose(assets, streams, style, zooms, subtitles, w, h, gif)
             dest = Path(tmp)/("output" + suffix)
