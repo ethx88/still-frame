@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 29/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.165 preview.**
+**Cập nhật: 29/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.166 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2584,3 +2584,36 @@ dấu và PTS khớp ở mọi cặp. Không coi đây là sửa cadence có cap
 ### 29/12 · Bổ sung lại kiểm tra ASS-index (chỉ test, vẫn 0.5.165)
 
 Khôi phục kiểm tra sáu cỡ cue/đoạn cắt sinh từ seed cũ, tối đa 1.500 đoạn/5.000 cue yêu cầu, trên API đồng hồ khung hình 7 tham số hiện tại ở 15/30/60 fps. Lỗi TypeError lịch sử do API 5 tham số đã cũ xảy ra trước phép so sánh, không phải một kết quả đạt. So sánh byte ASS đầy đủ với baseline cùng API và kiểm tra độc lập từng tick chính xác, khoảng nguồn nửa mở, thứ tự cue/giao đoạn cắt, mốc centisecond, Unicode và xuống dòng. Sáu đối chứng âm sửa bản ASS phải bị từ chối, gồm cả gộp hai giao đoạn kề nhau mà không đổi tập cue đang xuất hiện ở các tick. Giữ các kiểm tra render thực, không ngưỡng tốc độ, không sửa renderer/audio/mask, không tăng phiên bản ứng dụng và chưa xác nhận native/macOS.
+
+
+### 29/12 · 0.5.166 preview: lưới hình khi đóng caption trên khung trần
+
+**Phạm vi:** Cùng nguồn H.264 nominal 60 Hz, ca chỉnh {1,2}
+có các biên nguồn 60 Hz/microsecond nguyên, độ dài đầu ra nguyên
+tick, chuỗi offset và mốc xuất chính xác theo guard .165, tối đa
+24h. Thêm cờ riêng chỉ cho Natural H.264 60 Draft/manual có caption
+hợp lệ, chỉ màn hình, không seek/event/mask/zoom/camera/mic hoặc
+asset bị bỏ qua. Sau tính hình học đã xác thực, bắt buộc padding/
+bo góc/viền bằng 0, tỷ lệ nguồn/đích chính xác bằng tích chéo
+nguyên, layer phủ đủ chiều rộng/cao. Không nới guard cũ hoặc
+đường 1/240/khung có trang trí, không đổi chọn nguồn, đồng hồ
+ASS/SRT, audio hoặc mask. Chỉ dùng lại 1/120 ngay trước fps60.
+
+**Bằng chứng:** .165 Web/Linux thật hai viewport trên nguồn
+tổng hợp CFR/VFR có 160 lệch ID đã chiếu, chỉ 8 file caption-on
+đã đổi tốc độ; 26/180 CFR, 14/180 VFR mỗi file. Cùng nguồn
+caption-off và đầu/Undo không lệch; cue nửa mở, PTS và PCM có
+dấu đúng. Đối chiếu graph/encoder riêng khôi phục 26→0, 14→0
+và ca biên strict 195 hình 30→0, toàn vùng caption trước mã
+hóa giữ nguyên, ASS/glyph hiện đúng tick và độ rộng, PTS/PCM
+khớp; pixel H.264 mất dữ liệu không nhất thiết đồng nhất. VFR
+là ảnh đã chiếu từ PTS vật lý, chưa xác nhận cadence native.
+
+**Kiểm tra:** Giữ bài clock caption và supplemental ASS-index
+7 tham số đã bổ sung #140, kiểm thử captioned_speed_grid,
+cặp thực Source→chọn 1,8–3s→2×→Motion60/MP4→Undo cả hai
+viewport và đối chứng nhóm hình học/asset/rate/codec/biên lệch.
+Nguồn mở FFmpeg n7.1.6 [vf_subtitles.c](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/vf_subtitles.c#L200-L202),
+[LGPL-2.1+](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/COPYING.LGPLv2.1)
+chỉ đối chiếu ý nghĩa đồng hồ. Không khẳng định quay native,
+hiệu năng, độ mượt cảm nhận, chất lượng ảnh hay riêng tư tổng quát.

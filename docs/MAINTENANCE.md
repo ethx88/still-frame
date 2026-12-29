@@ -3540,3 +3540,58 @@ four edited Draft60/manual60 files, 4,896 decoded pictures across 24 files;
 the eight initial/Undo matched pairs retained complete encoded bytes.
 These observations do not fix the excluded captioned cadence case or
 establish native capture, perceptual smoothness, privacy or performance.
+
+
+### 0.5.166: Plain captioned exact 1×/2× projected picture lattice
+
+Keep all historical 0.5.165 guards intact. A separate captioned flag admits
+only validated nonempty captions with the old sequential Natural H.264
+60 fps manual/Draft metadata conditions and strictly screen-only assets
+(no inactive event asset, masks, zooms, camera, separate or omitted mic/
+camera, foreign clock or codec). In Graph.compose also require the already
+validated padding/radius/border to be zero, source/output aspect exact
+in integer cross-products, and the computed source layer to fill the
+output width/height. No framed canvas, outline or rounded composition.
+Only this new flag uses the geometry check. In Graph.video require no
+input seek, the original integer cut selection and existing
+exact_emitted_speed_cuts (original recurrence, exact 60 Hz and integer
+AVTB source edges, whole edited ticks, exact emitted rational strings,
+rate set {1,2}, at most 24 hours). Insert only existing settb=1/120 after
+the unchanged select/setpts and before final fps=60. The old strict/
+emitted/1/240 and all other branches are unchanged.
+
+Captions are applied downstream of the zero-origin CFR picture grid.
+Actual .165 packed Web/Linux at both widths on the same marked CFR
+and irregular nominal-60 VFR source gave 160 projected ID mismatches
+only in eight edited caption-on files (26 or 14 per 180); the caption-off
+and initial/Undo controls have none. All half-open cue visibility, PTS
+and signed physical-source-slice PCM were correct. Private actual 320×180
+graph replays kept original graph/encoder whole bytes, then corrected
+26→0 or 14→0 with a single lattice insertion. A separate binary-friendly
+strict-aligned 195-frame case corrected 30→0. Its GAP ONLY cue is
+legitimately in a different retained interval; do not generalize omission.
+Actual ASS text/fragment order and complete pre-encoder bottom Y/U/V
+caption ROI are exact (5,011,200 values each decimal case and 5,428,800
+strict); actual encoded glyph visibility and width, PTS and signed PCM
+are exact. Lossy H.264 bottom ROI pixels may differ (observed maxima
+up to 32 code values on this synthetic Draft): do not claim encoded
+pixel identity or change codec settings to force it. Source admission
+and audio, standalone SRT and caption clock remain unchanged.
+
+Run Render/test_captioned_speed_grid.py, previous exact speed grids,
+Render/test_caption_clock.py, the restored #140 seven-argument
+tests/check-caption-index.py against a current baseline, and actual
+dense caption render parity. Compare same-source CFR/VFR with
+captions on/off, both widths actual 1.8–3s→2×, Motion60/manual60,
+Undo/source/prior export pins, independent physical PTS/ID/cue and
+signed PCM, and excluded graphs/media including pad, radius, border,
+mismatched aspect, event/mask/camera/mic/zoom, other speed/output rates,
+nonaligned source edges, foreign codec. No native or physical VFR
+cadence, perception, privacy or performance claim.
+
+Conceptual upstream FFmpeg n7.1.6 annotated tag
+[commit bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee](https://github.com/FFmpeg/FFmpeg/commit/bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee),
+[vf_subtitles.c input PTS/time base for libass](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/libavfilter/vf_subtitles.c#L200-L202),
+[LGPL-2.1+](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/COPYING.LGPLv2.1).
+Only compare clock semantics, no upstream code/resources copied/run,
+new dependency or upstream contact.
