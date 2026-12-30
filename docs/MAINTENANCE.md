@@ -3838,3 +3838,41 @@ rescaling/selection and expression result conversion. No code copied,
 encoder or dependency change. This is bounded projected-picture
 selection, not a generalized VFR physical-clock, privacy, native
 capture, measured latency or perceptual smoothness claim.
+
+
+### 0.5.173 — Source/Edited SRT context at the Replace commitment
+
+Keep the same existing Replace captions? alert, including the original
+destructive message and the conditional unapplied current caption edit
+warning. Append only “Import reads SRT timestamps as Source time. An
+Edited time export belongs with its matching rendered video.” Do not
+change the import ticket, identity/persist/adopt or Undo, Cancel/Escape,
+actions/role, existing first-import no-alert path, parser, source-time
+import rules, edited SRT export, renderer, source/old files, or add a
+second modal/automatic remapping. Intentionally stored cues in omitted
+source intervals are still valid.
+
+Run tests/check-srt-replace-context.py --chrome <pinned-chromium>
+with genuine NSH 0.9 packaged Web at 1280×780 and 1000×660. Use
+--root <exact-0.5.172> --expect-old-context only as the explicit old
+UX diagnostic. The 6s numbered-picture PCM fixture keeps [2,6) at 2×;
+the source cue [4.5,5.5) exports an edited [1.25,1.75) SRT. A deliberate
+literal import on the original recording remains outside the retained
+run (existing 409 No captions on the edited timeline on SRT export,
+no file). A mixed omitted/retained source import exports only the
+retained subset; the same edited SRT belongs on its matching actual
+2s rendered video when used as an identity source. Dirty Cancel
+and Tab/Escape preserve the exact cue/SRT, Draft, model and prior
+receipts with no extra POST/seek; explicit Tab/Enter Replace and the
+clean cases retain their single intentional import and existing Undo.
+Compare full text/AX description, warning condition, modal/focus and
+child text extents in both widths, deliberate API payloads, eight SRT,
+ten actual MP4 and their physical IDs/rational packet/frame PTS and
+signed PCM. Existing single-2× picture sampling is not changed: the
+synthetic source/output comparison has 97 of 120 adjacent +1 physical
+IDs relative to ideal floor, retained unchanged within the same run.
+For the matching rendered AAC source, use full decoded float precision
+before the independent re-encode reference, not a 16-bit intermediate;
+the separate old private quantization reference failure remains raw.
+No native/capture, generalized cadence/privacy, perceived smoothness,
+actual user loss or performance/AT claim.
