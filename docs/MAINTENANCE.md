@@ -3792,3 +3792,49 @@ LGPL-2.1-or-later) is conceptual reference for nearest timestamp
 rounding and rescaled frame selection; the cause here is not
 independently established. No renderer code/dependency added, no
 native/AT/physical smoothness, repeat flag or performance claim.
+
+
+### 0.5.172 — Exact projected 60 Hz edit lattice for narrow manual HEVC30
+
+The previously separate .171 label release preserved the old physical
+sampling residual. For a recreated exact historical source and all ten
+historical encoded output hashes, a per-slot floating AVTB model explains
+the observed 38/90 adjacent projected picture choices on each 30 fps
+HEVC output. Source pictures have already been projected onto 60 Hz;
+the integer source admission and emitted edit expression are unchanged.
+The new separate manual-only screen HEVC30 Balanced/High flag (not Draft) restores 1/60 after
+that expression and before the unchanged final fps=30 filter. This
+does not broaden the prior H.264 preview/manual, single trim, camera,
+caption or speed lattice. Original runs must be genuinely gapped and
+1×, every source edge exactly on 30 Hz and AVTB, with the original
+accumulated float recurrence and exact rational existing formatted
+boundaries, source time no more than 24 hours. Require upright
+zero-origin nominal-60 H.264 MOV/MP4, no seek, exactly screen asset
+(including no events or omitted optional files), Natural, no masks,
+zooms, captions or pointer controls, and validated zero padding,
+border/radius and full aspect-matched source geometry. Nominal rate is
+not physical CFR: the existing projection of actual input PTS stays.
+
+Run Render/test_hevc_unity_grid.py for deterministic guarded graph
+admission and independently decoded actual CFR/VFR source and output
+pictures. Existing tests/check-gif-action-context.py with the genuine
+pinned NSH .9 Web/Linux app checks the two-width synthetic [0,1),[2,4)
+source, paired intentional HEVC30 and H.264 60/GIF requests, previous
+receipts and source/project pins. The old actual floating model has
+38/90 mismatches per HEVC output; direct CFR three-run, early/late
+irregular nominal60 VFR and original gap controls show 124/336
+differences from independently calculated exact projected physical
+pictures. Compare all corresponding source/output IDs and rational
+packet/decoded PTS, signed source slices and AAC PCM. Keep the explicit
+historical GIF15 ideal-floor RED; no GIF phase or global rounding
+change. Compare excluded paths (including mask opaque sample and
+physical camera, different clocks/geometry and other rates/codecs)
+with the exact old graph and media. The upstream FFmpeg n7.1.6
+vf_fps.c (bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee,
+https://github.com/FFmpeg/FFmpeg/blob/bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee/libavfilter/vf_fps.c#L245-L305)
+and setpts.c (https://github.com/FFmpeg/FFmpeg/blob/bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee/libavfilter/setpts.c#L195-L225),
+LGPL-2.1-or-later, provide the conceptual nearest timestamp
+rescaling/selection and expression result conversion. No code copied,
+encoder or dependency change. This is bounded projected-picture
+selection, not a generalized VFR physical-clock, privacy, native
+capture, measured latency or perceptual smoothness claim.
