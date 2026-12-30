@@ -259,6 +259,33 @@ def exact_mixed_four_cuts(cuts):
     return True
 
 
+def exact_hevc_unity_cuts(cuts):
+    """Exact emitted 30 Hz edit boundaries for gapped projected 60 Hz 1x runs."""
+    if len(cuts) < 2 or cuts[-1].end > 24 * 3600:
+        return False
+    elapsed = Fraction(0)
+    accumulated = 0
+    previous = None
+    for cut in cuts:
+        a, b = (Fraction(str(v)) for v in (cut.start, cut.end))
+        # Keep the original recurrence and actual decimal expressions. Do
+        # not extend this branch to touching splits or approximate edges.
+        if (cut.rate != 1 or a < 0 or b <= a or
+                (previous is not None and a <= previous) or
+                cut.offset != accumulated or
+                any((t * hz).denominator != 1
+                    for t in (a, b) for hz in (30, 1_000_000)) or
+                Fraction(fmt(cut.start)) != a or Fraction(fmt(cut.end)) != b or
+                Fraction(fmt(cut.offset)) != elapsed):
+            return False
+        elapsed += b - a
+        accumulated = cut.stop
+        if Fraction(fmt(accumulated)) != elapsed:
+            return False
+        previous = b
+    return True
+
+
 def first_camera_frame(path, stream, cuts, fps, frames):
     """Hide the first-frame clones from fps without discarding real black frames."""
     # A late camera may begin with an empty edit. Only use
@@ -431,6 +458,7 @@ class Graph:
         self.inputs, self.lines, self.count = [], [], 0
         self.masks, self.draft = [], False
         self.plain_grid = False
+        self.hevc_unity_grid = False
         self.camera_grid = False
         self.single_grid = False
         self.speed_grid = False
@@ -564,6 +592,12 @@ class Graph:
                         (single_grid or (integer_cuts and
                          all(c.rate == 1 and t == round(t * 30) / 30
                              for c in self.cuts for t in (c.start, c.end)))))
+        # HEVC30 uses the same already-projected 60 Hz lattice only on a
+        # separate, narrower manual plain gapped unity path. The original
+        # integer source admission and emitted edit expression stay intact.
+        restore_hevc_unity = (self.hevc_unity_grid and label == "screen" and
+                              self.fps == 30 and not seek and integer_cuts and
+                              exact_hevc_unity_cuts(self.cuts))
         # At 2×, projected source ticks lie on the 120 Hz edit lattice.
         # Only restore that lattice when every original retained range maps
         # exactly to a whole 60 Hz output interval. Otherwise keep AVTB.
@@ -584,7 +618,7 @@ class Graph:
                                  exact_emitted_speed_cuts(self.cuts))
         grid = ("settb=1/240," if restore_four else
                 "settb=1/120," if restore_speed or restore_caption_speed else
-                "settb=1/60," if restore_grid else "")
+                "settb=1/60," if restore_grid or restore_hevc_unity else "")
         self.add(chain + f"setpts='{clock}',{grid}"
                  f"fps={self.fps}:start_time=0:eof_action=pass,tpad=stop_mode=clone:stop={self.frames},"
                  f"trim=end_frame={self.frames},settb=1/{self.fps},setpts=N,setsar=1[{label}]")
@@ -753,6 +787,11 @@ class Graph:
         # Use the already validated geometry, not an approximate aspect test.
         self.captioned_emitted_speed_grid = (
             self.captioned_emitted_speed_grid and not border and not pad and not radius and
+            sx*h == sy*w and sw == w and sh == h)
+        # Validate the actual geometric canvas before enabling only the
+        # new HEVC30 branch. Existing H.264 and caption guards are unchanged.
+        self.hevc_unity_grid = (
+            self.hevc_unity_grid and not border and not pad and not radius and
             sx*h == sy*w and sw == w and sh == h)
         # Drafts only: require a verified decoder entry or read sequentially.
         # The audio decoder always stays on the sequential timeline.
@@ -1097,6 +1136,17 @@ def render(args):
                 assets["screen"].suffix.lower() in {".mp4", ".mov"} and source.get("codec_name") == "h264" and
                 source.get("start_pts") == 0 and source.get("start_time") == "0.000000" and
                 mask_source_upright(source))
+            # Separate manual-only screen HEVC30 output path. Metadata
+            # constrains the origin/rate, not the input's physical cadence:
+            # video() still projects actual input timestamps before cuts.
+            graph.hevc_unity_grid = (
+                plain_manual and not graph.draft and fps == 30 and args.codec == "hevc" and
+                not graph.masks and not zooms and not subtitles and
+                omitted_camera is None and omitted_mic is None and
+                set(assets) == {"screen"} and
+                style.get("showCursor") is False and style.get("showClicks") is False and
+                source.get("start_pts") == 0 and source.get("start_time") == "0.000000" and
+                projected_camera_clock(assets["screen"], source))
             # Narrow Natural webcam counterpart to the existing 30 fps
             # screen lattice. Both tracks are independently projected first.
             # No new source scan; nominal rate is a guard, not a CFR claim.

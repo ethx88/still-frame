@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 30/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.171 preview.**
+**Cập nhật: 30/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.172 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2715,3 +2715,22 @@ gọi đó là pass lý tưởng. Tất cả nằm trong đoạn còn giữ, tă
 clock và PCM/15fps GIF vòng đơn không âm thanh đối chiếu riêng.
 Không khẳng định native macOS, AT, hiệu năng, độ mượt hay cadence
 tổng quát.
+
+
+### 30/12 · 0.5.172 preview: chọn đúng lưới hình của HEVC 30 fps trên đoạn dựng trần
+
+Mẫu tổng hợp 0.5.171 giữ [0,1), [2,4) ở 1× khi xuất MP4 HEVC 30 fps
+cho 38/90 hình lệch +1 tick nguồn. Mô hình AVTB microgiây khớp từng
+slot đã giải mã trên bản tái tạo đúng hash, không chỉ số lượng lệch.
+Khôi phục lưới thời gian 1/60 s sau cùng bước chọn hình/đổi đồng hồ
+hiện có, trước fps=30; không đổi quy tắc làm tròn hay nguồn.
+Chỉ một cổng riêng cho xuất tay HEVC30 Natural Balanced/High (không Draft), nhiều đoạn 1× gốc thật
+sự rời nhau, mép 30 Hz và microgiây nguyên, offset lặp và chuỗi định
+dạng đúng giá trị hữu tỷ, tối đa 24 giờ, H.264 MOV/MP4 thẳng, gốc 0,
+nominal60. Khung không viền/đệm/bo/góc/tỷ lệ khác; không mask, zoom,
+caption, camera, mic riêng, event hoặc track bỏ qua, không seek nguồn.
+Không suy ra CFR từ fps trung bình: vẫn chiếu PTS thực của VFR lên 60 Hz
+trước khi cắt. Giữ cổng H.264, webcam, GIF và các trường hợp ngoài
+phạm vi; không sửa pha GIF 15 fps. Kiểm tra độc lập PTS, ID hình đã
+chiếu, PCM có dấu, bản gốc/biên nhận và vùng mask mẫu ngoài cổng;
+không khẳng định native, tốc độ, độ mượt cảm nhận hay che dữ liệu tổng quát.
