@@ -1,4 +1,6 @@
-# Stillframe 0.5.168 source preview for macOS
+# Stillframe 0.5.169 source preview for macOS
+
+In 0.5.169, choosing a different caption cue, New, or leaving a selected cue by clicking an empty part of the caption lane asks **Stay** or **Discard and switch** if it would replace unapplied text. The existing same-cue and New/empty-lane seeks still retain the draft, and whitespace-equivalent or clean text does not ask. No navigation-caused pause or seek, range, selected cue, saved caption or project change before explicit Discard; ordinary active playback may continue. No automatic save. Explicit Add/Update/Delete, SRT replacement and Undo remain their own actions. Web/Linux synthetic UI evidence only; no native or measured performance claim.
 
 In 0.5.168, the Go timestamp field now shows **Source time** or **Edited time** next to its existing mm:ss.sss entry, with a matching accessibility name. The label follows the actual selected player clock; Draft 30/60 uses edited time, while the underlying timeline Seek and range stay in original source time. For a source with retained [0,1) and [2,4), entering 1.5 means original picture 1.5 s in Source and original picture 2.5 s in Draft. The previous generic name and format hint did not make this distinction at the field. Parsing, validation, warning, selection, seek, transport, media and export behavior are unchanged. Web/Linux synthetic evidence only, not a native accessibility or performance claim.
 

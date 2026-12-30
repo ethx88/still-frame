@@ -82,6 +82,13 @@ for(const change of ["caption","range","selection","srt"]) test("Replace expires
   expect(app.shows("5 cues")).toBe(true);
   expect(posts(app).map(([name])=>name)).toEqual(["project"]);
   expect(posts(app)[0][1].project.captions).toEqual(cues);
+  if(change==="selection") {
+    // An intercepted cue switch expires the earlier import decision without
+    // discarding the still-pending text or opening a competing modal.
+    expect(app.value(input)).toBe(draft);
+    expect(app.shows("3 / 5")).toBe(true);
+    expect(app.dialogs().length).toBe(1);
+  }
 });
 
 test("Typing after POST stays a New draft on its latest range, never bound to a replacement",async()=>{

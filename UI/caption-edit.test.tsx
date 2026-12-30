@@ -80,6 +80,10 @@ test("An intentional blank survives a seek; changing selection loads the new cue
   expect(app.enabled("save-caption")).toBe(false);
   expect(hasNote(app,deleteNote)).toBe(true);
   await app.type("caption-input",edit); await seek(4.25);
+  expect(app.dialogs()).toMatchObject([{title:"Discard unapplied caption changes?",buttons:["Stay","Discard and switch"]}]);
+  expect(app.value("caption-input")).toBe(edit);
+  expect(app.shows("1 / 2")).toBe(true);
+  app.onDialog(()=>"Discard and switch"); await seek(4.25);
   expect(app.value("caption-input")).toBe(cues[1].text);
   expect(app.shows("All changes saved")).toBe(true);
   await app.press("prev-caption");
@@ -97,6 +101,10 @@ test("Dense overlapping cues: the first matching source cue keeps the edit, not 
   expect(app.shows("321 / 640")).toBe(true);
   expect(app.value("caption-input")).toBe(edit);
   await seek(65.05);
+  expect(app.dialogs()).toMatchObject([{title:"Discard unapplied caption changes?",buttons:["Stay","Discard and switch"]}]);
+  expect(app.shows("321 / 640")).toBe(true);
+  expect(app.value("caption-input")).toBe(edit);
+  app.onDialog(()=>"Discard and switch"); await seek(65.05);
   expect(app.value("caption-input")).toBe("Cue 325");
 });
 
@@ -160,6 +168,11 @@ test("A completed subtitle export keeps its path and copy action beside local ca
   await app.clear("caption-input");
   expect(hasNote(app,deleteNote)).toBe(true);
   await seek(4.25);
+  expect(app.dialogs()).toMatchObject([{title:"Discard unapplied caption changes?",buttons:["Stay","Discard and switch"]}]);
+  expect(app.value("caption-input")).toBe("");
+  expect(hasNote(app,deleteNote)).toBe(true);
+  expect(hasNote(app,"/Movies/Example.srt")).toBe(true);
+  app.onDialog(()=>"Discard and switch"); await seek(4.25);
   expect(hasNote(app,deleteNote)).toBe(false);
   expect(hasNote(app,"/Movies/Example.srt")).toBe(true);
   expect(saves(app)).toEqual([]);
