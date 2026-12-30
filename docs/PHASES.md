@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 30/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.169 preview.**
+**Cập nhật: 30/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.170 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2673,3 +2673,23 @@ các hành vi xuất file cũ riêng biệt. Đáp án cũ không thể bỏ ch�
 project/cue/range/ô nhập khác hoặc qua giai đoạn bận. Kiểm tra thực tế
 hai kích thước và đối chiếu hình vật lý, PTS, glyph phụ đề và PCM
 đã xuất độc lập; không khẳng định native macOS hay hiệu năng.
+
+
+### 30/12 · 0.5.170 preview: giải thích trạng thái Speed của khoảng chọn
+
+Trước đây nút Speed vẫn hoạt động đúng, nhưng khoảng chọn nhiều tốc độ
+và tốc độ hợp lệ ngoài các nút preset đều không có nút đang chọn; một
+khoảng nằm trong phần đã cắt chỉ làm các nút bị khóa. Nhãn mới trong
+chính phần đệm của hàng Speed cho biết tốc độ đồng nhất, Mixed speeds,
+No video in range hoặc Custom speed. Dùng cùng kết quả chọn khoảng
+nguồn của editor, ưu tiên không có video kể cả khoảng rỗng; không đổi
+thuật toán hay tốc độ gốc. Số hợp lệ ngoài preset không bị làm tròn
+thành preset; số thập phân quá dài dùng nhãn ngắn và giữ giá trị đầy
+đủ trong tên accessibility của nhóm không nhận focus. Không thêm
+live region hay thao tác. Khi bận, nhãn vẫn mô tả khoảng chọn.
+Kiểm tra Source và Motion60 trong app Web/Linux NSH .9 ở 1280×780
+và 1000×660, khoảng nửa mở qua mép cắt, cùng tốc độ qua khoảng trống,
+tốc độ trộn, điều khiển ngoài preset chỉ ở Source, phím chọn lại tốc độ,
+Apply và Undo; đối chiếu khung hình vật lý, PTS và PCM đã xuất độc lập
+trên mẫu tốc độ preset. Không thay đổi renderer, mask hay dữ liệu,
+không khẳng định native macOS, AT, độ mượt hay hiệu năng.
