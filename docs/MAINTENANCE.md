@@ -3876,3 +3876,38 @@ before the independent re-encode reference, not a 16-bit intermediate;
 the separate old private quantization reference failure remains raw.
 No native/capture, generalized cadence/privacy, perceived smoothness,
 actual user loss or performance/AT claim.
+
+
+## Protect unimported SRT text on New recording (0.5.174)
+
+Reuse the same protectSrt=true argument as Projects in the existing
+New recording confirmLeave call, after persist, not a new dialog owner
+or an import/save path. Preserve the existing cue-first message and
+combined SRT sentence, one Stay/Discard and continue dialog, Escape,
+and exact recheck of the existing SRT draft identity and cue notice.
+A real save of unrelated project changes can finish before the prompt.
+There is no implicit applying/importing of local text or new capture
+start. A save failure retains the editor and local drafts before any
+leave prompt. Existing Projects, Quit and other navigation remain
+unchanged; Web beforeunload/native shutdown are outside this scope.
+
+Run tests/check-new-recording-srt.py --chrome <pinned-chromium> with
+genuine NSH 0.9 packaged Web, 1280×780 and 1000×660. Only use
+--root <exact-0.5.173> --expect-old-no-srt-guard for the historical
+baseline. The real old visible button silently leaves on SRT-only
+and late SRT after a held actual title save in each width; its combined
+cue warning omits the SRT. Verify Stay, Escape and explicit Discard,
+blank selected cue, trim-equivalent text, new typing while pending,
+held/forwarded actual title save and a separate intentionally injected
+507 title-save service response (not an actual storage fault). Observe
+trusted button/keyboard, current media clock/instance and no seek,
+single modal and AX description/geometry, model and earlier durable
+exports. Fail closed on unplanned POST or any capture/device query.
+Explicit reopen is deliberate and clears only abandoned local text.
+No automatic source inventory or capture. The independent synthetic
+240-frame source with retained [0,1),[2,4) at 1x, saved cue [2.2,2.8),
+and signed stereo reference checks the prior Motion60 and H.26460
+manual output (180 pictures each) with decoded IDs/packet/frame PTS
+and signed PCM; exact A/B bytes, no renderer change. Existing work()
+can clear the visible receipt on navigation; earlier saved files stay.
+No user loss, native/AT/capture/performance or general privacy claim.

@@ -475,7 +475,7 @@ function App() {
     const from=page(), projectId=id();
     void work("Preparing recorder",async()=>{
       await persist();
-      const leave=await confirmLeave(from,projectId);
+      const leave=await confirmLeave(from,projectId,true);
       if(!leave?.()) return;
       // Recorder pins its first source on mount. Never seed it from the last session.
       sources.set(null); page.set("record");
