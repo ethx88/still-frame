@@ -3595,3 +3595,45 @@ Conceptual upstream FFmpeg n7.1.6 annotated tag
 [LGPL-2.1+](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/COPYING.LGPLv2.1).
 Only compare clock semantics, no upstream code/resources copied/run,
 new dependency or upstream contact.
+
+
+## 0.5.167 — exact Shift+Space on the already focused ordinary Web canvas
+
+The .157 fix consumed plain Space only. Existing Stage handling also
+accepts Shift with Space, ignores a repeat, and rejects Alt, control or
+platform modifiers. On the exact .166 NSH .9 Web app, a trusted
+Shift+Space down/up with focus on the ordinary canvas produced
+play→pause or pause→play instead of one transition. Both widths gave
+the same result in Source, Motion60, Draft30 (24 short/held targets),
+plus six targeted held Shift+Space strokes whose focus moved
+to Stage. Only extend the already conditional canvas capture list by
+the exact `shift+space` stroke. Do not change global/Stage key handlers,
+other modifier combinations, toolbar or native input behavior. Zoom's
+editing canvas remains nonfocusable. Focus-transfer evidence is limited
+to the tested trusted gesture, not general stale-event immunity.
+
+NSH official v0.9.0 commit `24aaed6cad66d4456cbaae5145694dd9c1aafae0`
+[KeyCapture focus/exact modifiers](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/crates/nsh-core/src/keyboard.rs#L125-L143),
+[canonical modifier/key syntax](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/crates/nsh-core/src/keymap.rs#L416-L425),
+[Apache-2.0](https://github.com/longbridge/nsh/blob/24aaed6cad66d4456cbaae5145694dd9c1aafae0/LICENSE-APACHE).
+Reuse the framework's existing application capture rule concept, no
+upstream code/assets/dependencies imported or executed.
+
+```sh
+python3 -B tests/check-canvas-shift-keyboard.py --chrome /path/to/chrome-headless-shell --work /fresh/synthetic/shift
+python3 -B tests/check-canvas-shift-keyboard.py --root /path/to/0.5.166 --expect-old-shift-duplicate --chrome /path/to/chrome-headless-shell --work /fresh/synthetic/shift-old
+```
+
+The old command intentionally diagnoses the duplicate, not successful
+production transport. New separate regression leaves the .157
+`check-canvas-keyboard.py` and its old plain-space diagnostic untouched.
+Keep separate actual keyboard targets (Stage, ordinary canvas, toolbar,
+Ctrl/Alt, Enter, pointer, input text and Zoom canvas) and trusted modifier
+key state, repeat flags, focus traversal, real media transitions, same
+current node/revision and no stray seek, reload, write or render. Explicit
+Zoom + Undo restores the exact semantic project; actual manual exports
+and original source stay pinned. Compare 10 actual MP4 across both
+widths (1620 retained picture slots, 30/60 fps rational clocks and exact
+signed PCM against independently retained source samples) and the
+unchanged .157 compound camera/mask gate. No native/capture/FPS,
+latency/performance, all keyboard combinations or privacy claim.
