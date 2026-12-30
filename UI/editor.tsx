@@ -1162,10 +1162,10 @@ export function Editor(props: any) {
                   }}</Each>
                 </If>
                 {/* The Stage handles Space on keydown. On this focused Web pressable,
-                    consume that same unmodified key before the host also activates
+                    consume the same plain or exact Shift+Space stroke before the host also activates
                     onPress at release. Keep Enter, pointer and Zoom/native behavior. */}
                 <View testID="focus-canvas" focusable={!webMedia || !zoomEdit()}
-                  captureKeys={webMedia && !zoomEdit() ? ["space"] : undefined} onPress={(e) => {
+                  captureKeys={webMedia && !zoomEdit() ? ["space", "shift+space"] : undefined} onPress={(e) => {
                   if (zoomEdit()) {
                     // Keyboard activation has no pointer position. Do not
                     // save a fabricated top-left point on the Web canvas.

@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 29/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.166 preview.**
+**Cập nhật: 30/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.167 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2617,3 +2617,24 @@ Nguồn mở FFmpeg n7.1.6 [vf_subtitles.c](https://github.com/FFmpeg/FFmpeg/blo
 [LGPL-2.1+](https://github.com/FFmpeg/FFmpeg/blob/n7.1.6/COPYING.LGPLv2.1)
 chỉ đối chiếu ý nghĩa đồng hồ. Không khẳng định quay native,
 hiệu năng, độ mượt cảm nhận, chất lượng ảnh hay riêng tư tổng quát.
+
+
+### 30/12 · 0.5.167 preview: Shift+Space trên canvas chỉ đổi phát/dừng một lần
+
+Trên ứng dụng Web đóng gói NSH .9, khi canvas thường đang có focus, Stage
+đã xử lý Shift+Space nhưng canvas vẫn nhận kích hoạt mặc định. Một lần
+nhấn có thể tạo hai chuyển trạng thái phát/dừng. Bản .166 thực tế ở hai
+viewport và ba chế độ Source, Motion60, Draft30 tái hiện 24 cử chỉ ngắn/
+giữ lặp từ đang phát hoặc đang dừng (và sáu cử chỉ chuyển focus khi giữ
+phím). Chỉ bổ sung tổ hợp Shift+Space chính xác vào điều kiện captureKeys
+hiện có trên canvas Web không chỉnh tâm Zoom. Giữ nguyên phím Space,
+Stage, modifier khác, nút phát, Enter, chuột, vùng nhập text, Zoom và
+native; không thêm shortcut toàn cục, không chỉnh lịch sử hay bộ dựng.
+
+Bài kiểm tra riêng đi qua trình phát thật, chú ý keydown/up tin cậy,
+repeat, focus và nút lân cận; không seek hay ghi dự án ngoài thao tác
+đã yêu cầu. Giữ nguyên bài 0.5.157 trên dữ liệu webcam/mask và các
+kiểm tra điều hướng. Đối chiếu marker hình vật lý, PTS hữu tỉ, PCM có dấu,
+dữ liệu nguồn, bản xuất cũ và Undo trên fixture màn hình riêng; xem
+MAINTENANCE để chạy và đối chiếu bản cũ. Không suy ra FPS, độ trễ,
+hiệu năng, che nội dung hay xác minh native macOS.
