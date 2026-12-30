@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 30/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.170 preview.**
+**Cập nhật: 30/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.171 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2693,3 +2693,25 @@ tốc độ trộn, điều khiển ngoài preset chỉ ở Source, phím chọn
 Apply và Undo; đối chiếu khung hình vật lý, PTS và PCM đã xuất độc lập
 trên mẫu tốc độ preset. Không thay đổi renderer, mask hay dữ liệu,
 không khẳng định native macOS, AT, độ mượt hay hiệu năng.
+
+
+### 30/12 · 0.5.171 preview: nhãn GIF luôn ghi rõ 15 fps, không âm thanh
+
+Thanh trạng thái cũ đã giải thích GIF 15 fps · silent khi chưa có
+biên nhận xuất. Sau khi lưu file, biên nhận thay chỗ dòng gợi ý đó;
+nút GIF cũ chỉ có tên định dạng, ngay cả khi các lựa chọn MP4 đang
+là HEVC/60 fps hoặc chất lượng khác. Nút mới hiện rõ GIF · 15 fps ·
+silent và tên accessibility của thao tác. Không đổi chiều cao hàng
+nút, hành vi disabled, thứ tự focus, kích thước/tỷ lệ xuất, payload
+hay bộ dựng. Đây là mặc định của nút editor, không phải giới hạn
+fps của bridge/CLI.
+
+Kiểm tra Web/Linux NSH .9 hai kích thước, trước và sau biên nhận,
+hai bộ lựa chọn MP4 và cả click/phím Enter. Giữ nguyên khung hình vật
+lý, thời điểm đầu ra, PCM có dấu và file gốc/biên nhận cũ. Phép so
+sánh lý tưởng floor của mẫu 60Hz giữ [0,1) và [2,4) vẫn không khớp
+GIF15 (45/45 +1/+2 tick nguồn) và HEVC30 (38/90 +1); không sửa hoặc
+gọi đó là pass lý tưởng. Tất cả nằm trong đoạn còn giữ, tăng đều,
+clock và PCM/15fps GIF vòng đơn không âm thanh đối chiếu riêng.
+Không khẳng định native macOS, AT, hiệu năng, độ mượt hay cadence
+tổng quát.

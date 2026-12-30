@@ -217,8 +217,11 @@ test("editor: Sensitive follows source time, hides the screen on gaps, and can r
   await app.press("mask-strength-plus");
   expect(app.enabled("review-motion")).toBe(false);
   expect(app.enabled("export-gif")).toBe(false);
+  expect(app.shows("GIF · 15 fps · silent")).toBe(true);
+  expect(app.accessibility("id:export-gif")?.name).toBe("Export GIF at 15 fps without audio");
   await app.press("discard-mask");
   expect(app.enabled("export-gif")).toBe(true);
+  expect(app.shows("GIF · 15 fps · silent")).toBe(true);
   await app.press("mask-strength-plus");
   await app.press("save-mask");
   expect(snapshot(app).project.masks[0].tracking.keyframes.length).toBe(3);

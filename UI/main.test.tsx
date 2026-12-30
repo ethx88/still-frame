@@ -393,3 +393,34 @@ for(const platform of ["macos","linux"] as const) test("Window Escape scope: "+p
   await app.keyboard.press("mod+o"); await app.waitFor("project-search");
   console.log("ESC-END",platform);
 });
+
+
+test("GIF action format context remains visible through busy and saved receipt",async()=>{
+  const app=await fixture({},"linux");
+  await app.press("demo"); await app.waitFor("editor");
+  const label="GIF · 15 fps · silent", name="Export GIF at 15 fps without audio";
+  const labelVisible=()=>{
+    expect(app.shows(label)).toBe(true);
+    expect(app.accessibility("id:export-gif")?.name).toBe(name);
+    expect(app.layout("export-gif")?.clipped).toBe(false);
+    expect(app.layout("export-mp4")?.clipped).toBe(false);
+    expect(app.layout("export-mp4")!.width>=90).toBe(true);
+  };
+  labelVisible();
+  expect(app.texts().some(t=>t.includes("GIF: 15 fps · silent"))).toBe(true);
+  await app.press("export-fps"); await app.press("60 fps");
+  await app.press("export-codec"); await app.press("HEVC");
+  await app.press("export-quality"); await app.press("High");
+  await app.press("export-mp4"); await app.waitFor("render-progress");
+  labelVisible(); expect(app.enabled("export-gif")).toBe(false); expect(app.enabled("export-mp4")).toBe(false);
+  await app.waitFor("Copy path");
+  labelVisible(); expect(app.enabled("export-gif")).toBe(true);
+  expect(app.texts().some(t=>t.includes("GIF: 15 fps · silent"))).toBe(false);
+  await app.press("export-gif"); await app.waitFor("render-progress");
+  labelVisible(); expect(app.enabled("export-gif")).toBe(false);
+  await app.waitFor("Copy path"); labelVisible();
+  expect(app.requests().filter(r=>r.url===endpoint+"export").map(exportOptions)).toEqual([
+    {kind:"mp4",width:1920,height:1080,fps:60,codec:"hevc",quality:"high"},
+    {kind:"gif",width:1920,height:1080,fps:15}
+  ]);
+});
