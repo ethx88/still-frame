@@ -100,6 +100,15 @@ function App() {
     batch(()=>{draftProfile.set(url && job?.profile==="motion60" ? "motion60" : "draft30"); previewURL.set(url);});
   }
   const captionNotice=signal(""), srtDraft=signal<object|undefined>();
+  // Only an active editor cue-navigation prompt owns this short lock.
+  const captionNavigationOwner=signal<object|undefined>();
+  function holdCaptionNavigation(owner:object) {
+    if(captionNavigationOwner()) return false;
+    captionNavigationOwner.set(owner); return true;
+  }
+  function releaseCaptionNavigation(owner:object) {
+    if(captionNavigationOwner()===owner) captionNavigationOwner.set(undefined);
+  }
   const sliderKeySave=signal<SliderSaveKey|undefined>();
   const startingPreview=signal(false);
   const delay=signal(0), elapsed=signal(0), summary=signal(""), hotkey=signal(false);
@@ -442,7 +451,8 @@ function App() {
     if(answer.action==="discard") return unchanged;
   }
   function library() {
-    if(busy()) return;
+    // Web global Mod+O can run before the host's modal key handling.
+    if(busy() || captionNavigationOwner()) return;
     const from=page(), projectId=id();
     void work("Loading projects",async()=>{
       await persist();
@@ -898,6 +908,7 @@ function App() {
         <If when={page()==="edit" && !!project()}>
           <Each of={id()?[id()]:[]}>{()=>
             <Editor project={project} report={report} update={update} busy={editorBusy} sliderKeySave={sliderKeySave} captionNotice={captionNotice.set} srtDraft={srtDraft.set}
+              holdCaptionNavigation={holdCaptionNavigation} releaseCaptionNavigation={releaseCaptionNavigation}
               videoURL={sourceURL} previewURL={previewURL} previewMedia={requestDraft}
               draftProfile={draftProfile} draftFailure={draftFailure} motionDraftSupported={()=>state()?.previewProfiles===true}
               motionIdentity={()=>state()?.motionEpoch || ""} checkMotion={checkMotion}

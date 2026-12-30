@@ -701,7 +701,14 @@ export function Editor(props: any) {
     } catch (error) { props.report(String(error)); }
   }
 
-  const historyPrompt = signal<{ stale: boolean }>();
+  const historyPrompt = signal<{ stale: boolean; navigation?: true }>();
+  cleanup(() => {
+    const ticket = historyPrompt();
+    if (ticket?.navigation) {
+      ticket.stale = true;
+      props.releaseCaptionNavigation?.(ticket);
+    }
+  });
   const zoomAdjustLocked = () => busy() || !!props.previewPending?.() || !!historyPrompt();
   const zoomGestureOwner = computed(() => {
     const edit = project(), index = selectedZoom(), target = edit.zooms?.[index];
@@ -715,6 +722,12 @@ export function Editor(props: any) {
     // Only watch while asking. Even a completed job or an edit that was
     // subsequently reverted invalidates this answer, as does unmounting.
     busy(); project(); tab(); selectedCaption(); captionInput(); start(); end();
+    // A cue-navigation answer also belongs to this player and SRT draft.
+    // Natural playback progress alone does not change modal ownership.
+    if (ticket.navigation) {
+      srt(); editingSrt(); importing(); pickingSrt(); rendered(); src(); props.previewPending?.();
+      videoInstance(); props.draftProfile?.(); mediaError(); loaded();
+    }
     return () => { ticket.stale = true; };
   });
 
@@ -963,6 +976,54 @@ export function Editor(props: any) {
     if (c) setRange(c.start, c.end);
     if (time != null) seekFromTransportControl(time);
     else if (c) seek(c.start);
+  }
+  async function navigateCaption(index: number, time?: number) {
+    // Only user navigation asks. The explicit Add/Update/Delete and the
+    // internal focus after a confirmed write keep their existing behavior.
+    if (historyPrompt()) return;
+    const from = selectedCaption(), current = caption(), typed = captionInput();
+    const replaces = time == null || index !== from;
+    if (!replaces || typed.trim() === (current?.text.trim() ?? "")) {
+      focusCaption(index, time); return;
+    }
+    // A competing import request must not silently consume a pending edit
+    // merely because this selection was intercepted before it could change.
+    // Its own pre-dispatch guard and after-dispatch reconciliation remain.
+    const importingNow = importing(), pickingNow = pickingSrt();
+    if (importingNow) { importingNow.stale = true; return; }
+    if (pickingNow) { pickingNow.stale = true; return; }
+    if (busy() || props.previewPending?.()) return;
+    const origin = project(), target = captions()[index], panel = tab();
+    const a = start(), b = end(), srtText = srt(), srtOpen = editingSrt();
+    const edited = rendered(), media = src(), instance = videoInstance();
+    const profile = props.draftProfile?.(), error = mediaError(), ready = loaded();
+    const ticket = { stale: false, navigation: true as const };
+    // The shell's Mod+O can otherwise reach its own leave dialog even
+    // while the platform hosts this one. Acquire before showing it.
+    if (props.holdCaptionNavigation && !props.holdCaptionNavigation(ticket)) return;
+    historyPrompt.set(ticket);
+    try {
+      const choice = await AlertDialog.show({
+        title: "Discard unapplied caption changes?",
+        description: "Stay to finish editing in Text. Switching leaves saved captions unchanged.",
+        closeOnEscape: true, closeOnBackdropPress: true,
+        actions: [{ id: "stay", label: "Stay", role: "cancel" },
+          { id: "discard", label: "Discard and switch", role: "destructive" }],
+      });
+      if (choice.action !== "discard" || historyPrompt() !== ticket || ticket.stale ||
+          busy() || props.previewPending?.() || importing() || pickingSrt() ||
+          project() !== origin || captions()[index] !== target || selectedCaption() !== from ||
+          caption() !== current || captionInput() !== typed || tab() !== panel ||
+          start() !== a || end() !== b || srt() !== srtText || editingSrt() !== srtOpen ||
+          rendered() !== edited || src() !== media || videoInstance() !== instance ||
+          props.draftProfile?.() !== profile || mediaError() !== error || loaded() !== ready) return;
+      focusCaption(index, time);
+    } catch {
+      if (!ticket.stale) props.report("Couldn't confirm the caption change. Nothing was discarded.");
+    } finally {
+      if (historyPrompt() === ticket) historyPrompt.set(undefined);
+      props.releaseCaptionNavigation?.(ticket);
+    }
   }
   const importing = signal<{ stale: boolean }>();
   effect(() => {
@@ -1291,7 +1352,7 @@ export function Editor(props: any) {
               <Lane id="zooms" clips={zooms()} selected={selectedZoom()} length={length} tint={C.lavender}
                 seek={(t, i) => focusZoom(i, t)} />
               <Lane id="captions" compactOverlaps clips={captions()} selected={selectedCaption()} length={length} tint={C.amber}
-                seek={(t, i) => focusCaption(i, t)} />
+                seek={(t, i) => { void navigateCaption(i, t); }} />
               <If when={maskTrack()}>
                 <Lane id="masks" clips={masks()} selected={selectedMask()} length={length} tint="#71dfbe"
                   seek={(t, i) => selectMask(i, t)} />
@@ -1671,13 +1732,13 @@ export function Editor(props: any) {
               </If>
               <If when={captions().length > 0}>
                 <View style={row}>
-                  <Action id="prev-caption" label="Previous" small disabled={selectedCaption() <= 0} run={() => focusCaption(selectedCaption() - 1)} />
+                  <Action id="prev-caption" label="Previous" small disabled={selectedCaption() <= 0} run={() => { void navigateCaption(selectedCaption() - 1); }} />
                   <View style={{ flex: 1, alignItems: "center" }}>
                     <Text style={mono}>{caption() ? (selectedCaption() + 1) + " / " + captions().length : "New cue"}</Text>
                   </View>
                   <Action id="next-caption" label={caption() ? "Next" : "First"} small
                     disabled={!!caption() && selectedCaption() >= captions().length - 1}
-                    run={() => focusCaption(caption() ? selectedCaption() + 1 : 0)} />
+                    run={() => { void navigateCaption(caption() ? selectedCaption() + 1 : 0); }} />
                 </View>
               </If>
               <Hint text={"Source range: " + describe(start(), end())} />
@@ -1688,7 +1749,7 @@ export function Editor(props: any) {
                 <Action id="save-caption" grow label={caption() ? "Update cue" : "Add cue"} disabled={busy() || !hasSelectedMedia() || !captionInput().trim()}
                   run={saveCaption} />
                 <If when={!!caption()}>
-                  <Action id="new-caption" label="New" run={() => focusCaption(-1)} />
+                  <Action id="new-caption" label="New" run={() => { void navigateCaption(-1); }} />
                   <Action id="remove-caption" label="Delete" tone="danger" disabled={busy()}
                     run={() => { commit({ ...project(), captions: captions().filter((_, i) => i !== selectedCaption()) }); focusCaption(-1); }} />
                 </If>

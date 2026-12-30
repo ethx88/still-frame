@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 30/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.168 preview.**
+**Cập nhật: 30/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.169 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2656,3 +2656,20 @@ và thao tác lưu; không đổi renderer, bridge, mask, hay dữ liệu.
 Kiểm tra actual Web/Linux NSH 0.9 hai kích thước, đối chiếu mốc vật lý,
 PTS và signed PCM độc lập. Không suy diễn native macOS, AT, tốc độ
 phát hay tốc độ render.
+
+
+### 30/12 · 0.5.169 preview: bảo vệ chữ phụ đề chưa áp dụng khi chuyển cue
+
+Bản trước giữ chữ chưa áp dụng khi tua trong cùng cue, nhưng đổi cue
+hoặc tạo cue mới vẫn nạp lại ô nhập ngay, như phạm vi .45/.49 đã ghi.
+Mẫu tổng hợp thật trên NSH .9 Web/Linux ở 1280×780 và 1024×660 có 16
+lần chuyển làm mất chữ đang soạn (hoặc ô đã xóa), 10 ca đối chứng
+giữ nguyên. Bản mới chỉ hỏi Stay / Discard and switch trước thao tác
+đổi cue của người dùng; giữ nguyên ý nghĩa chọn cue/seek cũ sau lựa
+chọn Discard rõ ràng. Không tự lưu, không đổi renderer hoặc đồng hồ
+Source/Draft. Nội dung tương đương sau trim, New chưa có chữ, và tua
+cùng cue không hỏi. Giữ Add/Update/Delete, Undo, xác nhận SRT và
+các hành vi xuất file cũ riêng biệt. Đáp án cũ không thể bỏ chữ thuộc
+project/cue/range/ô nhập khác hoặc qua giai đoạn bận. Kiểm tra thực tế
+hai kích thước và đối chiếu hình vật lý, PTS, glyph phụ đề và PCM
+đã xuất độc lập; không khẳng định native macOS hay hiệu năng.

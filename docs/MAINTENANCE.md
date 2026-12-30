@@ -3668,3 +3668,55 @@ retained as a setup error; the one corrected baseline captured the
 actual default). Compare exact old/new full media and independently
 decoded rational IDs/PTS and signed audio for the same settings. No
 AT/native/capture or measured latency/performance claim.
+
+
+## Protect unapplied cue text on user navigation (0.5.169)
+
+This is a new navigation safeguard, not a regression of the original
+0.5.45 behavior. Before changing selected cue via the caption lane,
+Previous, Next, First or New, ask only if the existing focus operation
+would replace an unapplied trim-different draft (including a selected
+cue deliberately cleared). Use Stay / Discard and switch; do not pause,
+seek, move Range, change selection, save, import, or replace text before
+consent. Same cue and New to empty lane still seek and preserve input;
+clean or whitespace-equivalent text navigates without asking. Keep
+internal post-Add/Update/Delete focus behavior separate. Do not include
+range-only changes in this new dirty test.
+
+Use the existing editor modal ownership so a second navigation or
+history operation cannot consume the answer. A real Web Control+O in
+the first private candidate invoked the Projects GET and created a
+second leave dialog while the cue dialog remained open; this raw
+initial candidate is retained. Acquire a shell token only for this
+cue-navigation prompt, before showing it, so the existing Projects
+action does not start work while it is active. Release only that token
+on completion or unmount. After dismissal the ordinary Projects
+shortcut/leave confirmation still works. Its normal work() may clear
+the visible path receipt, but Stay preserves the pending text/range
+and the earlier durable output itself. No change to other shortcuts,
+New recording, Quit or the old history modal. A dirty navigation during
+an unresolved SRT import or picker invalidates that exact competing
+ticket rather than opening another prompt or clearing text; preserve
+the existing after-dispatch reconciliation. Invalidate a navigation
+answer across project/target identity, selected cue/text/range/tab,
+SRT buffer, media instance/URL/profile/error/readiness or job changes and unmount, even if state
+later returns to the same value; natural playing-clock progress is
+not itself a change of owner. Do not modify the renderer, clock, mask,
+save, history, project-switch or intentional delete contract. The delayed
+headless fixture exercises changed and restored mode/profile on the same
+URL; its Video host has no injectable same-URL error/reload event. Keep
+the instance/error/readiness checks in code and the existing real Web
+Reload regression separate; do not claim an actual reload inside the modal.
+
+Run `python3 -B tests/check-caption-navigation-web.py --chrome /path/to/chromium`
+with official NSH .9 Web/Linux. The old `--expect-old-loss` diagnostic
+records the previous explicit different-cue behavior. The two exact
+synthetic viewports cover eight dirty navigation targets and five
+clean/preserved controls each, explicit Update/Delete and Undo,
+source / Motion60, prior file and model pins. Independently compare
+eight actual MP4 files per side, 1,440 original physical IDs/rational
+PTS, 75 visible caption frames per file and signed PCM. The first
+private baseline's disappearing New DOM-click assertion remains raw;
+the verified NSH onPress pointerup activates even when the button
+unmounts before a DOM click. No native, latency or generalized
+subtitle rendering claim.
