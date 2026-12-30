@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 30/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.172 preview.**
+**Cập nhật: 30/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.173 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2734,3 +2734,25 @@ trước khi cắt. Giữ cổng H.264, webcam, GIF và các trường hợp ngo
 phạm vi; không sửa pha GIF 15 fps. Kiểm tra độc lập PTS, ID hình đã
 chiếu, PCM có dấu, bản gốc/biên nhận và vùng mask mẫu ngoài cổng;
 không khẳng định native, tốc độ, độ mượt cảm nhận hay che dữ liệu tổng quát.
+
+
+### 30/12 · 0.5.173 preview: phân biệt mốc SRT tại xác nhận Replace
+
+Tab Text đã nêu mốc nguồn và việc xuất áp dụng cắt/tốc độ.
+Hộp Replace captions? trước đây chỉ báo thay toàn bộ phụ đề và
+cảnh báo bỏ nội dung cue chưa áp dụng (nếu có). Giữ nguyên hai
+cảnh báo và thêm ngữ cảnh tại đúng bước xác nhận: nhập SRT theo
+Source time; tệp xuất Edited time đi với video dựng tương ứng.
+Không thêm hộp thoại, không tự đoán/chuyển mốc, không cấm cue
+nằm ngoài đoạn giữ. Cancel/Escape và Replace/Undo giữ hành vi cũ;
+lần đầu không có phụ đề vẫn không qua hộp xác nhận này.
+
+Mẫu Web/Linux NSH .9 giữ [2,6) tại 2×: cue nguồn [4.5,5.5)
+xuất thành [1.25,1.75); nhập lại vào clip gốc vẫn là mốc nguồn
+ngoài đoạn giữ, nên thao tác xuất SRT không có cue trả cảnh báo cũ.
+Nhập có chủ ý cue nằm ngoài đoạn giữ cùng cue còn giữ, và nhập lên
+chính video đã dựng 2 giây, vẫn có kết quả SRT như quy tắc hiện có.
+Kiểm chứng cả hộp sạch/có chữ chưa áp dụng, nút/phím/AX thật,
+mốc hình vật lý, PTS, PCM có dấu và tệp trước đó. Không thay đổi
+bộ dựng hoặc pha lấy hình 2× trước đây, không khẳng định mất dữ liệu
+của người dùng, native/macOS AT, tốc độ hay độ mượt.

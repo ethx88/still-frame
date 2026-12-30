@@ -4,6 +4,10 @@ import {bridgePort} from "./connection";
 const api="http://127.0.0.1:"+bridgePort+"/api/", input="caption-input", draft="Chưa áp dụng";
 const srt="1\n00:00:00,200 --> 00:00:00,800\nThay thế";
 const cues=Array.from({length:5},(_,i)=>({start:i,end:i+.6,text:"Cue "+i}));
+const replaceDescription=(dirty:boolean)=>
+  "The SRT file will replace this project's existing captions." +
+  (dirty?" Replacing also discards the current unapplied caption edit.":"") +
+  " Import reads SRT timestamps as Source time. An Edited time export belongs with its matching rendered video.";
 const posts=(app:App)=>app.requests().filter(r=>r.method==="POST").map(r=>[r.url.slice(api.length),JSON.parse(r.body!)]);
 
 async function editor(options:{empty?:boolean,wrong?:boolean,many?:boolean}={}) {
@@ -38,6 +42,8 @@ test("Cancel, close and invalid SRT keep the selected cue and pending text; only
   const app=await editor();
   for(const reply of ["Cancel",null]){
     app.onDialog(()=>reply); await app.press("import-srt"); await app.wait(1300);
+    expect(app.dialogs()[app.dialogs().length-1]).toMatchObject({
+      title:"Replace captions?",message:replaceDescription(true),buttons:["Cancel","Replace"]});
     retained(app);
     expect(app.value("srt-input")).toBe(srt);
     expect(app.shows("Caption not applied. Use Text → Update cue.")).toBe(true);
@@ -56,6 +62,20 @@ test("Cancel, close and invalid SRT keep the selected cue and pending text; only
   expect(app.shows("Source range: 00:00.20 – 00:00.80")).toBe(true);
   await app.wait(1300);
   expect(posts(app)).toEqual([["captions/import",{srt:"bad"}],["captions/import",{srt}]]);
+});
+
+test("Clean Replace names Source import and the matching Edited video",async()=>{
+  const app=await editor();
+  await app.clear(input); await app.type(input,"Cue 2");
+  app.onDialog(()=>"Cancel"); await app.press("import-srt"); await app.wait(1300);
+  expect(app.dialogs()).toMatchObject([{title:"Replace captions?",
+    message:replaceDescription(false),buttons:["Cancel","Replace"]}]);
+  expect(app.value(input)).toBe("Cue 2");
+  expect(app.value("srt-input")).toBe(srt);
+  expect(app.shows("3 / 5")).toBe(true);
+  expect(app.shows("Source range: 00:02.00 – 00:02.60")).toBe(true);
+  expect(app.enabled("undo")).toBe(false);
+  expect(posts(app)).toEqual([]);
 });
 
 for(const text of ["",draft]) test("First SRT does not discard a New cue: "+(text?"pending":"empty"),async()=>{

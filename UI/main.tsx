@@ -690,7 +690,8 @@ function App() {
       if(before.captions?.length) {
         const answer=await AlertDialog.show({ title:"Replace captions?", closeOnEscape:true,
           description:"The SRT file will replace this project's existing captions." +
-            (captionNotice()?" Replacing also discards the current unapplied caption edit.":""),
+            (captionNotice()?" Replacing also discards the current unapplied caption edit.":"") +
+            " Import reads SRT timestamps as Source time. An Edited time export belongs with its matching rendered video.",
           actions:[{id:"cancel",label:"Cancel",role:"cancel"},{id:"replace",label:"Replace",role:"destructive"}] });
         if(answer.action!=="replace") return;
       }
