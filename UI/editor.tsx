@@ -27,6 +27,18 @@ const filters = ["none", "mono", "warm"] as const;
 const shapes = ["circle", "rounded", "square"] as const;
 const corners = ["top-left", "top-right", "bottom-left", "bottom-right"];
 const speeds = [0.5, 1, 1.5, 2, 4];
+// Descriptive selection state only: the existing range index owns speed and
+// availability. A collapsed range can still have a numeric rate internally.
+export function rangeSpeedContext(state: { hasMedia: boolean; rate: number | null }) {
+  if (!state.hasMedia) return { text: "No video in range", label: "No video in selected range" };
+  if (state.rate === null) return { text: "Mixed speeds", label: "Mixed speeds in selected range" };
+  const rate = String(state.rate);
+  if (speeds.includes(state.rate)) return { text: "Selected " + rate + "×", label: "Selected video speed " + rate + "×" };
+  return {
+    text: rate.length <= 6 ? rate + "× (custom)" : "Custom speed",
+    label: "Selected video speed " + rate + "× (not a preset)",
+  };
+}
 const markers = [0, 0.25, 0.5, 0.75, 1];
 
 function fit(w: number, h: number, ratio: number) {
@@ -184,6 +196,7 @@ export function Editor(props: any) {
   // Dragging a range usually leaves the same clip selected (often none).
   const picked = computed(() => rangeState().picked);
   const actualRate = () => rangeState().rate;
+  const speedContext = computed(() => rangeSpeedContext(rangeState()));
   const history = createHistory(first, 60);
   const undoable = signal(false), redoable = signal(false);
   const refresh = () => { undoable.set(history.canUndo); redoable.set(history.canRedo); };
@@ -1389,7 +1402,11 @@ export function Editor(props: any) {
             <Text style={{ ...mono, width: 53 }}>Speed</Text>
             <Each of={speeds}>{(rate) => <Action id={"speed-" + rate()} small label={rate() + "×"} selected={actualRate() === rate()}
               disabled={busy() || !hasSelectedMedia()} run={() => edit("speed", rate())} />}</Each>
-            <View style={{ flex: 1 }} />
+            <View testID="range-speed-state" role="group" accessibilityLabel={speedContext().label}
+              style={{ flex: 1, minWidth: 0 }}>
+              <Text accessibilityElementsHidden
+                style={{ numberOfLines: 1, fontSize: 11, color: C.label }}>{speedContext().text}</Text>
+            </View>
             <Text style={{ ...mono, color: C.label }}>{"Export  " + clock(duration())}</Text>
           </View>
         </View>

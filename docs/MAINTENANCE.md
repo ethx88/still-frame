@@ -3720,3 +3720,35 @@ private baseline's disappearing New DOM-click assertion remains raw;
 the verified NSH onPress pointerup activates even when the button
 unmounts before a DOM click. No native, latency or generalized
 subtitle rendering claim.
+
+
+### 0.5.170 — Selected source-range Speed context
+
+The existing buildRangeSelection result still owns the button states
+and the effect of the speed action. The new descriptive group only
+uses hasMedia and the exact rate (no media before null/mixed, then
+preset or valid custom). A zero-width range can have a numeric rate
+without retained media. The group occupies the original Speed-row flex
+spacer, is not a tab stop or live region, and its visible child is hidden
+from accessibility to avoid duplicate names. For a valid long custom
+decimal, “Custom speed” is intentionally bounded visually and the full
+original numeric value, not a rounded preset, remains in the accessible
+group name. Busy is not evidence of a gap. No new custom rate entry,
+timeline math, export, media ownership, or history behavior.
+
+Use tests/check-range-speed-context.py --chrome <pinned-chromium> with
+the packaged NSH 0.9 Web runtime on actual 1280×780 and 1000×660.
+--root <exact-0.5.169> --expect-old-ambiguity is a distinct historical
+diagnostic: existing actions are correct but there is no contextual
+range label. The synthetic preset project uses half-open intervals
+[0,.5), [.75,1), [2,3) at 2×, [3,4) at 1×; same-rate selection across
+a cut, exact gap boundaries, interior gaps, touching mixed rates,
+Source/Motion60 selection, keyboard same-rate and actual apply/Undo
+are tested. A second validated project checks 1.25, .125 and a long
+finite decimal in Source only; it does not validate custom-rate output.
+Paired deliberate Motion60 and manual 60 fps MP4 before/apply/Undo,
+geometry and existing selected/disabled/focus behavior are compared;
+the independent fixture oracle checks physical IDs/rational PTS and
+signed WAV source-sample references. Keep the existing range update
+and keyboard/timeline checks. No hosted-CI, macOS AT/native capture,
+generic motion-quality, privacy or performance claim.
