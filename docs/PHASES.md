@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 30/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.173 preview.**
+**Cập nhật: 31/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.174 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2756,3 +2756,25 @@ Kiểm chứng cả hộp sạch/có chữ chưa áp dụng, nút/phím/AX thậ
 mốc hình vật lý, PTS, PCM có dấu và tệp trước đó. Không thay đổi
 bộ dựng hoặc pha lấy hình 2× trước đây, không khẳng định mất dữ liệu
 của người dùng, native/macOS AT, tốc độ hay độ mượt.
+
+
+### 31/12 · 0.5.174 preview: giữ bản nháp SRT khi chọn New recording
+
+**Đã làm:** Dùng lại đúng xác nhận đang có của Projects khi chọn
+New recording, sau khi lưu những thay đổi thật của dự án. Mốc .173
+chỉ bảo vệ chữ cue chưa áp dụng ở đường này, chưa hỏi khi còn nội
+dung SRT chưa import. Nếu có cả hai, giữ cảnh báo cue trước và nêu
+rõ cả nội dung SRT. Stay/Escape giữ nguyên bản nháp, lựa chọn và
+media; chỉ Discard and continue cho phép về giao diện quay. Không
+tự nhập, cập nhật cue, lưu chữ chưa áp dụng, đọc thiết bị hay bắt
+đầu quay. Giữ trường hợp sạch/khoảng trắng, lỗi lưu, luồng Projects,
+Import/Replace và Quit như cũ. Không thay bộ dựng hoặc mask.
+
+**Kiểm thử:** Bản gốc .173 chạy Web/Linux NSH 0.9 trên hai kích thước.
+Bốn trường hợp SRT-only hoặc chữ SRT đến khi đang lưu tiêu đề đã
+rời trình dựng không hỏi; sáu hộp thoại có cả SRT và cue không nhắc SRT.
+Đối chứng chặn thao tác lặp trong lúc bận, giữ cue trống có chủ ý,
+khoảng trắng, lỗi lưu được mô phỏng ở phản hồi dịch vụ; kiểm độc lập
+ID hình/PTS và PCM của video lưu trước. Không khẳng định đã mất dữ
+liệu người dùng, đóng cửa sổ native hoặc hiệu năng. Tiếp tục kiểm
+thử native riêng khi có runner được phép.
