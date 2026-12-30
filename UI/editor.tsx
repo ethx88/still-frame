@@ -1126,11 +1126,19 @@ export function Editor(props: any) {
           <Action label="Source" id="source" selected={!rendered()} small run={() => selectPlayerMode(false)} />
           <Action label={props.draftProfile?.()==="motion60" ? "Draft 60" : "Draft"} id="draft" disabled={!previewURL() || !!props.previewPending?.()} selected={rendered()} small run={() => selectPlayerMode(true)} />
           <View style={{ flex: 1 }} />
-          <Input testID="timecode" accessibilityLabel="Go to time" autoCorrect={false} autoCapitalize="none"
-            placeholder="mm:ss.sss" selectTextOnFocus maxLength={15}
-            accessibilityState={{ invalid: !!timeWarning() }} accessibilityDescription={timeWarning() || undefined}
-            value={timeInput()} onChange={({ value }) => { rejectedClock.set(null); timeInput.set(value); }} onSubmit={jump}
-            style={{ ...field, borderColor: timeWarning() ? C.warm : C.line, height: 27, width: 104, fontSize: 11, fontFamily: "monospace", paddingVertical: 3 }} />
+          {/* Typed Go follows the selected player's clock, while the timeline stays in source time. */}
+          <View style={{ width: 104, gap: 1 }}>
+            <Text testID="timecode-context" accessibilityElementsHidden
+              style={{ color: C.quiet, fontSize: 11, lineHeight: 12, numberOfLines: 1 }}>
+              {rendered() ? "Edited time" : "Source time"}
+            </Text>
+            <Input testID="timecode" accessibilityLabel={rendered() ? "Go to edited time" : "Go to source time"}
+              autoCorrect={false} autoCapitalize="none"
+              placeholder="mm:ss.sss" selectTextOnFocus maxLength={15}
+              accessibilityState={{ invalid: !!timeWarning() }} accessibilityDescription={timeWarning() || undefined}
+              value={timeInput()} onChange={({ value }) => { rejectedClock.set(null); timeInput.set(value); }} onSubmit={jump}
+              style={{ ...field, borderColor: timeWarning() ? C.warm : C.line, height: 27, width: 104, fontSize: 11, fontFamily: "monospace", paddingVertical: 3 }} />
+          </View>
           <Action label="Go" id="jump" returnFocus={focusStage} small disabled={!timeInput().trim()} run={jump} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text testID="time-warning" accessibilityLiveRegion="polite"
