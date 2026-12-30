@@ -3637,3 +3637,34 @@ widths (1620 retained picture slots, 30/60 fps rational clocks and exact
 signed PCM against independently retained source samples) and the
 unchanged .157 compound camera/mask gate. No native/capture/FPS,
 latency/performance, all keyboard combinations or privacy claim.
+
+
+## Label the active typed Go clock (0.5.168)
+
+The field-local context is Source time while the raw player is selected,
+and Edited time for either actual Draft profile. Use the existing
+`rendered()` predicate, as `jump()` does; do not infer it from pending
+render/profile metadata. Keep the text visible when the field contains
+a pending value, and do not duplicate it in the accessibility tree; the
+input name itself is Go to source time / Go to edited time. Do not
+remount the Input, change the format placeholder, change to
+a different clock, modify warnings/status, or create another focus
+target. Retain the current 104 px field footprint and 47 px toolbar,
+including the existing warning's compact layout. The raw timeline Seek
+and Range are still source time.
+
+Use `python3 -B tests/check-timecode-context.py --chrome /path/to/chrome-headless-shell`
+on real official NSH .9 Web/Linux (1280×780 and 1024×660). The old
+`--expect-old-context` mode documents the prior generic name, not a
+seek defect. The exact 4 s CFR60 synthetic edit keeps [0,1) and [2,4):
+Source 1.5 → physical marker 90, Draft 30/60 1.5 → marker 150;
+Source 3.5 → marker 210, Draft 3.5 rejected. Ten valid seeks and eight
+invalid submissions across the two viewports, input instance, trusted
+typing/click/Enter, prior manual file/receipt, renderer outputs, status,
+clock and actual AX name/description retained; valid input causes one
+completed seek, invalid zero. NSH .9 Web Input defaults to blurAndSubmit
+on Enter (the first private baseline's contrary focus assertion was
+retained as a setup error; the one corrected baseline captured the
+actual default). Compare exact old/new full media and independently
+decoded rational IDs/PTS and signed audio for the same settings. No
+AT/native/capture or measured latency/performance claim.

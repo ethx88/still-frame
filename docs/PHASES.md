@@ -1,6 +1,6 @@
 # Stillframe: tiến độ theo giai đoạn
 
-**Cập nhật: 30/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.167 preview.**
+**Cập nhật: 30/12/2026, giờ Việt Nam. Mốc mã nguồn: 0.5.168 preview.**
 Stillframe là ứng dụng quay màn hình và dựng video hướng tới macOS. Bản hiện tại là **mã nguồn thử nghiệm đã kiểm tra trên cloud Linux**, chưa phải bộ cài Mac. Các số liệu Linux dùng dữ liệu thử tổng hợp.
 
 ## Đã làm đến đâu?
@@ -2638,3 +2638,21 @@ kiểm tra điều hướng. Đối chiếu marker hình vật lý, PTS hữu t�
 dữ liệu nguồn, bản xuất cũ và Undo trên fixture màn hình riêng; xem
 MAINTENANCE để chạy và đối chiếu bản cũ. Không suy ra FPS, độ trễ,
 hiệu năng, che nội dung hay xác minh native macOS.
+
+
+### 30/12 · 0.5.168 preview: ghi rõ đồng hồ Source / Edited ngay tại ô Go
+
+Ô nhập mốc trước đây dùng cùng tên “Go to time” và gợi ý định dạng
+mm:ss.sss cho cả Source (thời gian gốc) và Draft 30/60 (thời gian đã
+dựng), trong khi Seek và Range bên dưới luôn dùng thời gian gốc.
+Với mẫu tổng hợp 4 s giữ [0,1) và [2,4), mốc 1.5 ở Source chỉ đến
+ảnh vật lý 90, còn Draft chỉ đến ảnh 150; 3.5 hợp lệ ở Source nhưng
+không hợp lệ trên Draft 3 s. Đây là điểm chưa rõ trong UX, không phải
+lỗi thuật toán seek. Nhãn nhìn thấy cố định “Source time” / “Edited
+time” và tên accessibility tương ứng dùng chính điều kiện rendered()
+của đồng hồ hiện có. Giữ nguyên chiều rộng ô 104 px, thanh 47 px,
+format, cảnh báo, chu kỳ focus/submit của host, input, seek, transport
+và thao tác lưu; không đổi renderer, bridge, mask, hay dữ liệu.
+Kiểm tra actual Web/Linux NSH 0.9 hai kích thước, đối chiếu mốc vật lý,
+PTS và signed PCM độc lập. Không suy diễn native macOS, AT, tốc độ
+phát hay tốc độ render.
