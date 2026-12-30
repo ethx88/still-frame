@@ -3752,3 +3752,43 @@ the independent fixture oracle checks physical IDs/rational PTS and
 signed WAV source-sample references. Keep the existing range update
 and keyboard/timeline checks. No hosted-CI, macOS AT/native capture,
 generic motion-quality, privacy or performance claim.
+
+
+### 0.5.171 — Persistent editor GIF action context
+
+The existing idle footer says GIF: 15 fps · silent, but the saved-file
+receipt, busy state or error replaces that hint. Keep that footer and
+label the existing action GIF · 15 fps · silent, with the explicit
+accessible name Export GIF at 15 fps without audio. Keep its action ID,
+disabled expression, handler, keyboard/focus and the adjacent primary
+MP4 usable. This does not change outputSize: the editor selects GIF15,
+omits MP4 codec/quality, uses the existing aspect/resolution behavior
+and non-source cap. The bridge/CLI support other explicit GIF rates.
+
+Run tests/check-gif-action-context.py --chrome <pinned-chromium> on
+packaged NSH 0.9 Web/Linux at 1280×780 and 1000×660; the historical
+--root <exact-0.5.170> --expect-old-generic diagnostic intentionally
+shows the old generic action and the disappearing idle hint after a
+receipt. The actual synthetic source-aspect project has retained
+[0,1), [2,4) and 60 Hz numbered pictures and signed stereo PCM. Compare
+before/after receipt and MP4 preferences (60 H.264 Balanced/30 HEVC
+High), actual two GIF requests at 15 fps without MP4 codec/quality,
+both primary MP4 outputs, physical IDs, timestamps and PCM. Retain
+the exact existing lower-rate sampling residual: prior ideal-floor
+comparison RED for GIF15, separate read-only saved-file diagnostic
+shows each GIF 24 +1 / 21 +2, each HEVC30 52 exact / 38 +1 relative to
+the ideal floor; all strictly monotone inside the corresponding
+retained run/window, no discarded-run frame. Keep full actual and ideal
+arrays, require old/new encoded bytes, physical arrays and differences
+equal; do not turn the ideal mismatch into a renderer correction or a
+generic cadence guarantee. GIF packet centisecond PTS and exact
+single-cycle 3s holds/no audio, 60 fps physical IDs exact, signed MP4
+PCM from independently checked source sample slices. See prior
+0.5.145 loop clock and 0.5.152 sampling observations. Official FFmpeg
+n7.1.6 commit bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee vf_fps.c
+(https://github.com/FFmpeg/FFmpeg/blob/bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee/libavfilter/vf_fps.c#L104-L113 and
+https://github.com/FFmpeg/FFmpeg/blob/bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee/libavfilter/vf_fps.c#L245-L305,
+LGPL-2.1-or-later) is conceptual reference for nearest timestamp
+rounding and rescaled frame selection; the cause here is not
+independently established. No renderer code/dependency added, no
+native/AT/physical smoothness, repeat flag or performance claim.

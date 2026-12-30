@@ -1827,7 +1827,8 @@ export function Editor(props: any) {
         </If>
         <View style={{ ...row, padding: 14 }}>
           <Action id="export-mp4" tone="primary" label="Export MP4" grow disabled={exportDisabled()} run={() => exportVideo("mp4")} />
-          <Action id="export-gif" label="GIF" disabled={exportDisabled()} run={() => exportVideo("gif")} />
+          <Action id="export-gif" label="GIF · 15 fps · silent" hint="Export GIF at 15 fps without audio"
+            disabled={exportDisabled()} run={() => exportVideo("gif")} />
         </View>
       </View>
     </View>
